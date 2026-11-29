@@ -43,7 +43,7 @@ function escribirPlan(ops,nuevas,descripcion){ return escribirHoja('Plan',ops,nu
 function filasDeRango(r){ var m=/!A?(\d+)(?::[A-Z]+(\d+))?/.exec(r||''); if(!m) return null; return {de:+m[1], a:+(m[2]||m[1])}; }
 function deshacerUltimo(){
   if(!ULT) return; var u=ULT; ULT=null;
-  if(u.mov){ aviso('Deshaciendo…'); llamar('panel',{accion:'deshacer',datos:{cambio:u.c}}).then(function(){ actualizar(); aviso('Deshecho: '+u.desc); },function(e){ aviso('No se pudo deshacer: '+(e.message||e)); }); return; }
+  if(u.mov){ aviso('Deshaciendo…'); llamar('panel',{accion:'deshacer',datos:{cambio:u.c}}).then(function(){ actualizar(); (u.hojas||[]).forEach(refrescarHoja); aviso('Deshecho: '+u.desc); },function(e){ aviso('No se pudo deshacer: '+(e.message||e)); }); return; }
   var sid=INPUT.spreadsheetId, L=letra(u.n);
   var pr=u.filas.reduce(function(p,f){ return p.then(function(){ return llamar('update_values',{spreadsheetId:sid, range:u.h+'!A'+f.n+':'+L+f.n, values:[f.op.antes]}); }); },Promise.resolve());
   pr.then(function(){

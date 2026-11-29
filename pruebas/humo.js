@@ -82,6 +82,19 @@ function servidor() {
   if (await clicPrimera('#grupos .arow')) { await anotar('cuenta-detalle', '#vcue'); }
 
   await page.click('#bnav button[data-v="pen"]'); await anotar('pendientes', '#vpen');
+  await page.click('#penSeg button[data-t="deb"]'); await anotar('me-deben', '#vpen');
+  if (await clicPrimera('#cbHost [data-a="inbox"]')) { await anotar('pagos-por-confirmar', '#vpen'); await page.click('#cbHost [data-a="volver"]'); }
+  if (await clicPrimera('#cbHost .cb-card[data-a="det"]')) {
+    await anotar('cobro-detalle', '#vpen');
+    if (await clicPrimera('#cbHost [data-a="pagar"]')) { await anotar('cobro-pagar', '#fondo'); await cerrarFicha(); }
+    if (await clicPrimera('#cbHost .cb-pt')) { await anotar('cobro-persona', '#fondo'); await cerrarFicha(); }
+    await page.click('#cbHost [data-a="volver"]');
+  }
+  if (await clicPrimera('#cbHost [data-a="nuevo"]')) {
+    if (await clicPrimera('#fondo [data-a="pickG"]')) await anotar('nuevo-cobro', '#fondo');
+    await cerrarFicha();
+  }
+  await page.click('#penSeg button[data-t="rev"]');
 
   await page.click('#bnav button[data-v="det"]'); await page.click('#ojo'); await anotar('modo-privado', '#vdet'); await page.click('#ojo');
 

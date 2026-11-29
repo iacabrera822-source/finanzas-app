@@ -24,6 +24,10 @@ pintarOjo();
 $('ojo').addEventListener('click',function(){ PRIV=!PRIV; try{ localStorage.setItem('finanzas.privado',PRIV?'1':'0'); }catch(e){} pintarOjo(); dibujar(); });
 $('fBtn').addEventListener('click',function(){ var f=$('filtros'), a=!f.classList.contains('abierto'); f.classList.toggle('abierto',a); this.setAttribute('aria-expanded',a); });
 
+$('penSeg').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; CB.tab=b.dataset.t; if(CB.tab==='deb') CB.v='lista'; dibujar(); });
+$('cbHost').addEventListener('click',cbClic);
+$('cbHost').addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ') && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click(); } });
+
 /* Arranque */
 document.documentElement.classList.add('app');
 if('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function(){});

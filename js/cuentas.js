@@ -48,7 +48,7 @@ function dCuentas(){
       if(a.s===0) v.classList.add('zero'); else if(g[0]==='tarjeta'){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else v.classList.add(a.s>0?'pos':'neg2');
       if(a.sinConv) v.appendChild(el('small',null,a.sinConv+' sin convertir'));
       row.appendChild(v); row.appendChild(el('span','go','›'));
-      row.addEventListener('click',function(){ CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; dibujar(); window.scrollTo(0,0); });
+      row.addEventListener('click',function(){ if(a.n===CTA_DEB){ irMeDeben(); return; } CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; dibujar(); window.scrollTo(0,0); });
       box.appendChild(row);
     });
     host.appendChild(box);

@@ -15,7 +15,7 @@ function movimientos() {
     var d = haceDias(dias), e = extra || {};
     var monto = clp == null ? '' : String(clp);
     filas.push([dd(d), cuenta, cat, sub, nota, monto, tipo, e.desc || ('COMPRA ' + nota.toUpperCase()), e.importe != null ? String(e.importe) : monto,
-      e.moneda || 'CLP', e.fuente || 'Correo BCI', e.revisar || '', mesClave(d), 'f' + (id++), e.clave || '', e.tc || '', e.estado || '']);
+      e.moneda || 'CLP', e.fuente || 'Correo BCI', e.revisar || '', mesClave(d), e.id || ('f' + (id++)), e.clave || '', e.tc || '', e.estado || '']);
   }
   for (var m = 0; m < 4; m++) {
     var b = m * 30;
@@ -34,6 +34,12 @@ function movimientos() {
   mov(1, 'Me deben', 'Linea de crédito BCI', 'Amigo Uno', 'Me devolvió el asado', 30000, 'Dinero gastado');
   mov(0, 'Lider BCI', 'Comida', 'Restaurant', 'Pendiente por revisar', null, 'Gasto', { revisar: 'Sí (IA)', estado: 'Pendiente', fuente: 'Pantallazo' });
   mov(-20, 'Lider BCI', 'Hogar', 'Muebles', 'Silla (cuota 2/3)', 33000, 'Gasto', { fuente: 'Cuota programada' });
+  /* Un cobro (hoja «Cobros»): tu parte, la parte de otros en «Me deben», un pago ya hecho y uno por confirmar */
+  mov(5, 'Lider BCI', 'Viajes', '', 'Pasajes playa (1/2 de $120.000)', 30000, 'Gasto', { id: 'fc1' });
+  mov(5, 'Lider BCI', 'Me deben', 'Viaje playa', 'Viaje playa · pagado por otros (2/2 de $120.000)', 90000, 'Dinero gastado', { id: 'fc1-2' });
+  mov(3, 'Me deben', 'Linea de crédito BCI', 'Viaje playa', 'Pago de Amigo Uno · Viaje playa', 30000, 'Dinero gastado', { id: 'fc2' });
+  mov(1, 'Linea de crédito BCI', '', '', 'Transferencia de AMIGA DOS PRUEBA', 30000, 'Ingreso', { id: 'fc3', estado: 'Pendiente' });
+  mov(2, 'Lider BCI', 'Comida', 'Restaurant', 'Pizza con amigos', 24000, 'Gasto', { id: 'fc4' });
   return filas;
 }
 
@@ -64,6 +70,16 @@ function aux(hoja) {
       ['ID', 'Nombre', 'Meta', 'Fecha objetivo', 'Aporte mensual', 'Acumulado inicial', 'Buscar', 'Activa'],
       ['m1', 'Ahorro general', '3000000', '31/12/2027', '100000', '500000', '', 'Sí'],
       ['m2', 'Viaje', '1500000', '30/06/2027', '50000', '0', 'viaje', 'Sí']];
+    case 'Cobros': var f5 = dd(haceDias(5)), f3 = dd(haceDias(3)); return [
+      ['ID', 'Tipo', 'Cobro', 'Parte', 'Persona', 'Monto', 'Fecha', 'Mov', 'Categoría', 'Apodo', 'Alias', 'Teléfono', 'Nota'],
+      ['c1', 'cobro', 'Viaje playa', '', '', '120000', f5, 'fc1', 'Viajes', '', '', '', ''],
+      ['p1', 'parte', 'c1', '', 'Amigo Uno', '30000', '', '', '', '', '', '', ''],
+      ['p2', 'parte', 'c1', '', 'Amiga Dos', '30000', '', '', '', '', '', '', ''],
+      ['p3', 'parte', 'c1', '', '', '30000', '', '', '', '', '', '', ''],
+      ['g1', 'pago', 'c1', 'p1', 'Amigo Uno', '30000', f3, 'fc2', '', '', '', '', 'agregado'],
+      ['n1', 'persona', '', '', 'Amigo Uno', '', '', '', '', 'Uno', '', '', ''],
+      ['n2', 'persona', '', '', 'Amiga Dos', '', '', '', '', '', '', '', ''],
+      ['tope', 'ajuste', '', '', '', '1000', '', '', '', '', '', '', '']];
   }
   return null;
 }

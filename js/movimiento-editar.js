@@ -180,8 +180,7 @@ function abrirDividir(o){
   var lista=el('div','partes'); box.appendChild(lista);
   var falta=el('div','falta'); box.appendChild(falta);
   var add=el('button','btn','+ Agregar parte'); add.type='button'; add.style.cssText='width:100%;margin:6px 0 4px'; box.appendChild(add);
-  var CQD=CTA_DEB; CAT[CTA_DEB]={n:0,subs:{}}; personas().forEach(function(p,i){ CAT[CTA_DEB].subs[p]=1000-i; });
-  var otros=null; if(T==='G' && signo>0){ otros=el('button','btn','+ Parte que pagué por otros (va a «Me deben»)'); otros.type='button'; otros.style.cssText='width:100%;margin:0 0 4px'; box.appendChild(otros); }
+  CAT[CTA_DEB]={n:0,subs:{}}; personas().forEach(function(p,i){ CAT[CTA_DEB].subs[p]=1000-i; });
   var P=[];
   function sumaOtras(x){ return P.reduce(function(a,q){ return q===x?a:a+(+(q.mon.value.replace(/[^\d]/g,''))||0); },0); }
   function actualizar(){
@@ -210,10 +209,6 @@ function abrirDividir(o){
   function val(sel){ if(sel.value!=='__otra') return sel.value; var i=sel.parentNode.querySelector('input.otra'); return i?i.value.trim():''; }
   parte(m.cat,m.sub,m.nota,null); parte('','','',null);
   P[0].mon.addEventListener('focus',function(){ if(!P[0].mon.value){ var r=Math.abs(total)-sumaOtras(P[0]); if(r>0) P[0].mon.value=fmt.format(r); actualizar(); } });
-  if(otros) otros.addEventListener('click',function(){
-    var vacia=P.filter(function(q){ return !q.cat.value && !q.mon.value; })[0], q=vacia||parte('','','',null);
-    selConOtra(q.cat,cats,CQD,'(elige la categoría)'); q.cat.dispatchEvent(new Event('change'));
-    q.sub.parentNode.firstChild.textContent='¿Quién te debe esta parte?'; actualizar(); q.mon.focus(); });
   add.addEventListener('click',function(){ var q=parte('','','',null); var r=Math.abs(total)-sumaOtras(q); if(r>0){ q.mon.value=fmt.format(r); } actualizar(); q.cat.focus(); });
   actualizar();
   botones(box,[['Cancelar',cerrarFicha],['Revisar división',function(){

@@ -16,7 +16,7 @@ var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','se
 var MESC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 var VISTAS=['det','est','pre','cue','pen'];
-var AUXD={}, fuenteSal='', HOJAS_AUX=['Cuentas','Fijos','Plan','Metas'];
+var AUXD={}, fuenteSal='', HOJAS_AUX=['Cuentas','Fijos','Plan','Metas','Cobros'];
 var ALL=[], SAL=[], vista='det', clave='', tipoDet='todo', tipoEst='G';
 var estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false, MCP=null;
 var E={modo:'mes', anc:'', desde:'', hasta:''};           /* rango de Estadísticas */
