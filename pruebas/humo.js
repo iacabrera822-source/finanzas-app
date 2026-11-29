@@ -90,6 +90,11 @@ function servidor() {
     if (await clicPrimera('#cbHost .cb-pt')) { await anotar('cobro-persona', '#fondo'); await cerrarFicha(); }
     await page.click('#cbHost [data-a="volver"]');
   }
+  if (await clicPrimera('#cbHost [data-a="ajustes"]') && await clicPrimera('#fondo [data-a="pers"]')) {
+    await anotar('personas', '#vpen');
+    if (await clicPrimera('#cbHost [data-a="pedit"]')) { await anotar('persona-ficha', '#fondo'); await cerrarFicha(); }
+    await page.click('#cbHost [data-a="volver"]');
+  }
   if (await clicPrimera('#cbHost [data-a="nuevo"]')) {
     if (await clicPrimera('#fondo [data-a="pickG"]')) await anotar('nuevo-cobro', '#fondo');
     await cerrarFicha();
