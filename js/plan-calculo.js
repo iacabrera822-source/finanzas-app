@@ -1,0 +1,235 @@
+/* Presupuestos, parte de cálculo: fijos, plan del mes, cierre de mes y metas (planMes). */
+/* ---------- Presupuestos = Plan del mes ----------
+   Dos bolsillos: la cuenta corriente (lo que entra y sale de las cuentas) y la tarjeta
+   (lo que cargas este mes y pagas el próximo). Solo escribe en la hoja «Plan», con confirmación,
+   respaldo en «Cambios» y deshacer. Nunca toca «Movimientos». */
+var PM={mes:null}, AHORRO_DESDE='2026-11';
+var RX_TILDES=new RegExp('['+String.fromCharCode(0x300)+'-'+String.fromCharCode(0x36f)+']','g');
+function sinT(s){ return String(s||'').toLowerCase().normalize('NFD').replace(RX_TILDES,''); }
+function textoMov(o){ return sinT(o.m.nota+' '+o.m.desc); }
+function compacto(s){ return sinT(s).replace(/[^a-z0-9ñ]/g,''); }
+function alternativas(b){ return String(b||'').split('|').map(compacto).filter(Boolean); }
+function calzaBuscar(alts,o){ if(!alts.length) return false; var t=compacto(o.m.nota+' '+o.m.desc); return alts.some(function(a){ return t.indexOf(a)>=0; }); }
+function cfgUSD(){ var v=AUXD.Config; if(v) for(var i=0;i<v.length;i++){ if(/usd/i.test(String(v[i][0]||''))){ var n=num(v[i][1]); if(n) return n; } } return null; }
+/* Clave de un movimiento: su ID; si no tiene, fecha|monto|cuenta (sin espacios, para que la nota la conserve entera) */
+function claveMov(o){ return o.m.id || (o.fecha+'|'+o.m.clp+'|'+compacto(o.m.cuenta)); }
+function movPorClave(k){
+  for(var i=0;i<ALL.length;i++) if(claveMov(ALL[i])===k) return ALL[i];
+  /* asociaciones antiguas: la cuenta quedó cortada en el primer espacio */
+  var p=k.split('|'); if(p.length<3) return null;
+  for(var j=0;j<ALL.length;j++){ var o=ALL[j]; if(o.m.id) continue; if(o.fecha===p[0] && String(o.m.clp)===p[1] && sinT(o.m.cuenta).indexOf(sinT(p[2]))===0) return o; }
+  return null;
+}
+/* Valor UF estimado con el último pago del fijo en UF más grande (el arriendo) */
+function valorUF(fijos){
+  var f=fijos.filter(function(x){ return x.Moneda==='UF' && x.Buscar; }).sort(function(a,b){ return num(b.Monto)-num(a.Monto); })[0];
+  if(!f) return null;
+  var alts=alternativas(f.Buscar), u=num(f.Monto);
+  for(var i=0;i<ALL.length;i++){ var o=ALL[i]; if(o.fecha<=FHOY && o.tipo==='G' && o.monto>0 && o.m.cat===f['Categoría'] && calzaBuscar(alts,o)) return {v:o.monto/u, de:f.Nombre, fecha:o.fecha}; }
+  return null;
+}
+function montoCLP(f,UF,USD){
+  var m=num(f.Monto); if(m==null) return null;
+  if(f.Moneda==='UF') return UF?Math.round(m*UF.v):null;
+  if(f.Moneda==='USD') return USD?Math.round(m*USD):null;
+  return m;
+}
+function esTarjetaMedio(m){ return /tarjeta/i.test(m||'') || infoCta(m).t==='tarjeta'; }
+/* El sueldo (y todo ingreso fijo) que llega desde el día 20 del mes anterior cuenta para este mes */
+function enVentana(f,o,M){ if(f.Tipo==='Ingreso') return o.fecha>=sumarMeses(M,-1)+'-20' && o.fecha<=M+'-19'; return o.k===M; }
+function candidatoFijo(f,M,usados,o){
+  var tipo=f.Tipo==='Ingreso'?'I':'G';
+  if(usados.has(o) || o.tipo!==tipo || o.pend || o.monto<=0 || o.fecha>FHOY || !enVentana(f,o,M)) return false;
+  if(f._soloMedio && o.m.cuenta!==f.Medio) return false;          /* mismo texto en varias tarjetas: debe ser su tarjeta */
+  return true;
+}
+/* modo 'texto': el texto de «Buscar» aparece en la nota (y, si es de otra categoría, el monto es parecido).
+   modo 'monto': misma categoría y monto ±15 % (el más cercano). */
+function buscaFijo(f,M,usados,modo,monto){
+  var cand=null, mejor=1, cat=f['Categoría'];
+  if(modo!=='monto'){
+    var alts=alternativas(f.Buscar); if(!alts.length) return null;
+    for(var i=0;i<ALL.length;i++){ var o=ALL[i];
+      if(!candidatoFijo(f,M,usados,o) || !calzaBuscar(alts,o)) continue;
+      if(monto && f.Tipo!=='Ingreso' && Math.abs(o.monto-monto)/monto>tolFijo(f)) continue;   /* «Arriendo auto» o YouTube no son el arriendo ni Google */
+      cand=o; break; }
+  } else {
+    if(!cat || !monto) return null;
+    ALL.forEach(function(o){
+      if(!candidatoFijo(f,M,usados,o) || o.m.cat!==cat || (f['Subcategoría'] && o.m.sub!==f['Subcategoría'])) return;
+      var d=Math.abs(o.monto-monto)/monto; if(d<=0.15 && d<mejor){ mejor=d; cand=o; }
+    });
+  }
+  if(cand) usados.add(cand);
+  return cand;
+}
+/* Cuánto puede variar el monto: las cuentas de la casa (agua, luz, gas, gastos comunes) varían mucho; el resto poco */
+function tolFijo(f){ return (/bimes/.test(sinT(f.Frecuencia)) || /^(cuentas|gastos comunes)$/i.test(f['Subcategoría']||'')) ? 2 : 0.35; }
+function buscaFijoTodo(f,M,monto){ var u=new Set(); return buscaFijo(f,M,u,'texto',monto)||buscaFijo(f,M,u,'monto',monto); }
+function tocaEnMes(f,M){
+  if(!si(f.Activo)) return 'pausado';
+  if(f.Desde && M<f.Desde) return 'no';
+  if(f.Hasta && M>f.Hasta) return 'no';
+  if(/^anual/.test(sinT(f.Frecuencia))) return (f.Desde && f.Desde.slice(5)===M.slice(5))?'si':'no';
+  return 'si';
+}
+/* ¿Un movimiento corresponde a este ítem del plan? Por palabras del nombre o por categoría y monto casi igual */
+function coincidePalabras(p,o){
+  var w=sinT(p.Nombre).split(/[^a-z0-9ñ]+/).filter(function(x){ return x.length>=4; }), t=textoMov(o), h=0;
+  w.forEach(function(x){ if(t.indexOf(x)>=0) h++; });
+  return w.length>0 && h>=Math.min(2,w.length);
+}
+function coincideMonto(p,o){ var m=num(p.Monto); return !!(p['Categoría'] && o.m.cat===p['Categoría'] && m && Math.abs(Math.abs(o.monto)-m)/m<=0.03); }
+function movAsociado(p){ var m=/mov:([^\s·]+)/.exec(p.Nota||''); return m?movPorClave(m[1]):null; }
+function realDe(p){ var m=/real:(-?\d+)/.exec(p.Nota||''); return m?+m[1]:null; }
+/* Nota del plan con marcas: conserva el texto libre y reemplaza mov:/real:/fijo: */
+function notaCon(nota,marcas){
+  var base=String(nota||'').replace(/\s*·?\s*(mov|real|fijo):[^\s·]+/g,'').trim(), extra=[];
+  ['fijo','mov','real'].forEach(function(k){ if(marcas[k]!=null && marcas[k]!=='') extra.push(k+':'+marcas[k]); });
+  return [base].concat(extra).filter(Boolean).join(' · ');
+}
+
+/* Saldo de una cuenta al cierre de un día (desde el saldo de hoy, deshaciendo lo posterior) */
+function saldoAl(a,f){
+  var s=a.s;
+  ALL.forEach(function(o){ if(o.fecha>f && o.fecha<=FHOY && (o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))){ var e=efecto(o,a.n,a.m); if(e!=null) s-=e; } });
+  return s;
+}
+function finDeMes(M){ var y=+M.slice(0,4), m=+M.slice(5,7); return M+'-'+('0'+dim(y,m)).slice(-2); }
+/* Cómo cerró realmente un mes pasado: cuentas − sueldo adelantado − deuda de tarjetas */
+function cierreMes(M,fijos,USD){
+  var f=finDeMes(M), cuentas=0, deuda=0, sueldo=0;
+  SAL.forEach(function(a){
+    if(a.t==='cuenta' && enTotal(a)) cuentas+=saldoAl(a,f);
+    else if(a.t==='tarjeta' && a.incl!==false){ var r=a.m==='CLP'?1:(a.m==='USD'?USD:null); if(r){ var s=saldoAl(a,f); if(s<0) deuda+=-s*r; } }
+  });
+  fijos.forEach(function(x){ if(x.Tipo!=='Ingreso' || !si(x.Activo)) return; var o=buscaFijoTodo(x,sumarMeses(M,1),num(x.Monto)); if(o && o.fecha<=f) sueldo+=o.monto; });
+  return {M:M, cuentas:cuentas, deuda:deuda, sueldo:sueldo, sobra:cuentas-sueldo-deuda};
+}
+
+function planMes(M){
+  var fijos=AUXD.Fijos?tablaObj(AUXD.Fijos):[], plan=AUXD.Plan?tablaObj(AUXD.Plan):[], metas=AUXD.Metas?tablaObj(AUXD.Metas):[];
+  var USD=cfgUSD(), UF=valorUF(fijos), R={M:M, USD:USD, UF:UF, actual:M===KHOY};
+  var cuenta={}; fijos.forEach(function(f){ var k=compacto(f.Buscar); if(k) cuenta[k]=(cuenta[k]||0)+1; });
+  fijos.forEach(function(f){ f._soloMedio=cuenta[compacto(f.Buscar)]>1 && !/^tarjeta$/i.test(f.Medio||''); });
+  /* Ajustes de un fijo para este mes: filas Tipo «Fijo» de la hoja Plan (Nota «fijo:<ID>») */
+  var ajustes={};
+  plan.forEach(function(p){ if(p.Tipo!=='Fijo' || p.Mes!==M) return; var m=/fijo:([^\s·]+)/.exec(p.Nota||''); if(m) ajustes[m[1]]=p; });
+  /* Fijos: primero los ajustados a mano, después por texto y por último por categoría y monto */
+  var usados=new Set();
+  R.fijos=fijos.map(function(f){
+    var x={f:f, nombre:f.Nombre||f.ID, tipo:f.Tipo==='Ingreso'?'I':'G', monto:montoCLP(f,UF,USD), dia:+f['Día']||0,
+      orig:(f.Moneda&&f.Moneda!=='CLP')?(String(f.Monto).replace('.',',')+' '+f.Moneda):''};
+    x.t=tocaEnMes(f,M); x.fila=ajustes[f.ID]||null;
+    var e=x.fila?sinT(x.fila.Estado):'';
+    x.aj=(e==='hecho'||e==='descartado')?e:null;
+    if(x.aj){ x.mov=movAsociado(x.fila); if(x.mov) usados.add(x.mov); x.real=realDe(x.fila); }
+    else if(x.fila && realDe(x.fila)!=null){ x.monto=realDe(x.fila); x.ajMonto=true; }
+    return x;
+  });
+  R.fijos.forEach(function(x){ if(!x.aj && x.t==='si') x.mov=buscaFijo(x.f,M,usados,'texto',x.monto); });
+  R.fijos.forEach(function(x){ if(!x.aj && x.t==='si' && !x.mov) x.mov=buscaFijo(x.f,M,usados,'monto',x.monto); });
+  R.fijos.forEach(function(x){
+    if(x.real==null && x.mov) x.real=x.mov.monto;
+    if(x.aj==='descartado') x.estado='omitido';
+    else if(x.aj==='hecho') x.estado='pagado';
+    else if(x.mov) x.estado='pagado';
+    else if(x.t==='pausado') x.estado='pausado';
+    else if(x.t==='no') x.estado='no';
+    else if(/^bimes/.test(sinT(x.f.Frecuencia)) && buscaFijoTodo(x.f,sumarMeses(M,-1),x.monto)) x.estado='no';
+    else x.estado=(M<KHOY)?'falto':'pendiente';
+    x.bolsillo=x.mov?(infoCta(x.mov.cuenta).t==='tarjeta'?'tarjeta':'cuenta'):(esTarjetaMedio(x.f.Medio)?'tarjeta':'cuenta');
+  });
+  /* Ítems del plan de este mes */
+  var delMes=ALL.filter(function(o){ return o.k===M && !o.pend && o.fecha<=FHOY; });
+  var Mant=sumarMeses(M,-1), delMes2=ALL.filter(function(o){ return (o.k===M || o.k===Mant) && !o.pend && o.fecha<=FHOY; });
+  R.plan=plan;
+  var items=plan.filter(function(p){ return p.Mes===M; });
+  R.presup=items.filter(function(p){ return p.Tipo==='Presupuesto' && sinT(p.Estado)!=='descartado'; }).map(function(p){
+    var g=0, movs=[];
+    ALL.forEach(function(o){ if(o.k===M && o.tipo==='G' && !o.pend && o.cat===p['Categoría'] && (!p['Subcategoría'] || o.sub===p['Subcategoría'])){ g+=o.monto; movs.push(o); } });
+    return {p:p, monto:num(p.Monto)||0, gastado:g, movs:movs, tarjeta:esTarjetaMedio(p.Medio)};
+  });
+  function conEstado(tipo,esMov,lista){
+    return items.filter(function(p){ return p.Tipo===tipo; }).map(function(p){
+      var x={p:p, tipo:tipo, monto:num(p.Monto)||0, tarjeta:esTarjetaMedio(p.Medio)}, e=sinT(p.Estado);
+      x.mov=movAsociado(p);
+      if(e==='hecho') x.estado='hecho';
+      else if(e==='descartado') x.estado='descartado';
+      else {
+        x.mov=lista.filter(function(o){ return esMov(o) && coincidePalabras(p,o); })[0] || lista.filter(function(o){ return esMov(o) && coincideMonto(p,o); })[0] || null;
+        x.estado=x.mov?'detectado':'pendiente';
+      }
+      x.real=realDe(p); if(x.real==null && x.mov && x.estado!=='descartado') x.real=Math.abs(x.mov.monto);
+      return x;
+    });
+  }
+  R.esMovPunt=function(o){ return o.tipo==='G' && o.monto>0; };
+  R.esMovCobro=function(o){ return (o.tipo==='G' && o.monto<0) || o.tipo==='I'; };
+  R.puntuales=conEstado('Puntual',R.esMovPunt,delMes);
+  R.cobrar=conEstado('Por cobrar',R.esMovCobro,delMes2);
+  R.postergados=plan.filter(function(p){ return p.Tipo==='Postergado' && sinT(p.Estado)==='pendiente'; });
+  /* Metas: cada traspaso a Fintual va a la meta cuya palabra («Buscar») aparece en la nota; si ninguna, a «general» */
+  R.metas=metas.filter(function(m){ return si(m.Activa); }).map(function(m){ return {m:m, plan:num(m['Aporte mensual'])||0, mes:0, acum:num(m['Acumulado inicial'])||0, movs:[]}; });
+  var porDefecto=R.metas.filter(function(x){ return /general/.test(sinT(x.m.ID+' '+x.m.Nombre)); })[0]||R.metas[0];
+  R.ahorroHecho=0;
+  ALL.forEach(function(o){
+    if(o.m.tipoRaw!=='T' || !esFin(o.m.cat) || o.fecha>FHOY || o.k<AHORRO_DESDE) return;
+    var w=' '+sinT(o.m.nota).replace(/[^a-z0-9ñ]+/g,' ')+' ', dest=null;
+    R.metas.forEach(function(x){ var b=sinT(x.m.Buscar).trim(); if(!dest && b && w.indexOf(' '+b+' ')>=0) dest=x; });
+    dest=dest||porDefecto; if(!dest) return;
+    var v=o.m.clp||0; dest.acum+=v;
+    if(o.k===M){ dest.mes+=v; dest.movs.push(o); R.ahorroHecho+=v; }
+  });
+  R.ahorroPlan=R.metas.reduce(function(a,x){ return a+x.plan; },0);
+  /* Tarjetas */
+  var dHoy=+FHOY.slice(8);
+  R.tarjetas=[];
+  SAL.forEach(function(a){
+    if(a.t!=='tarjeta' || a.incl===false) return;
+    var rate=a.m==='CLP'?1:(a.m==='USD'?USD:null); if(!rate) return;
+    var C=0,P=0,fut=0,cuotas=[];
+    ALL.forEach(function(o){
+      if(o.k!==M || !(o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))) return;
+      var e=efecto(o,a.n,a.m); if(e==null) return;
+      var entra=o.m.tipoRaw==='T' && o.m.cat===a.n;
+      if(o.fecha>FHOY){ if(!entra){ fut+=-e; cuotas.push(o); } return; }
+      if(entra) P+=e; else C+=-e;
+    });
+    var deuda=Math.max(0,-a.s), vieja=Math.max(0,deuda-C);
+    R.tarjetas.push({a:a, deuda:deuda*rate, C:C*rate, P:P*rate, fut:fut*rate, cuotas:cuotas, vieja:vieja*rate,
+      esteMes:a.dPago ? (dHoy<=a.dPago) : !(P>0)});
+  });
+  /* Bolsillo cuenta corriente */
+  var pend=function(b,t){ return R.fijos.filter(function(x){ return x.bolsillo===b && x.tipo===t && x.estado==='pendiente' && x.monto; }); };
+  var suma=function(l,k){ return l.reduce(function(s,x){ return s+(k?x[k]:x.monto); },0); };
+  var c={}; R.cuenta=c;
+  c.cuentas=SAL.filter(function(a){ return a.t==='cuenta' && enTotal(a); });
+  c.hoy=c.cuentas.reduce(function(s,a){ return s+a.s; },0);
+  c.sueldoProx=0; c.sueldoProxDe=null;
+  fijos.forEach(function(f){ if(f.Tipo!=='Ingreso' || !si(f.Activo)) return; var o=buscaFijoTodo(f,sumarMeses(M,1),num(f.Monto)); if(o){ c.sueldoProx+=o.monto; c.sueldoProxDe=o; } });
+  c.ingresos=pend('cuenta','I'); c.fijos=pend('cuenta','G');
+  c.pagos=R.tarjetas.filter(function(x){ return x.esteMes && x.vieja>0; });
+  c.cobrar=R.cobrar.filter(function(x){ return x.estado==='pendiente'; });
+  c.punt=R.puntuales.filter(function(x){ return x.estado==='pendiente' && !x.tarjeta; });
+  c.pres=R.presup.filter(function(x){ return !x.tarjeta && x.monto>x.gastado; });
+  c.ahorroPend=Math.max(0,R.ahorroPlan-R.ahorroHecho);
+  c.fin=c.hoy-c.sueldoProx+suma(c.ingresos)-suma(c.fijos)-suma(c.pagos,'vieja')-c.ahorroPend+suma(c.cobrar)-suma(c.punt)
+    -c.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0);
+  /* Bolsillo tarjeta */
+  var t={}; R.tarjeta=t;
+  t.arrastre=R.tarjetas.filter(function(x){ return !x.esteMes && x.vieja>0; });
+  t.cargos=R.tarjetas.filter(function(x){ return x.C; });
+  t.cuotas=[]; R.tarjetas.forEach(function(x){ t.cuotas=t.cuotas.concat(x.cuotas); });
+  t.fijos=pend('tarjeta','G');
+  t.pres=R.presup.filter(function(x){ return x.tarjeta && x.monto>x.gastado; });
+  t.punt=R.puntuales.filter(function(x){ return x.estado==='pendiente' && x.tarjeta; });
+  t.hoy=suma(R.tarjetas,'deuda');                         /* lo que debes hoy en todas las tarjetas */
+  t.pagaCuenta=suma(c.pagos,'vieja');                     /* facturas que pagas este mes desde la cuenta (ya restadas allá) */
+  t.nueva=t.hoy-t.pagaCuenta+suma(R.tarjetas,'fut')+suma(t.fijos)
+    +t.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0)+suma(t.punt);
+  t.venia=R.tarjetas.reduce(function(s,x){ return s+x.vieja+x.P; },0);
+  R.sobra=c.fin-t.nueva;
+  if(R.actual){ R.historia=[]; for(var k=6;k>=1;k--) R.historia.push(cierreMes(sumarMeses(M,-k),fijos,USD)); }
+  return R;
+}

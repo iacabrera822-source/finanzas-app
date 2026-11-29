@@ -61,6 +61,8 @@ function servidor() {
   await page.goto(url);
   await page.waitForFunction(function () { return /En vivo/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
 
+  var estilos = await page.evaluate(function () { return getComputedStyle(document.querySelector('.bnav')).position; });
+  if (estilos !== 'fixed') errores.push('los estilos (app.css) no se aplicaron: .bnav tiene position ' + estilos);
   await anotar('movimientos', '#vdet');
   if (await clicPrimera('#dias .rowc')) { await anotar('ficha-movimiento', '#fondo'); await cerrarFicha(); }
   await page.click('#prev'); await anotar('movimientos-mes-anterior', '#vdet'); await page.click('#next');
