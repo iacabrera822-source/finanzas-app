@@ -349,7 +349,7 @@ section[hidden],article[hidden]{display:none!important}
 
   <section id="vcue" hidden>
     <div id="cueLista">
-      <div class="note" id="cueNota">Saldos de la copia guardada del 22 de noviembre.</div>
+      <div class="note" id="cueNota"></div>
       <section class="gsum" id="gsum"></section>
       <div id="grupos"></div>
     </div>
@@ -358,7 +358,7 @@ section[hidden],article[hidden]{display:none!important}
 
   <section id="vpen" hidden>
     <p id="penRes" style="margin:16px 0 6px"></p>
-    <div class="note" id="penNota">Por ahora solo se ven aquí. Para confirmarlos o corregirlos, abre la app (el ícono en tu celular).</div>
+    <div class="note" id="penNota"></div>
     <div id="penDias"></div>
     <div id="penDeben"></div>
     <div id="penHist"></div>
@@ -388,13 +388,9 @@ section[hidden],article[hidden]{display:none!important}
     var tgs=document.createElement('script'); tgs.src='https://telegram.org/js/telegram-web-app.js';
     tgs.onload=function(){ try{ Telegram.WebApp.ready(); Telegram.WebApp.expand(); }catch(e){} }; document.head.appendChild(tgs);
   }
-  /* Dónde corre: GAS = app servida por Apps Script; WEB = app instalada (GitHub Pages) que habla con el endpoint con token; si no, dentro de Claude. */
-  var GAS=(typeof google!=='undefined' && google.script && google.script.run) ? google.script : null;
-  var WEB=!GAS && (/\.github\.io$/.test(location.hostname) || window.__WEB===true);
-  var ESCRIBE=!!(GAS||WEB);
+  /* La app instalada (GitHub Pages) lee y escribe la planilla por el endpoint de Apps Script, con el token guardado en el teléfono. */
   var ENDPOINT='https://script.google.com/macros/s/AKfycby765iQo8VrIMPqGKPclVEQNlGm9rBJaBw_ugVNRv2Z_TqDJUMZsMJGBO5D-hevIFT2/exec', TOKEN_KEY='finanzas.token';
   var INPUT={spreadsheetId:'1KkKHs9Emc5SIoj2vLTW_fLIUDNy3LB0ulzc67mAPCJE', range:'Movimientos!A1:Q'};
-  var CACHE={staleTime:120000, gcTime:604800000};
   var COLS=['Fecha','Cuenta','Categoría','Subcategorías','Nota','CLP','Ingreso/Gasto','Descripción','Importe','Moneda','Fuente','Revisar','Mes','ID','Clave','Tipo de cambio','Estado'];
 
 
@@ -402,9 +398,9 @@ section[hidden],article[hidden]{display:none!important}
   var MESC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   var VISTAS=['det','est','pre','cue','pen'];
-  var AUXD={}, fuenteSal='copia', HOJAS_AUX=['Cuentas','Fijos','Plan','Metas'];
+  var AUXD={}, fuenteSal='', HOJAS_AUX=['Cuentas','Fijos','Plan','Metas'];
   var ALL=[], SAL=[], vista='det', clave='', tipoDet='todo', tipoEst='G';
-  var estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false, MCP=null, modo='';
+  var estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false, MCP=null;
   var E={modo:'mes', anc:'', desde:'', hasta:''};           /* rango de Estadísticas */
   var CU={sel:null, modo:'m', per:null, anio:null};          /* detalle de cuenta */
   var $=function(id){return document.getElementById(id);};
@@ -455,14 +451,6 @@ section[hidden],article[hidden]{display:none!important}
       clp:clp, tipoRaw:tipo, desc:String(r[7]||'').trim(), importe:imp, moneda:mon, fuente:String(r[10]||'').trim(),
       revisar:si(r[11]), id:String(r[13]||'').trim(), estado:String(r[16]||'').trim(), tc:num(r[15]), raw:raw, nfila:nfila};
   }
-  /* Copia guardada (formato antiguo del panel) */
-  function desdeCopia(r){
-    var tipo=r[6]==='G'?'G':r[6]==='I'?'I':'T';
-    var raw=[r[0],r[1],r[2]||'',r[3]||'',r[4]||'',r[5]==null?'':String(r[5]),tipo==='G'?'Gasto':tipo==='I'?'Ingreso':'Dinero gastado','',r[7]==null?'':String(r[7]),r[8]||'CLP','',r[9]?'Sí':'',String(r[0]).slice(0,7),'','','',''];
-    return {fecha:r[0], cuenta:r[1], cat:r[2]||'', sub:r[3]||'', nota:r[4]||'', clp:(r[5]===null||r[5]===undefined)?null:r[5],
-      tipoRaw:tipo, desc:'', importe:r[7], moneda:r[8]||'CLP', fuente:'', revisar:!!r[9], id:'', estado:'', tc:null, raw:raw, copia:true};
-  }
-
   function clasificar(m){
     var o={m:m, fecha:m.fecha, k:m.fecha.slice(0,7), cuenta:m.cuenta, cat:m.cat||'Sin categoría', sub:m.sub||'', nota:m.nota||'',
       rev:m.revisar, pendEst:/^pendiente$/i.test(m.estado)};
@@ -532,65 +520,35 @@ section[hidden],article[hidden]{display:none!important}
 
   function recibir(res){
     var v=valoresDe(res);
-    if(!v){ estado('err','La planilla respondió en un formato que no reconozco. Avísame en el chat del panel.',BTN_ACT); return; }
+    if(!v){ estado('err','La planilla respondió en un formato que no reconozco.',BTN_ACT); return; }
     var hd=(v[0]||[]).map(function(x){return String(x).trim();});
     for(var i=0;i<COLS.length;i++){ if(hd[i]!==COLS[i]){ estado('err','Las columnas de «Movimientos» no son las esperadas («'+(hd[i]||'vacía')+'» en vez de «'+COLS[i]+'»). No muestro datos para no equivocarme.',BTN_ACT); return; } }
     var movs=[], malas=0;
     for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m) movs.push(m); else malas++; }
-    modo='vivo';
     cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
-    var c=res.cache, t=c?c.storedAt:Date.now();
-    if(c&&c.revalidating) estado('warn','Mostrando datos de las '+hora(t)+' · actualizando…',null);
-    else estado('on','En vivo · '+movs.length.toLocaleString('es-CL')+' movimientos · '+hora(t),BTN_ACT);
+    estado('on','En vivo · '+movs.length.toLocaleString('es-CL')+' movimientos · '+hora(Date.now()),BTN_ACT);
   }
 
   function fallo(err){
-    var c=err&&err.code, s='Google Sheets';
-    var hay=listo;
-    if(c==='needs_reauth'){ estado('err','Tu conexión con '+s+' venció. Reconéctala en claude.ai → Configuración → Conectores.',BTN_ACT); if(modo!=='vivo') usarCopia(); }
-    else if(c==='server_not_connected'||c==='server_not_found'){ estado('err','No encuentro el conector '+s+'. Agrégalo en claude.ai → Configuración → Conectores.',BTN_ACT); usarCopia(); }
-    else if(c==='selection_required'){ estado('warn','Tienes más de una cuenta de '+s+' conectada: elige cuál usar en el aviso de claude.ai.',BTN_ACT); usarCopia(); }
-    else if(c==='approval_required'||c==='consent_required'){ estado('warn','Falta tu permiso para que el panel lea la planilla.',{t:'Dar permiso',f:pedirPermiso}); usarCopia(); }
-    else if(c==='not_in_manifest'){ estado('err','No diste permiso a este panel para leer '+s+'. Ábrelo de nuevo y acepta el acceso cuando lo pida.',null); usarCopia(); }
-    else if(c==='blocked_by_policy'){ estado('err','Tu organización bloquea este acceso a '+s+'.',null); usarCopia(); }
-    else if(c==='server_unavailable'||c==='rate_limited'||c==='cancelled'){ estado('warn',(hay?'No se pudo actualizar':'Google Sheets no responde')+'. Intenta de nuevo en un rato.',BTN_ACT); if(!hay) usarCopia(); }
-    else if(c==='tool_error'){ estado('err','La planilla respondió con un error: '+(err.message||'sin detalle')+'.',BTN_ACT); if(!hay) usarCopia(); }
-    else if(c==='not_granted'||c==='capability_disabled'||c==='capability_removed'){ usarCopia(); }
-    else { estado('warn','No se pudo leer la planilla ('+(c||'error')+').',BTN_ACT); if(!hay) usarCopia(); }
+    var c=err&&err.code, hay=listo;
+    if(c==='tool_error') estado('err','La planilla respondió con un error: '+(err.message||'sin detalle')+'.',BTN_ACT);
+    else if(c==='server_unavailable') estado('warn',(hay?'No se pudo actualizar':'Google Sheets no responde')+'. Intenta de nuevo en un rato.',BTN_ACT);
+    else estado('warn','No se pudo leer la planilla ('+(c||'error')+').',BTN_ACT);
+    if(!hay) sinDatos();
   }
 
-  function pedirPermiso(){
-    if(!MCP) return;
-    estado('warn','Pidiendo permiso…',null);
-    MCP.callTool(SRV,TOOL,INPUT,{cache:CACHE}).then(recibir,fallo);
-  }
   function actualizar(){
     if(!MCP){ location.reload(); return; }
     estado('warn','Actualizando…',null);
-    MCP.callTool(SRV,TOOL,INPUT,{cache:{staleTime:CACHE.staleTime,gcTime:CACHE.gcTime,refresh:true}}).then(recibir,fallo);
+    MCP.callTool(SRV,TOOL,INPUT).then(recibir,fallo);
   }
 
-  var copiaCargada=false;
-  function usarCopia(){
-    if(modo==='vivo'||copiaCargada) return;
-    if(GAS||WEB){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Actualizar» o vuelve a abrir la app.'; return; }
-    copiaCargada=true;
-    fetch('datos.json').then(function(r){return r.json();}).then(function(d){
-      if(modo==='vivo') return;
-      modo='copia'; cargar(d.map(desdeCopia),'');
-      if($('eMsg').textContent.indexOf('Conectando')===0) estado('','Sin conexión en vivo: muestro la copia guardada del 22 de noviembre.',MCP?BTN_ACT:null);
-    }).catch(function(){ $('cargando').textContent='No se pudieron cargar los datos. Vuelve a abrir la página.'; });
-  }
+  function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Actualizar» o vuelve a abrir la app.'; }
 
-  if(!GAS && !WEB) fetch('saldos.json').then(function(r){return r.json();}).then(function(s){ if(fuenteSal==='copia'){ SAL=s; if(listo&&vista==='cue') dibujar(); } }).catch(function(){});
-
-  /* ---------- Enchufe ----------
-     En Claude: el conector Google Sheets (claude.use('mcp')).
-     En la app (Apps Script): google.script.run → panelWeb(), con la misma forma de llamada,
-     así el resto del panel no cambia. */
+  /* ---------- Enchufe: endpoint de Apps Script con token ---------- */
   function leerToken(){ try{ return localStorage.getItem(TOKEN_KEY)||''; }catch(e){ return ''; } }
   function guardarToken(t){ try{ if(t) localStorage.setItem(TOKEN_KEY,t); else localStorage.removeItem(TOKEN_KEY); }catch(e){} }
-  /* App instalada: mismas llamadas, por fetch al endpoint (POST text/plain para evitar el preflight de CORS) */
+  /* POST text/plain para evitar el preflight de CORS */
   function enchufeToken(tok){
     function run(tool,input){
       return fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token:tok, web:{tool:tool, input:input}})})
@@ -598,7 +556,7 @@ section[hidden],article[hidden]{display:none!important}
         .then(function(r){
           if(r.error==='token'){ if(leerToken()===tok){ guardarToken(''); pedirToken('El token guardado ya no es válido. Pégalo de nuevo.'); } throw {code:'tool_error', message:'token no válido'}; }
           if(r.error) throw {code:r.error==='ocupado'?'server_unavailable':'tool_error', message:r.mensaje||r.error};
-          return {payload:r.payload, cache:{storedAt:Date.now()}};
+          return {payload:r.payload};
         });
     }
     return {
@@ -625,52 +583,23 @@ section[hidden],article[hidden]{display:none!important}
     });
     c.appendChild(b); setTimeout(function(){ i.focus(); },50);
   }
-  function enchufeAppsScript(){
-    function run(tool,input){
-      return new Promise(function(ok,ko){
-        GAS.run.withSuccessHandler(function(t){
-          var r; try{ r=JSON.parse(t); }catch(e){ ko({code:'tool_error',message:'respuesta ilegible'}); return; }
-          if(r.error) ko({code:r.error==='ocupado'?'server_unavailable':'tool_error', message:r.mensaje||r.error});
-          else ok({payload:r.payload, cache:{storedAt:Date.now()}});
-        }).withFailureHandler(function(e){ ko({code:'server_unavailable', message:String(e&&e.message||e)}); })
-          .panelWeb(JSON.stringify({tool:tool, input:input}));
-      });
-    }
-    return {
-      callTool:function(srv,tool,input){ return run(tool,input); },
-      watchTool:function(srv,tool,input,handler){
-        run(tool,input).then(function(r){ handler({type:'data',result:r}); },function(e){ handler({type:'error',error:e}); });
-        return {unsubscribe:function(){}};
-      }
-    };
-  }
   function iniciar(m){
     MCP=m;
-    m.watchTool(SRV,TOOL,INPUT,function(ev){ if(ev.type==='data') recibir(ev.result); else fallo(ev.error); },{cache:CACHE});
+    m.watchTool(SRV,TOOL,INPUT,function(ev){ if(ev.type==='data') recibir(ev.result); else fallo(ev.error); });
     m.watchTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:'Config!A1:D20'},function(ev){
       if(ev.type!=='data') return; var v=valoresDe(ev.result); if(v){ AUXD.Config=v; if(listo&&vista==='pre') dibujar(); }
-    },{cache:CACHE});
+    });
     HOJAS_AUX.forEach(function(h){
       m.watchTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'},function(ev){
         if(ev.type!=='data') return;                 /* si falla, el panel sigue con lo que tenga */
         var v=valoresDe(ev.result); if(!v) return;
         AUXD[h]=v; if(h==='Cuentas') recalcSaldos(); if(listo) dibujar();
-      },{cache:CACHE});
+      });
     });
   }
-  var C=window.claude;
-  if(GAS){ document.documentElement.classList.add('app'); iniciar(enchufeAppsScript()); }
-  else if(WEB){
-    document.documentElement.classList.add('app');
-    if('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function(){});
-    var tk=leerToken(); if(tk){ estado('warn','Conectando con tu planilla…',null); iniciar(enchufeToken(tk)); } else { estado('','Falta conectar con tu planilla.',null); pedirToken(); }
-  }
-  else if(C && typeof C.use==='function'){
-    C.use('mcp').then(function(m){
-      if(!m){ estado('','Sin conexión en vivo aquí: muestro la copia guardada del 22 de noviembre.',null); usarCopia(); return; }
-      iniciar(m);
-    },function(){ usarCopia(); });
-  } else { estado('','Sin conexión en vivo aquí: muestro la copia guardada del 22 de noviembre.',null); usarCopia(); }
+  document.documentElement.classList.add('app');
+  if('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function(){});
+  var tk=leerToken(); if(tk){ estado('warn','Conectando con tu planilla…',null); iniciar(enchufeToken(tk)); } else { estado('','Falta conectar con tu planilla.',null); pedirToken(); }
 
   /* ---------- Rango de Estadísticas ---------- */
   function mesesEntre(a,b){ var r=[], y=+a.slice(0,4), m=+a.slice(5,7); while(true){ var k=y+'-'+('0'+m).slice(-2); if(k>b) break; r.push(k); m++; if(m>12){m=1;y++;} if(r.length>600) break; } return r; }
@@ -1022,7 +951,7 @@ section[hidden],article[hidden]{display:none!important}
     if(CU.sel){ dCueDet(); return; }
     var nota=$('cueNota');
     if(fuenteSal==='vivo'){ nota.className='info'; nota.textContent='Saldo de hoy = saldo inicial de la hoja «Cuentas» + movimientos posteriores (las cuotas futuras no cuentan). Toca una cuenta para ver sus movimientos.'; }
-    else { nota.className='note'; nota.textContent='Saldos de la copia guardada del 22 de noviembre (no pude leer la hoja «Cuentas»). Toca una cuenta para ver sus movimientos.'; }
+    else { nota.className='note'; nota.textContent='Todavía no pude leer la hoja «Cuentas»; si no aparecen los saldos, toca «Actualizar».'; }
     var cap=0, deu=0;
     SAL.forEach(function(a){ if(!enTotal(a)) return; if(a.s<0) deu+=-a.s; else cap+=a.s; });
     $('gsum').innerHTML='';
@@ -1105,8 +1034,8 @@ section[hidden],article[hidden]{display:none!important}
     var hd=el('div','dhead'), bv=el('button','btn','←'); bv.setAttribute('aria-label','Volver a Cuentas');
     bv.addEventListener('click',function(){ CU.sel=null; dibujar(); });
     hd.appendChild(bv); hd.appendChild(el('h2',null,acc)); host.appendChild(hd);
-    if(inf.s!=null){ var cuando=inf.f0?'hoy':'copia 22 nov', sd=el('div','dtot',enMon(inf.s,mon)); sd.appendChild(el('small',null,(tarj?(inf.s<0?'por pagar':'a favor'):'saldo')+' · '+cuando)); host.appendChild(sd); }
-    if(ESCRIBE && tarj && mon==='CLP' && inf.s<0){
+    if(inf.s!=null){ var cuando='hoy', sd=el('div','dtot',enMon(inf.s,mon)); sd.appendChild(el('small',null,(tarj?(inf.s<0?'por pagar':'a favor'):'saldo')+' · '+cuando)); host.appendChild(sd); }
+    if(tarj && mon==='CLP' && inf.s<0){
       var bp=el('button','btn pri','Pagar tarjeta'); bp.style.cssText='width:100%;margin:4px 0 10px;padding:10px';
       bp.addEventListener('click',function(){ abrirMov({titulo:'Pagar '+acc, ayuda:'Revisa el monto: parte con todo lo que debes hoy (sin cuotas futuras). Si el bot ya registró este pago desde el correo, no lo agregues de nuevo.',
         m:{tipoRaw:'T', cuenta:inf.pago||'Linea de crédito BCI', cat:acc, sub:'', nota:'Pago tarjeta '+acc, clp:Math.round(-inf.s), moneda:'CLP', desc:''}},'prefill'); });
@@ -1674,7 +1603,7 @@ section[hidden],article[hidden]{display:none!important}
   function ahoraTxt(){ var d=new Date(); return FHOY+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
   function nuevoCambio(){ return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
   function refrescarHoja(h){
-    return MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'},{cache:{staleTime:CACHE.staleTime,gcTime:CACHE.gcTime,refresh:true}})
+    return MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'})
       .then(function(res){ var v=valoresDe(res); if(v){ AUXD[h]=v; if(h==='Cuentas') recalcSaldos(); dibujar(); } });
   }
   function refrescarPlan(){ return refrescarHoja('Plan'); }
@@ -1947,7 +1876,7 @@ section[hidden],article[hidden]{display:none!important}
     $('penRes').textContent=l.length?(l.length+' movimiento'+(l.length>1?'s':'')+' por revisar: '+np+' pendiente'+(np===1?'':'s')+' de confirmar y '+nr+' marcado'+(nr===1?'':'s')+' «Revisar».'):'No tienes movimientos pendientes ni por revisar. 🎉';
     $('penDias').hidden=$('penNota').hidden=!l.length; if(l.length) pintarDias($('penDias'),l,true,LIM);
     dDeben(); dHist();
-    var pn=$('penNota'); if(ESCRIBE && listo){
+    var pn=$('penNota'); if(listo){
       pn.textContent='Toca uno para corregirlo: al guardar queda confirmado. Si todos están bien, confírmalos de una vez. ';
       var ids=l.filter(function(o){ return o.m.id; }).map(function(o){ return o.m.id; });
       if(ids.length){ var b=el('button','btn','Confirmar '+(ids.length===1?'el pendiente':'los '+ids.length)); pn.appendChild(b);
@@ -1992,7 +1921,6 @@ section[hidden],article[hidden]{display:none!important}
     var id=decodeURIComponent(mm[1]); TG_ABIERTO=!!(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData);
     var o=ALL.filter(function(x){ return x.m.id===id; })[0];
     if(!o){ aviso('No encuentro ese movimiento en la planilla (puede que ya lo hayas borrado).'); return; }
-    if(!ESCRIBE){ ficha(o); return; }
     abrirMov(o,'editar');
   }
   /* modo: 'nuevo' | 'editar' | 'copiar' */
@@ -2211,13 +2139,13 @@ section[hidden],article[hidden]{display:none!important}
   }
   function dDeben(){
     var host=$('penDeben'); host.innerHTML=''; var D=deudores(); if(!D.hay) return;
-    var c=caja(host,'Me deben','Lo que pagaste por otros queda en la cuenta «Me deben» (no cuenta como gasto); cuando te pagan, sale de ahí. Toca una persona para ver el detalle'+(ESCRIBE?' o registrar un pago.':'.'));
+    var c=caja(host,'Me deben','Lo que pagaste por otros queda en la cuenta «Me deben» (no cuenta como gasto); cuando te pagan, sale de ahí. Toca una persona para ver el detalle o registrar un pago.');
     if(!D.lista.length) c.c.appendChild(el('div','pl dim','Nadie te debe nada por ahora.'));
     D.lista.forEach(function(x){
       var r=filaLinea(x.n,x.s,x.s>0?'':'i',Math.round(x.s)===0?'al día':x.s>0?'te debe':'le debes tú',x.s<0?'-':''); r.classList.add('rowc'); r.tabIndex=0; r.setAttribute('role','button');
       r.addEventListener('click',function(){ abrirDeudor(x); }); c.c.appendChild(r); });
     var lt=linea(c.c,'Te deben en total',D.tot,''); lt.style.fontWeight='600';
-    if(ESCRIBE){ var bg=el('button','btn','Registrar pago recibido'); bg.style.cssText='width:100%;margin-top:8px'; bg.addEventListener('click',function(){ pagoRecibido('',null); }); c.c.appendChild(bg); }
+    var bg=el('button','btn','Registrar pago recibido'); bg.style.cssText='width:100%;margin-top:8px'; bg.addEventListener('click',function(){ pagoRecibido('',null); }); c.c.appendChild(bg);
     if(ALL.some(function(o){ return /quedan debiendo/i.test(o.m.cat) && o.k>=sumarMeses(KHOY,-2); }))
       c.c.appendChild(el('div','ayuda','Los movimientos antiguos en «😡 Me quedan debiendo» quedan como estaban (siguen en Estadísticas).'));
   }
@@ -2227,7 +2155,7 @@ section[hidden],article[hidden]{display:none!important}
   }
   function abrirDeudor(x){
     var box=hojaBase(x.n,Math.round(x.s)===0?'Al día':x.s>0?'Te debe '+pesos(x.s):'Le debes '+pesos(-x.s));
-    if(ESCRIBE && x.s>0){ var b=el('button','btn pri','Registrar pago recibido'); b.style.cssText='width:100%;margin:8px 0;padding:10px';
+    if(x.s>0){ var b=el('button','btn pri','Registrar pago recibido'); b.style.cssText='width:100%;margin:8px 0;padding:10px';
       b.addEventListener('click',function(){ pagoRecibido(x.n==='(sin nombre)'?'':x.n,Math.round(x.s)); }); box.appendChild(b); }
     var l=el('div','lcard'); x.l.slice().reverse().slice(0,40).forEach(function(y){ var o=y.o; var r=filaLinea(ocTxt(o.nota||'(sin nota)'),y.v,y.v<0?'i':'',fechaCorta(o.fecha)+' · '+(y.v>0?'pagaste tú desde '+o.cuenta:'te pagó a '+o.m.cat),y.v<0?'-':'+'); l.appendChild(r); });
     box.appendChild(l);
@@ -2267,11 +2195,10 @@ section[hidden],article[hidden]{display:none!important}
     x.appendChild(el('div','ffec',DIAS[dt.getDay()]+' '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear()+(m.nfila?' · fila '+m.nfila+' de la planilla':'')));
     var cerrar=el('button','btn','✕'); cerrar.setAttribute('aria-label','Cerrar'); cerrar.addEventListener('click',cerrarFicha);
     fh.appendChild(x); fh.appendChild(cerrar); box.appendChild(fh);
-    if(m.copia) box.appendChild(el('div','note','Vienes de la copia guardada: algunas columnas (Descripción, Fuente, ID, Clave…) no están en ella.'));
     var dl=el('dl');
     COLS.forEach(function(c,i){ var v=(m.raw&&m.raw[i]!=null)?String(m.raw[i]):''; if(PRIV&&v!=='') v=COLS_MONTO[c]?OCU:ocTxt(v); dl.appendChild(el('dt',null,c)); dl.appendChild(el('dd',v===''?'vac':null,v===''?'—':v)); });
     box.appendChild(dl);
-    var acc=el('div','acc'), puede=ESCRIBE && !m.copia;
+    var acc=el('div','acc'), puede=true;
     [['Editar',function(){ abrirMov(o,'editar'); }],['Dividir',(o.m.tipoRaw!=='T' && (o.m.moneda||'CLP')==='CLP' && o.m.clp)?function(){ abrirDividir(o); }:null],['Copiar',function(){ abrirMov(o,'copiar'); }],['Borrar',function(){ borrarMov(o); }]].forEach(function(x){
       var b=el('button','btn',x[0]); b.disabled=!puede||!x[1]; if(x[1]) b.addEventListener('click',x[1]); acc.appendChild(b); });
     box.appendChild(acc);
