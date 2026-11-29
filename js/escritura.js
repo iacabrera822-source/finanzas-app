@@ -5,7 +5,6 @@ var PLAN_COLS=['ID','Mes','Tipo','Nombre','Categoría','Subcategoría','Monto','
 function ncolHoja(h){ return h==='Plan'?10:((AUXD[h]&&AUXD[h][0])?AUXD[h][0].length:10); }
 function letra(n){ return String.fromCharCode(64+n); }
 function filasHoja(h){ var n=ncolHoja(h); return (AUXD[h]||[]).map(function(r){ var o=[]; for(var i=0;i<n;i++) o.push(r[i]==null?'':String(r[i])); return o; }); }
-function hojaPlanFilas(){ return filasHoja('Plan'); }
 function filaDePlan(p){ return PLAN_COLS.map(function(c){ return p[c]==null?'':String(p[c]); }); }
 function nroFila(h,id){ var v=filasHoja(h); for(var i=1;i<v.length;i++) if(v[i][0]===id) return i+1; return 0; }
 function buscarRango(x){ if(!x || typeof x!=='object') return null; if(typeof x.updatedRange==='string') return x.updatedRange; for(var k in x){ var r=buscarRango(x[k]); if(r) return r; } return null; }
@@ -17,7 +16,6 @@ function refrescarHoja(h){
   return MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'})
     .then(function(res){ var v=valoresDe(res); if(v){ AUXD[h]=v; if(h==='Cuentas') recalcSaldos(); dibujar(); } });
 }
-function refrescarPlan(){ return refrescarHoja('Plan'); }
 /* ops: [{id, antes:[n], despues:[n]}] filas existentes (se verifica que no hayan cambiado); nuevas: [[n]] filas nuevas */
 function escribirHoja(h,ops,nuevas,descripcion){
   var c=nuevoCambio(), sid=INPUT.spreadsheetId, filas=[], n=ncolHoja(h), L=letra(n);
@@ -84,7 +82,6 @@ function cambiarItem(x,cambios,titulo,detalle){
   Object.keys(cambios).forEach(function(k){ despues[PLAN_COLS.indexOf(k)]=cambios[k]; });
   confirmarCambio(titulo,detalle,function(){ return escribirPlan([{id:x.p.ID, antes:antes, despues:despues}],[],titulo); });
 }
-function notaSinMov(n){ return String(n||'').replace(/\s*·?\s*mov:[^\s·]+/g,'').trim(); }
 /* Buscador de movimientos para asociar: sin texto muestra este mes y el anterior; con texto, todos los meses */
 function selectorMov(box,filtro,mes,onPick){
   var mAnt=sumarMeses(mes,-1);
