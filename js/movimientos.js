@@ -1,0 +1,121 @@
+/* Pestaña Movimientos: resumen, lista por día, calendario y gráfico de línea mensual. */
+/* ---------- Movimientos ---------- */
+function dDetalle(){
+  var q=$('q').value.trim().toLowerCase(), cta=$('cta').value, fte=$('fte').value, fcat=$('fcat').value, vtr=$('vtr').checked, glob=busquedaGlobal();
+  var base=glob?ALL:ALL.filter(function(o){ return o.k===clave; });
+  var filas=base.filter(function(o){
+    if(tipoDet!=='todo' && o.tipo!==tipoDet) return false;
+    if(cta && o.cuenta!==cta && o.destino!==cta) return false;
+    if(fte && fuenteDe(o)!==fte) return false;
+    if(fcat && o.cat!==fcat) return false;
+    if(!vtr && o.tipo==='T') return false;
+    if(q){ var s=(o.cat+' '+o.sub+' '+o.nota+' '+o.m.desc+' '+o.cuenta+' '+(o.destino||'')).toLowerCase(); if(s.indexOf(q)<0) return false; }
+    return true; });
+  var t=totales(filas);
+  $('resumen').innerHTML='';
+  [['Ingresos',t.I,'i'],['Gastos',t.G,'g'],[glob?('Resultados'):'Balance',glob?null:t.I-t.G,'']].forEach(function(x){
+    var d=el('div','tile'); d.appendChild(el('div','k',x[0]));
+    d.appendChild(el('div','v '+x[2], x[1]===null?filas.length.toLocaleString('es-CL')+' movimientos':pesos(x[1]))); $('resumen').appendChild(d); });
+  var av=[];
+  if(t.pend) av.push(t.pend+' movimiento'+(t.pend>1?'s':'')+' en moneda extranjera sin convertir a pesos; no suman a los totales hasta que se paga la tarjeta en dólares.');
+  if($('avisos').dataset.extra) av.push($('avisos').dataset.extra);
+  $('avisos').innerHTML=''; av.forEach(function(a){ $('avisos').appendChild(el('div','note',a)); });
+  var sc=$('schart'); sc.innerHTML='';
+  if(glob && filas.length){
+    var tipoG=t.G>=t.I?'G':'I';
+    grafico(sc,'Cuánto por mes ('+(tipoG==='G'?'gastos':'ingresos')+')',function(o){ return o.tipo===tipoG; },tipoG==='G'?'var(--gasto)':'var(--ingreso)',filas);
+  }
+  if(!glob){
+    var sw=el('div','seg full'); sw.style.margin='10px 0 0'; sw.setAttribute('role','group'); sw.setAttribute('aria-label','Vista');
+    [['lista','Lista'],['cal','Calendario']].forEach(function(x){ var b=el('button',null,x[1]); b.setAttribute('aria-pressed',vistaDet===x[0]); b.addEventListener('click',function(){ vistaDet=x[0]; diaSel=null; dibujar(); }); sw.appendChild(b); });
+    sc.appendChild(sw);
+  }
+  if(!glob && vistaDet==='cal'){ calendario($('dias'),filas); return; }
+  pintarDias($('dias'),filas,glob,glob?LIM:0);
+}
+var vistaDet='lista', diaSel=null;
+function calendario(host,filas){
+  host.innerHTML='';
+  var y=+clave.slice(0,4), mo=+clave.slice(5,7), n=dim(y,mo), pri=(new Date(y,mo-1,1).getDay()+6)%7, D={};
+  filas.forEach(function(o){ var d=+o.fecha.slice(8,10), x=D[d]=D[d]||{g:0,i:0,l:[]}; x.l.push(o); if(o.pend) return; if(o.tipo==='G') x.g+=o.monto; else if(o.tipo==='I') x.i+=o.monto; });
+  var g=el('div','cal'); ['L','M','M','J','V','S','D'].forEach(function(d){ g.appendChild(el('div','cdow',d)); });
+  for(var i=0;i<pri;i++) g.appendChild(el('div','cday vacio'));
+  for(var d=1;d<=n;d++){ (function(d){
+    var x=D[d], f=clave+'-'+('0'+d).slice(-2), c=el('button','cday'+(f===FHOY?' hoy':'')+(diaSel===d?' sel':'')+(f>FHOY?' fut':'')); c.type='button';
+    c.appendChild(el('span','cn',String(d)));
+    if(x){ if(x.i) c.appendChild(el('span','ci',corto(x.i))); if(x.g) c.appendChild(el('span','cg',corto(x.g))); if(!x.i&&!x.g) c.appendChild(el('span','ct','·')); }
+    c.setAttribute('aria-label',d+' de '+MESES[mo-1]+(x?': gastos '+pesos(x.g)+', ingresos '+pesos(x.i):': sin movimientos'));
+    c.addEventListener('click',function(){ diaSel=diaSel===d?null:d; dibujar(); });
+    g.appendChild(c); })(d); }
+  host.appendChild(g);
+  var det=el('div'); host.appendChild(det);
+  if(diaSel && D[diaSel]) pintarDias(det,D[diaSel].l,false,0);
+  else det.appendChild(el('p','ayuda',diaSel?'Ese día no tiene movimientos.':'Toca un día para ver sus movimientos. En rojo lo gastado y en verde lo que entró (sin traspasos).'));
+}
+
+/* ---------- Gráfico de línea mensual ---------- */
+function rangoMeses(fuente){
+  var todos={}; (fuente||ALL).forEach(function(o){ todos[o.k]=1; }); var ks=Object.keys(todos).sort();
+  var min=ks[0]||KHOY, max=KHOY;
+  if(rango.modo==='6') return mesesEntre(sumarMeses(KHOY,-5),KHOY);
+  if(rango.modo==='12') return mesesEntre(sumarMeses(KHOY,-11),KHOY);
+  if(rango.modo==='todo') return mesesEntre(min<=max?min:max,max);
+  var d=rango.desde||sumarMeses(KHOY,-11), h=rango.hasta||KHOY; if(d>h){ var x=d; d=h; h=x; }
+  return mesesEntre(d,h);
+}
+/* fijos: lista de meses ya decidida (sin controles propios de rango) */
+function grafico(host,titulo,filtro,color,fuente,fijos){
+  var box=el('div','chartbox'), ctrl=el('div','ctrl'); ctrl.appendChild(el('span','ttl',titulo));
+  if(!fijos){
+    var seg=el('div','seg'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Rango del gráfico');
+    [['6','6 meses'],['12','12 meses'],['todo','Todo'],['rango','Elegir']].forEach(function(x){
+      var b=el('button',null,x[1]); b.setAttribute('aria-pressed',rango.modo===x[0]); b.style.padding='4px 9px'; b.style.fontSize='13px';
+      b.addEventListener('click',function(){ rango.modo=x[0]; dibujar(); }); seg.appendChild(b); });
+    ctrl.appendChild(seg);
+  }
+  box.appendChild(ctrl);
+  if(!fijos && rango.modo==='rango'){
+    var opciones=mesesData();
+    var rg=el('div','rng'); rg.appendChild(el('span',null,'Desde'));
+    rg.appendChild(selMes(opciones,rango.desde||sumarMeses(KHOY,-11),function(v){rango.desde=v;dibujar();}));
+    rg.appendChild(el('span',null,'hasta'));
+    rg.appendChild(selMes(opciones,rango.hasta||KHOY,function(v){rango.hasta=v;dibujar();}));
+    box.appendChild(rg);
+  }
+  var ms=fijos||rangoMeses(fuente), val={}; ms.forEach(function(k){ val[k]=0; });
+  (fuente||ALL).forEach(function(o){ if(o.pend||!(o.k in val)) return; if(filtro(o)) val[o.k]+=o.monto; });
+  var pts=ms.map(function(k){ return {k:k,v:val[k]}; });
+  var tip=el('div','ctip');
+  var tot=pts.reduce(function(a,p){return a+p.v;},0), prom=pts.length?tot/pts.length:0;
+  tip.textContent='Promedio mensual '+pesos(prom)+' · total '+pesos(tot);
+  box.appendChild(svgLinea(pts,color,prom,function(p){ tip.innerHTML=''; tip.appendChild(document.createTextNode(nombre(p.k)+': ')); tip.appendChild(el('b',null,pesos(p.v))); }));
+  box.appendChild(tip); host.appendChild(box);
+}
+function selMes(ops,v,cb){ var s=document.createElement('select'); ops.forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=mesC(k); s.appendChild(o); }); s.value=ops.indexOf(v)>=0?v:ops[ops.length-1]; s.addEventListener('change',function(){cb(s.value);}); return s; }
+var NS='http://www.w3.org/2000/svg';
+function sv(tag,at){ var e=document.createElementNS(NS,tag); for(var k in at) e.setAttribute(k,at[k]); return e; }
+function svgLinea(pts,color,prom,onSel){
+  var W=340,H=190,L=46,R=10,T=10,B=26, w=W-L-R, h=H-T-B;
+  var svg=sv('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Gráfico de línea por mes'});
+  var vs=pts.map(function(p){return p.v;}), mx=Math.max.apply(null,vs.concat([0])), mn=Math.min.apply(null,vs.concat([0]));
+  if(mx===mn) mx=mn+1;
+  var paso=niceStep((mx-mn)/4), top=Math.ceil(mx/paso)*paso, bot=Math.floor(mn/paso)*paso;
+  function Y(v){ return T+h-(v-bot)/(top-bot)*h; }
+  function X(i){ return L+(pts.length<2?w/2:i*w/(pts.length-1)); }
+  for(var g=bot; g<=top+1e-6; g+=paso){ svg.appendChild(sv('line',{x1:L,x2:W-R,y1:Y(g),y2:Y(g),'class':'grid'})); var tx=sv('text',{x:L-6,y:Y(g)+3,'text-anchor':'end','class':'ax'}); tx.textContent=corto(g); svg.appendChild(tx); }
+  if(pts.length>1) svg.appendChild(sv('line',{x1:L,x2:W-R,y1:Y(prom),y2:Y(prom),'class':'avg'}));
+  var cada=Math.max(1,Math.ceil(pts.length/7));
+  pts.forEach(function(p,i){ if(i%cada!==0 && i!==pts.length-1) return; if(i!==pts.length-1 && pts.length-1-i<cada*0.6) return; var m=+p.k.slice(5,7); var tx=sv('text',{x:X(i),y:H-8,'text-anchor':'middle','class':'ax'}); tx.textContent=MESC[m-1]+(m===1||i===0?' '+p.k.slice(2,4):''); svg.appendChild(tx); });
+  var d=pts.map(function(p,i){ return (i?'L':'M')+X(i).toFixed(1)+' '+Y(p.v).toFixed(1); }).join(' ');
+  svg.appendChild(sv('path',{d:d,'class':'ln',stroke:color}));
+  var r=pts.length>36?0:3, sel=null;
+  pts.forEach(function(p,i){
+    var c=sv('circle',{cx:X(i),cy:Y(p.v),r:r,'class':'pt',fill:color}); svg.appendChild(c);
+    var bw=pts.length<2?w:w/(pts.length-1);
+    var hit=sv('rect',{x:X(i)-bw/2,y:T,width:bw,height:h,'class':'hit'});
+    function act(){ if(sel) sel.setAttribute('r',r); c.setAttribute('r',5); sel=c; onSel(p); }
+    hit.addEventListener('click',act); hit.addEventListener('mouseenter',act); svg.appendChild(hit);
+  });
+  return svg;
+}
+function niceStep(x){ if(x<=0) return 1; var e=Math.pow(10,Math.floor(Math.log10(x))), f=x/e; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
