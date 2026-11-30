@@ -213,7 +213,9 @@ function planMes(M){
   c.cobrar=R.cobrar.filter(function(x){ return x.estado==='pendiente'; });
   c.punt=R.puntuales.filter(function(x){ return x.estado==='pendiente' && !x.tarjeta; });
   c.pres=R.presup.filter(function(x){ return !x.tarjeta && x.monto>x.gastado; });
-  c.ahorroPend=Math.max(0,R.ahorroPlan-R.ahorroHecho);
+  /* El ahorro no compensa entre metas: lo que pusiste de más en una no cubre lo que falta en otra */
+  R.metas.forEach(function(x){ x.falta=Math.max(0,x.plan-x.mes); });
+  c.ahorroPend=R.metas.reduce(function(s,x){ return s+x.falta; },0);
   c.fin=c.hoy-c.sueldoProx+suma(c.ingresos)-suma(c.fijos)-suma(c.pagos,'vieja')-c.ahorroPend+suma(c.cobrar)-suma(c.punt)
     -c.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0);
   /* Bolsillo tarjeta */
@@ -230,6 +232,44 @@ function planMes(M){
     +t.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0)+suma(t.punt);
   t.venia=R.tarjetas.reduce(function(s,x){ return s+x.vieja+x.P; },0);
   R.sobra=c.fin-t.nueva;
+  /* Vista neta (la misma cuenta, las facturas se cancelan): sobra = netoHoy − sueldo apartado + entra − sale */
+  var resto=function(l){ return l.reduce(function(s,x){ return s+x.monto-x.gastado; },0); };
+  R.netoHoy=c.hoy-t.hoy;
+  R.entra={ingresos:suma(c.ingresos), cobrar:suma(c.cobrar)}; R.entra.total=R.entra.ingresos+R.entra.cobrar;
+  R.sale={pres:resto(c.pres)+resto(t.pres), fijos:suma(c.fijos)+suma(t.fijos), cuotas:suma(R.tarjetas,'fut'), punt:suma(c.punt)+suma(t.punt), ahorro:c.ahorroPend};
+  R.sale.total=R.sale.pres+R.sale.fijos+R.sale.cuotas+R.sale.punt+R.sale.ahorro;
+  R.ahorroMes=R.ahorroHecho+c.ahorroPend;            /* lo que ahorras este mes si cumples el plan */
+  /* Fijos pendientes con un movimiento parecido (otro monto o sin la palabra exacta): «¿Es este?» */
+  R.fijos.forEach(function(x){
+    if(x.estado!=='pendiente' && x.estado!=='falto') return;
+    var alts=alternativas(x.f.Buscar), cat=x.f['Categoría'], m=x.monto, c=ALL.filter(function(o){ return candidatoFijo(x.f,M,usados,o); });
+    x.parecido=c.filter(function(o){ return calzaBuscar(alts,o); })[0]            /* primero por la palabra, después por categoría y monto ±35 % */
+      || c.filter(function(o){ return cat && m && o.m.cat===cat && Math.abs(o.monto-m)/m<=0.35; })[0] || null;
+  });
   if(R.actual){ R.historia=[]; for(var k=6;k>=1;k--) R.historia.push(cierreMes(sumarMeses(M,-k),fijos,USD)); }
   return R;
+}
+/* Promedio mensual de gasto por categoría en los 3 meses anteriores a M (sin Inversiones ni traspasos) */
+function promedio3(M){
+  var ms={}, r={}; for(var k=1;k<=3;k++) ms[sumarMeses(M,-k)]=1;
+  ALL.forEach(function(o){ if(!ms[o.k] || o.tipo!=='G' || o.pend || o.fecha>FHOY || o.cat==='Inversiones' || esFin(o.m.cat)) return; r[o.cat]=(r[o.cat]||0)+o.monto/3; });
+  return r;
+}
+function redondeoTope(v){ var p=v>=100000?10000:5000; return Math.max(p,Math.ceil(v/p)*p); }
+/* Topes de un mes (sin los descartados) */
+function topesDe(M){ return (AUXD.Plan?tablaObj(AUXD.Plan):[]).filter(function(p){ return p.Tipo==='Presupuesto' && p.Mes===M && sinT(p.Estado)!=='descartado'; }); }
+function topeDe(M,cat){ return topesDe(M).filter(function(p){ return p['Categoría']===cat && !p['Subcategoría']; })[0]||null; }
+/* Sugerencias de tope: las categorías donde más gastas (promedio de 3 meses), sin tope ese mes y que no son fijos */
+function sugerenciasTopes(M,n){
+  var pr=promedio3(M), ya={}, fij={};
+  topesDe(M).forEach(function(p){ ya[p['Categoría']]=1; });
+  (AUXD.Fijos?tablaObj(AUXD.Fijos):[]).forEach(function(f){ if(f.Tipo!=='Ingreso' && si(f.Activo)) fij[f['Categoría']]=1; });
+  return Object.keys(pr).filter(function(c){ return pr[c]>=1000 && !ya[c] && !fij[c] && c!=='Sin categoría'; })
+    .sort(function(a,b){ return pr[b]-pr[a]; }).slice(0,n||3).map(function(c){ return {cat:c, prom:pr[c], monto:redondeoTope(pr[c])}; });
+}
+/* Topes del mes anterior que faltan en M (por categoría y subcategoría) */
+function topesFaltan(M){
+  var ya={};   /* un tope quitado a propósito este mes (descartado) no se vuelve a ofrecer */
+  (AUXD.Plan?tablaObj(AUXD.Plan):[]).forEach(function(p){ if(p.Tipo==='Presupuesto' && p.Mes===M) ya[p['Categoría']+'|'+(p['Subcategoría']||'')]=1; });
+  return topesDe(sumarMeses(M,-1)).filter(function(p){ return !ya[p['Categoría']+'|'+(p['Subcategoría']||'')]; });
 }

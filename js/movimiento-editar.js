@@ -288,4 +288,4 @@ function borrarMov(o){
     function(){ return guardarMov('borrar',{id:m.id,antes:m.raw},titulo(o)+' borrado'); },
     null,{etiqueta:'Borrar', peligro:true, hecho:'Borrado: '+titulo(o)});
 }
-$('fab').addEventListener('click',function(){ abrirMov(null,'nuevo'); });
+$('fab').addEventListener('click',function(){ if(vista==='pre'){ if(PRE_FAB) PRE_FAB.fn(); return; } abrirMov(null,'nuevo'); });

@@ -63,7 +63,7 @@ function dibujar(){
   $('bBus').setAttribute('aria-expanded',buscaAb); $('bBus').classList.toggle('punto',!buscaAb && !!(nf || $('q').value.trim()));
   $('bBus').setAttribute('aria-label',buscaAb?'Cerrar buscador':'Buscar y filtrar'+((nf||$('q').value.trim())?' (hay filtros activos)':''));
   $('bCal').setAttribute('aria-pressed',vistaDet==='cal'); $('bCal').setAttribute('aria-label',vistaDet==='cal'?'Ver como lista':'Ver calendario');
-  $('fab').classList.toggle('on',det||vista==='pen');
+  var fab=$('fab'); fab.classList.toggle('on',det||vista==='pen'); fab.classList.remove('ext'); fab.textContent='+'; fab.setAttribute('aria-label','Agregar movimiento');  /* en Plan, dPre pone la acción de su pestaña */
   $('estRango').hidden=vista!=='est'; $('foot').hidden=vista!=='det';
   $('lglob').hidden=!(vista==='det' && $('q').value.trim()!=='');
   try{ history.replaceState(history.state,'','#'+vista+'/'+clave); }catch(e){}

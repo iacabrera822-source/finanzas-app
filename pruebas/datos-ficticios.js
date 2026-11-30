@@ -34,6 +34,8 @@ function movimientos() {
   mov(1, 'Me deben', 'Linea de crédito BCI', 'Amigo Uno', 'Me devolvió el asado', 30000, 'Dinero gastado');
   mov(0, 'Lider BCI', 'Comida', 'Restaurant', 'Pendiente por revisar', null, 'Gasto', { revisar: 'Sí (IA)', estado: 'Pendiente', fuente: 'Pantallazo' });
   mov(-20, 'Lider BCI', 'Hogar', 'Muebles', 'Silla (cuota 2/3)', 33000, 'Gasto', { fuente: 'Cuota programada' });
+  /* Nota muy larga (ficticia): la fila debe medir lo mismo que una normal, con «…» */
+  mov(35, 'Lider BCI', 'Hogar', 'Decoración', 'Cojines, cortinas, una lámpara de pie, dos maceteros grandes y un espejo redondo para el living comprados en la feria de diseño del domingo', 15990, 'Gasto', { id: 'flarga' });
   /* Un cobro (hoja «Cobros»): tu parte, la parte de otros en «Me deben», un pago ya hecho y uno por confirmar */
   mov(5, 'Lider BCI', 'Viajes', '', 'Pasajes playa (1/2 de $120.000)', 30000, 'Gasto', { id: 'fc1' });
   mov(5, 'Lider BCI', 'Me deben', 'Viaje playa', 'Viaje playa · pagado por otros (2/2 de $120.000)', 90000, 'Dinero gastado', { id: 'fc1-2' });

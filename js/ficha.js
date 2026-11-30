@@ -38,7 +38,14 @@ function ficha(o){
   [['Fuente',10],['Mes',12],['ID',13],['Clave',14],['Importe',8],['Moneda',9],['Tipo de cambio',15],['Revisar',11]].forEach(function(c){
     var v=(m.raw&&m.raw[c[1]]!=null)?String(m.raw[c[1]]):''; if(PRIV&&v!=='') v=COLS_MONTO[c[0]]?OCU:ocTxt(v); par(dl2,c[0],v); });
   if(m.nfila) par(dl2,'Fila en la planilla',String(m.nfila));
-  md.appendChild(dl2); box.appendChild(md);
+  md.appendChild(dl2);
+  /* «Hacer fijo»: abre «Nuevo fijo» lleno con este movimiento (se repite cada mes) */
+  if(!tr && !o.pend && o.monto>0 && o.cat!=='Inversiones' && o.cat!=='Retiro desde Fintual'){
+    var hf=el('button','btn fanc','Hacer fijo (se repite cada mes)'); hf.type='button';
+    hf.addEventListener('click',function(){ abrirNuevoFijo({tipo:o.tipo==='I'?'Ingreso':'Gasto', nombre:o.nota||o.cat, cat:m.cat, sub:m.sub, monto:Math.abs(o.monto), dia:+o.fecha.slice(8), medio:m.cuenta, buscar:o.nota, desde:o.k}); });
+    md.appendChild(hf);
+  }
+  box.appendChild(md);
   /* Me deben, por cobro */
   if(cbPuedeCobro(o) && !cbM().cobros.some(function(c){ return cbBase(c.mov)===cbBase(m.id); })){ var bo=el('button','btn fanc','🤝 Pagué por otros'); bo.addEventListener('click',function(){ nuevoCobro(o); }); box.appendChild(bo); }
   if(m.tipoRaw==='I' && m.id && o.monto>0 && !cbM().usados[m.id] && cbAbiertas().length){ var bp=el('button','btn fanc','🤝 Es pago de un cobro'); bp.addEventListener('click',function(){ shCbElegir(m.id); }); box.appendChild(bp); }

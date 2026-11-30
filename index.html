@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 <div class="wrap">
@@ -55,12 +55,14 @@
       <div class="seg full" id="estSeg" role="group" aria-label="Gastos o ingresos" style="margin-top:14px">
         <button data-t="G" aria-pressed="true"></button><button data-t="I" aria-pressed="false"></button>
       </div>
+      <div class="econs" id="estCons" hidden></div>
       <div class="pie" id="pie"></div>
       <div class="tip" id="tip" aria-live="polite"></div>
       <div class="lcard" id="lista"></div>
     </div>
     <div id="estDet" hidden>
       <div class="dtot" id="dTot"></div>
+      <div class="dtope" id="dTope" hidden></div>
       <div class="lcard" id="dSubs"></div>
       <div id="dChart"></div>
       <h2>Movimientos del rango</h2>
@@ -96,7 +98,7 @@
 <nav class="bnav" aria-label="Secciones"><div class="in" id="bnav">
   <button data-v="det"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span><span class="lb">Movimientos</span></button>
   <button data-v="est"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/></svg></span><span class="lb">Estadísticas</span></button>
-  <button data-v="pre"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/></svg></span><span class="lb">Presupuestos</span></button>
+  <button data-v="pre"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/></svg></span><span class="lb">Plan</span></button>
   <button data-v="cue"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg></span><span class="lb">Cuentas</span></button>
   <button data-v="pen"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="lb">Pendientes</span><span class="cnt" id="penCnt" hidden></span></button>
 </div></nav>
@@ -105,21 +107,21 @@
 <div class="fondo" id="fondo" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/base.js?v=9"></script>
-<script src="js/conexion.js?v=9"></script>
-<script src="js/dibujo.js?v=9"></script>
-<script src="js/movimientos.js?v=9"></script>
-<script src="js/estadisticas.js?v=9"></script>
-<script src="js/cuentas.js?v=9"></script>
-<script src="js/plan-calculo.js?v=9"></script>
-<script src="js/plan-vista.js?v=9"></script>
-<script src="js/escritura.js?v=9"></script>
-<script src="js/plan-formularios.js?v=9"></script>
-<script src="js/movimiento-editar.js?v=9"></script>
-<script src="js/pendientes.js?v=9"></script>
-<script src="js/cobros.js?v=9"></script>
-<script src="js/ficha.js?v=9"></script>
-<script src="js/navegacion.js?v=9"></script>
-<script src="js/inicio.js?v=9"></script>
+<script src="js/base.js?v=10"></script>
+<script src="js/conexion.js?v=10"></script>
+<script src="js/dibujo.js?v=10"></script>
+<script src="js/movimientos.js?v=10"></script>
+<script src="js/estadisticas.js?v=10"></script>
+<script src="js/cuentas.js?v=10"></script>
+<script src="js/plan-calculo.js?v=10"></script>
+<script src="js/plan-vista.js?v=10"></script>
+<script src="js/escritura.js?v=10"></script>
+<script src="js/plan-formularios.js?v=10"></script>
+<script src="js/movimiento-editar.js?v=10"></script>
+<script src="js/pendientes.js?v=10"></script>
+<script src="js/cobros.js?v=10"></script>
+<script src="js/ficha.js?v=10"></script>
+<script src="js/navegacion.js?v=10"></script>
+<script src="js/inicio.js?v=10"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@
    Historial: cada paso (hoja, sub-pantalla o pestaña distinta de Movimientos) tiene una entrada {app:1}. HN = entradas
    nuestras sobre la base. Nunca se agrega una entrada sin un toque del usuario (Chrome se las salta al ir atrás). */
 var PILA={det:[],est:[],pre:[],cue:[],pen:[]}, CAPAS=[], SCROLL={}, HN=0, IGN=0, COLA=[], EN_POP=false, PEND_BACK=0, tIGN=null;
-var NOMV={det:'Movimientos',est:'Estadísticas',pre:'Presupuestos',cue:'Cuentas',pen:'Pendientes'};
+var NOMV={det:'Movimientos',est:'Estadísticas',pre:'Plan',cue:'Cuentas',pen:'Pendientes'};
 try{ history.scrollRestoration='manual'; }catch(e){}
 
 /* ---------- historial ---------- */
@@ -110,6 +110,10 @@ function navTab(v){
   SCROLL[vista]=window.scrollY; sinSaltos(vista);
   if(v==='est' && vista==='det') E.anc=clave>KHOY?KHOY:clave;      /* Estadísticas parte en el mes que estabas viendo */
   if(v==='det' && vista==='est' && E.modo==='mes' && claves().indexOf(E.anc)>=0) clave=E.anc;
+  /* Plan usa el mismo mes que Movimientos/Estadísticas (hasta el mes que viene), y al revés */
+  var kv=vista==='det'?clave:(vista==='est' && E.modo==='mes')?E.anc:null, mx=sumarMeses(KHOY,1);
+  if(v==='pre' && kv) PM.mes=kv>mx?mx:kv;
+  if(vista==='pre' && PM.mes){ if(v==='det' && claves().indexOf(PM.mes)>=0) clave=PM.mes; if(v==='est') E.anc=PM.mes>KHOY?KHOY:PM.mes; }
   vista=v; dibujar(); navSync(); scrollA(SCROLL[v]||0);
 }
 
