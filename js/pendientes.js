@@ -9,7 +9,7 @@ function dPend(){
   var pn=$('penNota'); if(listo){
     var cb={}; cbInbox().forEach(function(x){ cb[x.o.m.id]=1; }), ncb=Object.keys(cb).length;
     pn.textContent='Toca uno para corregirlo: al guardar queda confirmado. Si todos están bien, confírmalos de una vez. ';
-    if(ncb){ var bc=el('button','btn','💸 '+ncb+' parece'+(ncb>1?'n':'')+' pago'+(ncb>1?'s':'')+' de tus cobros'); pn.appendChild(bc); bc.addEventListener('click',function(){ CB.tab='deb'; CB.v='inbox'; dibujar(); window.scrollTo(0,0); }); }
+    if(ncb){ var bc=el('button','btn','💸 '+ncb+' parece'+(ncb>1?'n':'')+' pago'+(ncb>1?'s':'')+' de tus cobros'); pn.appendChild(bc); bc.addEventListener('click',function(){ navEntrar(function(){ CB.tab='deb'; CB.v='inbox'; }); }); }
     l=l.filter(function(o){ return !cb[o.m.id]; });
     var ids=l.filter(function(o){ return o.m.id; }).map(function(o){ return o.m.id; });
     if(ids.length){ var b=el('button','btn','Confirmar '+(ids.length===1?(ncb?'el normal':'el pendiente'):'los '+ids.length+(ncb?' normales':''))); pn.appendChild(b);

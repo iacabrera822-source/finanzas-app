@@ -1,10 +1,12 @@
 /* Barra de estado, lectura de la planilla por el endpoint de Apps Script con token, y pedir el token. */
 /* ---------- Estado de la conexión ---------- */
+/* clase: 'on' | 'warn' | 'err' | ''. En advertencia o error el texto se muestra completo, en varias líneas (app.css). */
 function estado(clase,msg,boton){
-  $('eDot').className='dot'+(clase?' '+clase:''); $('eMsg').textContent=msg;
+  $('eDot').className='dot'+(clase?' '+clase:''); $('eMsg').textContent=msg; $('estado').className='estado'+(clase?' '+clase:'');
   var b=$('eBtn'); if(boton){ b.hidden=false; b.textContent=boton.t; b.onclick=boton.f; } else b.hidden=true;
 }
-var BTN_ACT={t:'Actualizar',f:actualizar};
+var BTN_ACT={t:'Actualizar',f:actualizar}, BTN_REI={t:'Reintentar',f:actualizar}, ULT_LECTURA=0;
+var ERR_LEER='No pude leer la planilla. Toca Reintentar; si sigue, avísame.', SIN_RED='Sin conexión. Muestro lo último que cargué.';
 
 function valoresDe(res){
   var p=res&&res.payload;
@@ -19,20 +21,23 @@ function valoresDe(res){
 
 function recibir(res){
   var v=valoresDe(res);
-  if(!v){ estado('err','La planilla respondió en un formato que no reconozco.',BTN_ACT); return; }
+  if(!v){ estado('err','La planilla respondió en un formato que no reconozco. Toca Reintentar; si sigue, avísame.',BTN_REI); return; }
   var hd=(v[0]||[]).map(function(x){return String(x).trim();});
-  for(var i=0;i<COLS.length;i++){ if(hd[i]!==COLS[i]){ estado('err','Las columnas de «Movimientos» no son las esperadas («'+(hd[i]||'vacía')+'» en vez de «'+COLS[i]+'»). No muestro datos para no equivocarme.',BTN_ACT); return; } }
+  for(var i=0;i<COLS.length;i++){ if(hd[i]!==COLS[i]){ estado('err','Las columnas de «Movimientos» no son las esperadas («'+(hd[i]||'vacía')+'» en vez de «'+COLS[i]+'»). No muestro datos para no equivocarme. Avísame.',BTN_REI); return; } }
   var movs=[], malas=0;
   for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m) movs.push(m); else malas++; }
   cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
-  estado('on','En vivo · '+movs.length.toLocaleString('es-CL')+' movimientos · '+hora(Date.now()),BTN_ACT);
+  ULT_LECTURA=Date.now();
+  estado('on','Actualizado '+hora(ULT_LECTURA)+' · '+movs.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);
 }
 
 function fallo(err){
-  var c=err&&err.code, hay=listo;
-  if(c==='tool_error') estado('err','La planilla respondió con un error: '+(err.message||'sin detalle')+'.',BTN_ACT);
-  else if(c==='server_unavailable') estado('warn',(hay?'No se pudo actualizar':'Google Sheets no responde')+'. Intenta de nuevo en un rato.',BTN_ACT);
-  else estado('warn','No se pudo leer la planilla ('+(c||'error')+').',BTN_ACT);
+  var c=err&&err.code, hay=listo, sinRed=(err&&err.message==='sin conexión')||navigator.onLine===false;
+  if(sinRed) estado('warn',hay?SIN_RED:'Sin conexión. Cuando vuelva, toca Reintentar.',BTN_REI);
+  else if(c==='timeout') estado('warn','La planilla no respondió a tiempo'+(hay?'; muestro lo último que cargué':'')+'. Toca Reintentar; si sigue, avísame.',BTN_REI);
+  else if(c==='tool_error') estado('err','No pude leer la planilla ('+(err.message||'sin detalle')+'). Toca Reintentar; si sigue, avísame.',BTN_REI);
+  else if(c==='server_unavailable') estado('warn',(hay?'No pude actualizar: Google no responde. Muestro lo último que cargué.':'Google no responde.')+' Toca Reintentar en un rato.',BTN_REI);
+  else estado('warn',ERR_LEER,BTN_REI);
   if(!hay) sinDatos();
 }
 
@@ -42,16 +47,23 @@ function actualizar(){
   MCP.callTool(SRV,TOOL,INPUT).then(recibir,fallo);
 }
 
-function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Actualizar» o vuelve a abrir la app.'; }
+function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Reintentar» arriba o vuelve a abrir la app.'; }
 
 /* ---------- Enchufe: endpoint de Apps Script con token ---------- */
 function leerToken(){ try{ return localStorage.getItem(TOKEN_KEY)||''; }catch(e){ return ''; } }
 function guardarToken(t){ try{ if(t) localStorage.setItem(TOKEN_KEY,t); else localStorage.removeItem(TOKEN_KEY); }catch(e){} }
 /* POST text/plain para evitar el preflight de CORS */
+/* Tiempo máximo de espera: 25 s al leer; al escribir 90 s (cortar antes no detiene el guardado en la planilla y se arriesga un duplicado) */
+var ESPERA_LEER=25000, ESPERA_ESCRIBIR=90000;
 function enchufeToken(tok){
   function run(tool,input){
-    return fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token:tok, web:{tool:tool, input:input}})})
-      .then(function(r){ if(!r.ok) throw {code:'server_unavailable', message:'HTTP '+r.status}; return r.json(); },function(e){ throw {code:'server_unavailable', message:'sin conexión'}; })
+    var ctl=window.AbortController?new AbortController():null, ms=tool==='get_values'?ESPERA_LEER:ESPERA_ESCRIBIR, venc=false;
+    var tm=ctl?setTimeout(function(){ venc=true; ctl.abort(); },ms):null;
+    return fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token:tok, web:{tool:tool, input:input}}), signal:ctl?ctl.signal:undefined})
+      .then(function(r){ if(!r.ok) throw {code:'server_unavailable', message:'HTTP '+r.status}; return r.json(); },function(e){
+        if(venc) throw {code:'timeout', message:tool==='get_values'?'la planilla no respondió en '+(ms/1000)+' s':'la planilla no respondió en '+(ms/1000)+' s; puede que sí se haya guardado: revisa antes de reintentar'};
+        throw {code:'server_unavailable', message:navigator.onLine===false?'sin conexión':'no pude conectar'}; })
+      .then(function(r){ clearTimeout(tm); return r; },function(e){ clearTimeout(tm); if(venc && e && e.code!=='timeout') e={code:'timeout', message:'la planilla no respondió a tiempo'}; throw e; })
       .then(function(r){
         if(r.error==='token'){ if(leerToken()===tok){ guardarToken(''); pedirToken('El token guardado ya no es válido. Pégalo de nuevo.'); } throw {code:'tool_error', message:'token no válido'}; }
         if(r.error) throw {code:r.error==='ocupado'?'server_unavailable':'tool_error', message:r.mensaje||r.error};

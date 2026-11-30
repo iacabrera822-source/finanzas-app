@@ -59,11 +59,12 @@ function deshacerUltimo(){
 }
 /* ---------- Piezas comunes de interfaz (las usan todas las pestañas) ----------
    aviso(txt[,tipo]): aviso abajo, sobre la barra inferior.
-     tipo true|'deshacer' → con botón «Deshacer» (25 s) · 'error' → no se cierra solo, botón «Cerrar» · sin tipo → informativo (5 s).
+     tipo true|'deshacer' → con botón «Deshacer» (25 s) · 'error' → no se cierra solo, botón «Cerrar» · sin tipo → informativo (5 s)
+     · {boton:'Recuperar', fn, ms:10000} → informativo con un botón propio (p. ej. borrador guardado).
      Un informativo o un error NO borra un «Deshacer» vigente: se apilan (arriba el mensaje, abajo el Deshacer). */
 var AV={msg:null, undo:null}, PIE_DESHACER='Podrás deshacerlo por unos segundos.';
 function aviso(txt,tipo){
-  var t=$('toast'), des=tipo===true||tipo==='deshacer', err=tipo==='error', c=el('div','tcard'+(err?' error':''));
+  var t=$('toast'), des=tipo===true||tipo==='deshacer', err=tipo==='error', obj=(tipo&&typeof tipo==='object')?tipo:null, c=el('div','tcard'+(err?' error':''));
   c.appendChild(el('span',null,txt)); if(err) c.setAttribute('role','alert');
   if(des){
     var b=el('button','btn','Deshacer'); b.type='button'; b.addEventListener('click',function(){ quitarAviso('undo'); deshacerUltimo(); }); c.appendChild(b);
@@ -71,7 +72,8 @@ function aviso(txt,tipo){
   } else {
     quitarAviso('msg');
     if(err){ var x=el('button','btn','Cerrar'); x.type='button'; x.addEventListener('click',function(){ quitarAviso('msg'); }); c.appendChild(x); }
-    AV.msg={c:c, t:err?null:setTimeout(function(){ quitarAviso('msg'); },5000)}; t.insertBefore(c,AV.undo?AV.undo.c:null);
+    if(obj){ var rb=el('button','btn',obj.boton); rb.type='button'; rb.addEventListener('click',function(){ quitarAviso('msg'); obj.fn(); }); c.appendChild(rb); }
+    AV.msg={c:c, t:err?null:setTimeout(function(){ quitarAviso('msg'); },(obj&&obj.ms)||5000)}; t.insertBefore(c,AV.undo?AV.undo.c:null);
   }
   ajustarToast();
 }
@@ -100,25 +102,26 @@ function vacio(txt,accionTxt,fn){
   return d;
 }
 /* Vista previa y confirmación.
-   op: {etiqueta:'Borrar' (texto del botón), peligro:true (botón rojo), hecho:'texto del aviso al terminar', avisa:false (ok() ya avisa)} */
+   op: {etiqueta:'Borrar' (texto del botón), peligro:true (botón rojo), hecho:'texto del aviso al terminar', avisa:false (ok() ya avisa),
+        volver:'← Volver a editar' (texto del botón que vuelve a la hoja anterior; por omisión «← Volver» si hay hoja debajo, si no «Cancelar»)} */
 function confirmarCambio(titulo,lineas,ok,pie,op){
-  op=op||{}; var etq=op.etiqueta||'Confirmar';
-  var f=$('fondo'); f.innerHTML=''; var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
+  op=op||{}; var etq=op.etiqueta||'Confirmar', sobre=CAPAS.length>0;
+  var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
   box.appendChild(el('div','asa')); box.appendChild(el('div','ftit',titulo));
   var ul=el('div','prev'); lineas.forEach(function(l){ ul.appendChild(el('div',null,l)); }); box.appendChild(ul);
   box.appendChild(el('div','pie2',pie||PIE_DESHACER));
   var pa=el('div'), er=el('div','err-acc'); er.setAttribute('role','alert'); er.hidden=true; pa.appendChild(er);
   var acc=el('div','acc'); acc.style.gridTemplateColumns='1fr 1fr';
-  var bn=el('button','btn','Cancelar'), bs=el('button','btn '+(op.peligro?'peligro':'pri'),etq);
-  bn.addEventListener('click',cerrarFicha);
+  var bn=el('button','btn',op.volver||(sobre?'← Volver':'Cancelar')), bs=el('button','btn '+(op.peligro?'peligro':'pri'),etq);
+  bn.addEventListener('click',atras);
   bs.addEventListener('click',function(){
     bs.disabled=bn.disabled=true; bs.textContent=op.peligro?'Borrando…':'Guardando…'; er.hidden=true;
-    Promise.resolve().then(ok).then(function(){ cerrarFicha(); if(op.avisa!==false) aviso(op.hecho||('Guardado: '+titulo),true); },function(e){
+    Promise.resolve().then(ok).then(function(){ cerrarCapas(); if(op.avisa!==false) aviso(op.hecho||('Guardado: '+titulo),true); },function(e){
       bs.disabled=bn.disabled=false; bs.textContent='Reintentar';
       er.textContent=(op.peligro?'No se pudo borrar: ':'No se pudo guardar: ')+String(e&&e.message||e); er.hidden=false; });
   });
   acc.appendChild(bn); acc.appendChild(bs); pa.appendChild(acc); box.appendChild(pa);
-  f.appendChild(box); fijarPie(pa); f.hidden=false; document.body.style.overflow='hidden'; (op.peligro?bn:bs).focus();  /* al borrar, el foco queda en Cancelar */
+  capaAbrir(box); fijarPie(pa); (op.peligro?bn:bs).focus();  /* al borrar, el foco queda en Cancelar */
 }
 function cambiarItem(x,cambios,titulo,detalle){
   var antes=filaDePlan(x.p), despues=antes.slice();
@@ -155,13 +158,12 @@ function campoReal(box,valor,ayuda){
 }
 function leerReal(i){ var v=String(i.value||'').replace(/[^\d-]/g,''); return v===''?null:+v; }
 function hojaBase(titulo,sub){
-  var f=$('fondo'); f.innerHTML=''; var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
+  var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
   box.appendChild(el('div','asa'));
   var fh=el('div','fh'), xx=el('div','x'); xx.appendChild(el('div','ftit',titulo)); xx.appendChild(el('div','ffec',sub));
-  var cerrar=el('button','btn','✕'); cerrar.setAttribute('aria-label','Cerrar'); cerrar.addEventListener('click',cerrarFicha);
+  var cerrar=el('button','btn','✕'); cerrar.setAttribute('aria-label','Cerrar'); cerrar.addEventListener('click',atras);
   fh.appendChild(xx); fh.appendChild(cerrar); box.appendChild(fh);
-  f.appendChild(box); f.hidden=false; document.body.style.overflow='hidden';
-  return box;
+  return capaAbrir(box);
 }
 function botones(box,lst){
   var acc=el('div','acc'); acc.style.gridTemplateColumns='repeat('+Math.min(lst.length,2)+',1fr)';  /* máx. 2 por fila: botones anchos para el pulgar */

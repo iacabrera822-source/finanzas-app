@@ -110,7 +110,7 @@ function cbLote(pasos,desc,despues,callado){
   CB.ocupado=true; if(!callado) aviso('Guardando…');
   return llamar('panel',{accion:'lote',datos:{pasos:pasos}}).then(function(r){
     ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:['Cobros']}; actualizar(); return refrescarHoja('Cobros');
-  }).then(function(){ CB.ocupado=false; CBM=null; if(despues) despues(); cerrarFicha(); dibujar(); aviso(desc,true); },
+  }).then(function(){ CB.ocupado=false; CBM=null; if(despues) despues(); cerrarCapas(); dibujar(); aviso(desc,true); },
     function(e){ CB.ocupado=false; if(!callado) aviso('No se pudo guardar: '+(e&&e.message||e),'error'); throw e; });
 }
 /* Diferencia chica tras un pago: si falta ≤ tope se asume (gasto desde «Me deben»); si sobra ≤ tope, reembolso (gasto negativo) */
@@ -171,12 +171,14 @@ function dPenSeg(){
   $('cbHost').hidden=CB.tab!=='deb';
 }
 function dCobros(){
-  CBM=null; dPenSeg(); if(CB.tab!=='deb') return;
+  CBM=null; CBBAR=null; dPenSeg(); if(CB.tab!=='deb'){ pintarVolver(); return; }
   var host=$('cbHost'), c=CB.sel&&cbM().porId[CB.sel];
   if(CB.v==='det' && !c) CB.v='lista';
   host.innerHTML=CB.v==='det'?vCbDet(c):CB.v==='inbox'?vCbInbox():CB.v==='pers'?vCbPers():vCbLista();
+  pintarVolver();
 }
-function cbBarra(t,der){ return '<div class="cb-top"><button class="btn" data-a="volver" aria-label="Volver">←</button><b>'+t+'</b>'+(der||'')+'</div>'; }
+/* Título (y botón extra) de la sub-pantalla: van en la barra «‹ Volver» del encabezado (navegacion.js) */
+function cbBarra(t,der){ CBBAR={t:t, der:der||''}; return ''; }
 function vCbLista(){
   var M=cbM(), ab=M.cobros.filter(cbAbierto), sd=M.cobros.filter(function(c){ return !cbAbierto(c); }), tot=cbTotal(), I=cbInbox(), o='';
   o+='<div class="cb-hero"><div><small>Te deben</small><div class="cb-big">'+pesos(tot)+'</div><small>'+(ab.length?ab.length+' cobro'+(ab.length>1?'s abiertos':' abierto'):'Nada pendiente 🎉')+'</small></div>'+
@@ -244,10 +246,11 @@ function vCbDet(c){
 }
 
 /* ---------- hojas (ventana inferior) ---------- */
-function cbHoja(html){
-  var f=$('fondo'); f.innerHTML=''; var box=el('div','ficha cb-sheet'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
+/* clave: redibujar la misma hoja (no apila otra) */
+function cbHoja(html,clave){
+  var box=el('div','ficha cb-sheet'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
   box.innerHTML='<div class="asa"></div>'+html; box.addEventListener('click',cbClic); box.addEventListener('input',cbInput);
-  f.appendChild(box); var pa=box.querySelector('.pie-acc'); if(pa) fijarPie(pa); f.hidden=false; document.body.style.overflow='hidden'; return box;
+  capaAbrir(box,{clave:clave}); var pa=box.querySelector('.pie-acc'); if(pa) fijarPie(pa); return box;
 }
 function cbCab(t,sub,der){ return '<div class="cb-shh"><div class="t"><div class="ftit">'+t+'</div>'+(sub?'<div class="ffec">'+sub+'</div>':'')+'</div>'+(der||'')+'<button class="btn" data-a="cerrar" aria-label="Cerrar">✕</button></div>'; }
 function shCbPersona(p){
@@ -273,7 +276,7 @@ function shCbPagar(p){
       '<label class="cb-fld"><span>Llegó a</span><select id="cbCta">'+cs.map(function(n){ return '<option'+(n===CBP.cta?' selected':'')+'>'+cbH(n)+'</option>'; }).join('')+'</select></label>'; }
   var m=cbMontoPick();
   o+='<div id="cbPrev">'+(m?cbPrevia(p,m):'')+'</div><div class="cb-acts pie-acc"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okpag" id="cbOkPag"'+(m?'':' disabled')+'>Confirmar</button></div>';
-  cbHoja(o);
+  cbHoja(o,'pagar');
 }
 function cbMontoPick(){ if(!CBP.pick) return 0; if(CBP.pick==='ef') return cbMonto(CBP.efm); var x=cbMovId(CBP.pick); return x?x.monto:0; }
 function shCbElegir(id){
@@ -389,7 +392,7 @@ function shCbPers(){
   else o+='<select id="cbEmerge" hidden><option value=""></option></select>';
   o+='<div class="cb-acts" style="margin-top:12px"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okpers">Guardar</button></div>'+
     (P&&P.id&&!cs.length?'<div class="cb-acts" style="margin-top:18px"><button class="btn peligro-borde" data-a="pquitar">Borrar persona</button></div>':'');
-  cbHoja(o);
+  cbHoja(o,'pers');
 }
 function cbGastosRecientes(){
   var usados={}; cbM().cobros.forEach(function(c){ usados[cbBase(c.mov)]=1; });
@@ -406,7 +409,9 @@ function shCbPickGasto(){
 function cbPartes(){ var m=NC.o.monto, n=NC.entre, slots=NC.incl?n-1:n, ex=Math.round(m/n), cada=NC.cada!=null?NC.cada:ex;
   if(NC.cada==null && !NC.incl) return {ex:ex, cada:cada, tuya:0, slots:slots, toca:function(j){ return j===slots-1?m-cada*(slots-1):cada; }};
   return {ex:ex, cada:cada, tuya:m-cada*slots, slots:slots, toca:function(){ return cada; }}; }
-function nuevoCobro(o){ NC={o:o, nom:'', cat:o.m.cat, incl:true, entre:2, gente:[], cada:null}; shCbNuevo(); }
+function nuevoCobro(o){ NC={o:o, nom:'', cat:o.m.cat, incl:true, entre:2, gente:[], cada:null}; var ini=cbNCtxt(NC); shCbNuevo();
+  capaBorrador(function(){ var x={o:NC.o, nom:NC.nom, cat:NC.cat, incl:NC.incl, entre:NC.entre, gente:NC.gente.slice(), cada:NC.cada}; if(cbNCtxt(x)===ini) return null; return function(){ NC=x; shCbNuevo(); }; }); }
+function cbNCtxt(x){ return JSON.stringify([x.nom,x.cat,x.incl,x.entre,x.gente,x.cada]); }
 function shCbNuevo(){
   var g=NC.o, pt=cbPartes(), cats=cbCats(), o=cbCab('Pagué por otros');
   if(cats.indexOf(NC.cat)<0) cats.unshift(NC.cat);
@@ -429,7 +434,7 @@ function shCbNuevo(){
   o+='<div class="cb-card" style="margin-top:10px"><div class="cb-kv">'+(NC.incl||pt.tuya?'<span>'+(NC.incl?'Tu parte':'Diferencia, queda tuya')+' → '+cbH(NC.incl?NC.cat:g.cat)+'</span><span>'+pesos(pt.tuya)+'</span>':'')+'<span class="em">Te deben</span><span class="em">'+pesos(deb)+'</span></div>'+
     (pt.tuya<0?'<div class="cb-note">Les cobras '+pesos(-pt.tuya)+' más que el gasto. Baja «Cada uno te paga».</div>':'')+'</div>';
   o+='<div class="cb-mut" style="margin:8px 0">Lo de otros pasa a «Me deben» (no cuenta como gasto tuyo).</div><div class="pie-acc"><button class="btn pri cb-w" style="margin:0" data-a="crear"'+(pt.tuya<0||pt.slots<1?' disabled':'')+'>Crear cobro</button></div>';
-  var y=$('fondo').querySelector('.ficha'), sc=y?y.scrollTop:0; var b=cbHoja(o); b.scrollTop=sc;
+  var y=CAPAS.length&&CAPAS[CAPAS.length-1].clave==='nc'?capaArriba():null, sc=y?y.scrollTop:0; var b=cbHoja(o,'nc'); b.scrollTop=sc;
 }
 function cbSumarGente(n){ if(NC.gente.indexOf(n)<0) NC.gente.push(n); var pt=cbPartes(); if(NC.gente.length>pt.slots) NC.entre+=NC.gente.length-pt.slots; }
 function cbNombreUnico(n){ var M=cbM(), k=n, i=2; while(M.cobros.some(function(c){ return cbNorm(c.n)===cbNorm(k); })) k=n+' '+(i++); return k; }
@@ -438,9 +443,9 @@ function cbNombreUnico(n){ var M=cbM(), k=n, i=2; while(M.cobros.some(function(c
 function cbP(id){ return cbM().partes[id]; }
 function cbFilaDe(id){ var r=null; cbFilas().forEach(function(x){ if(x.ID===id) r=x; }); return r; }
 var CBA={
-  volver:function(){ CB.v='lista'; dCobros(); },
-  det:function(t,x){ CB.v='det'; CB.sel=x; dCobros(); window.scrollTo(0,0); },
-  inbox:function(){ CB.v='inbox'; dCobros(); window.scrollTo(0,0); },
+  volver:function(){ atras(); },
+  det:function(t,x){ navEntrar(function(){ CB.v='det'; CB.sel=x; }); },
+  inbox:function(){ navEntrar(function(){ CB.v='inbox'; }); },
   sald:function(){ CB.sald=!CB.sald; dCobros(); },
   antiguo:function(t,x,i){ abrirDeudor(cbAntiguos()[i]); },
   ajustes:function(){ shCbAjustes(); },
@@ -490,7 +495,7 @@ var CBA={
     cbMovsDeben(c).forEach(function(o){ pasos.push(pEditar(o,{'Ingreso/Gasto':'Gasto', 'Categoría':c.cat, 'Subcategorías':'', 'Nota':c.n})); });
     pasos.push(pAuxBorrar([c.id].concat(c.g.map(function(p){ return p.id; }))));
     confirmarCambio('Borrar «'+c.n+'»',['Se borra el cobro y lo que cada uno te debía.','Lo que pagaste por otros vuelve a quedar como gasto tuyo en '+c.cat+'.'],
-      function(){ return cbLote(pasos,'«'+c.n+'» borrado',function(){ CB.v='lista'; },true); },null,{etiqueta:'Borrar', peligro:true, avisa:false}); },
+      function(){ return cbLote(pasos,'«'+c.n+'» borrado',function(){ navSoltar(); },true); },null,{etiqueta:'Borrar', peligro:true, avisa:false}); },
   cerrarC:function(){ var c=cbM().porId[CB.sel], q=c.g.filter(function(p){ return !cbListo(p); });
     cbHoja(cbCab('Cerrar '+cbH(c.n))+'<div class="cb-msg">Asumes <b>'+pesos(cbFaltaC(c))+'</b> como gasto tuyo en '+cbH(c.cat)+'.<br><span class="cb-mut">Faltaban: '+cbH(q.map(cbNom).join(', '))+'</span></div>'+
       '<div class="cb-acts"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okcerr">Cerrar cobro</button></div>'); },
@@ -526,8 +531,8 @@ var CBA={
     if(tuya>0) pasos.push({accion:'dividir', datos:{id:g.m.id, antes:g.m.raw, partes:[{categoria:cat, sub:cat===g.m.cat?g.m.sub:'', nota:g.m.nota||nom, monto:tuya},{categoria:CTA_DEB, sub:nom, nota:nom+' · pagado por otros', monto:deb}]}});
     else pasos.push(pEditar(g,{'Ingreso/Gasto':'Dinero gastado', 'Categoría':CTA_DEB, 'Subcategorías':nom, 'Nota':nom+' · pagado por otros', 'Estado':'Confirmado', 'Revisar':''}));
     pasos.push(pAux(filas));
-    return cbLote(pasos,'Cobro «'+nom+'» creado',function(){ vista='pen'; CB.tab='deb'; CB.v='det'; CB.sel=cid; }); },
-  pers:function(){ cerrarFicha(); CB.v='pers'; dCobros(); window.scrollTo(0,0); },
+    return cbLote(pasos,'Cobro «'+nom+'» creado',function(){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='det'; CB.sel=cid; }); }); },
+  pers:function(){ navEntrar(function(){ CB.v='pers'; }); },
   pedit:function(t,x){ cbAbrirE(x); },
   pnueva:function(){ cbAbrirE(''); },
   paldel:function(t,x){ cbLeerE(); CBE.al.splice(+x,1); shCbPers(); },
@@ -564,7 +569,7 @@ var CBA={
       if(x==='nc'){ cbSumarGente(n); shCbNuevo(); return; }
       if(x==='slot'){ $('cbPnom').value=n; $('cbPnom-ac').innerHTML=''; }
     },function(){ aviso('No pude abrir tus contactos.','error'); }); },
-  cerrar:function(){ cerrarFicha(); }
+  cerrar:function(){ atras(); }
 };
 function cbClic(e){
   var t=e.target.closest('[data-a]'); if(!t || !CBA[t.dataset.a]) return;
@@ -585,4 +590,4 @@ function cbInput(e){
     box.innerHTML=o; }
 }
 /* Ir a «Me deben» desde Cuentas */
-function irMeDeben(){ vista='pen'; CB.tab='deb'; CB.v='lista'; dibujar(); window.scrollTo(0,0); }
+function irMeDeben(){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='lista'; }); }

@@ -44,6 +44,9 @@ function pintarRango(){
 
 /* ---------- Dibujo general ---------- */
 function ajustarClave(){ var ks=claves(); if(ks.indexOf(clave)<0) clave=ks.filter(function(k){return k<=KHOY;})[0]||ks[0]; }
+/* Flechas de mes con el nombre del mes al que llevan («‹ oct» / «dic ›»): no se confunden con «‹ Volver» */
+function etqMes(k,ref){ return MESC[+k.slice(5,7)-1]+(ref && k.slice(0,4)!==ref.slice(0,4)?' '+k.slice(2,4):''); }
+function flechasMes(a,b){ $('prev').textContent='‹'+(a?' '+a:''); $('next').textContent=(b?b+' ':'')+'›'; $('prev').setAttribute('aria-label','Anterior'+(a?': '+a:'')); $('next').setAttribute('aria-label','Siguiente'+(b?': '+b:'')); }
 function busquedaGlobal(){ return vista==='det' && $('q').value.trim()!=='' && $('glob').checked; }
 
 function dibujar(){
@@ -56,21 +59,24 @@ function dibujar(){
   $('filtros').hidden=vista!=='det';
   $('fab').classList.toggle('on',vista==='det'||vista==='pen');
   var nf=(tipoDet!=='todo'?1:0)+($('cta').value?1:0)+($('fte').value?1:0)+($('fcat').value?1:0)+($('vtr').checked?0:1); $('fBtn').textContent=nf?'Filtros ('+nf+')':'Filtros'; $('fBtn').classList.toggle('act',!!nf);
-  $('estRango').hidden=vista!=='est';
+  $('estRango').hidden=vista!=='est'; $('foot').hidden=vista!=='det';
   $('lglob').hidden=!(vista==='det' && $('q').value.trim()!=='');
-  try{ history.replaceState(null,'','#'+vista+'/'+clave); }catch(e){}
+  try{ history.replaceState(history.state,'','#'+vista+'/'+clave); }catch(e){}
   var t=$('titulo');
   if(vista==='est'){
     pintarRango(); var ms=estMeses();
     t.textContent=estTitulo(ms); t.className=E.modo==='mes'?'cap':'';
     $('prev').disabled=!estPuedeMover(-1); $('next').disabled=!estPuedeMover(1);
+    if(E.modo==='anio') flechasMes(String(+E.anc.slice(0,4)-1),String(+E.anc.slice(0,4)+1)); else flechasMes(etqMes(sumarMeses(E.anc,-1),E.anc),etqMes(sumarMeses(E.anc,1),E.anc));
     $('prev').style.visibility=$('next').style.visibility=(E.modo==='todo'||E.modo==='rango')?'hidden':'';
   } else {
     t.textContent=nombre(clave); t.className='cap';
     $('prev').style.visibility=$('next').style.visibility='';
     var i=ks.indexOf(clave); $('prev').disabled=(i>=ks.length-1); $('next').disabled=(i<=0);
+    flechasMes(ks[i+1]?etqMes(ks[i+1],clave):'',i>0?etqMes(ks[i-1],clave):'');
   }
   if(vista==='det') dDetalle(); else if(vista==='est') dEstad(); else if(vista==='cue') dCuentas(); else if(vista==='pen') dPend(); else if(vista==='pre') dPre();
+  pintarVolver();
 }
 
 function totales(lst){ var t={I:0,G:0,T:0,pend:0}; lst.forEach(function(o){ if(o.pend){ if(o.tipo!=='T') t.pend++; return; } t[o.tipo]+=o.monto; }); return t; }

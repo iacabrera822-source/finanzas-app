@@ -9,14 +9,9 @@ $('eSeg').addEventListener('click',function(e){ var b=e.target.closest('button')
   if(m==='rango' && !E.desde){ var ms=estMeses(); E.desde=ms[0]; E.hasta=ms[ms.length-1]; }
   if(m==='mes'||m==='6'||m==='12'){ var L=limites(); if(E.anc>L.max) E.anc=L.max; }
   E.modo=m; dibujar(); });
-document.querySelectorAll('#bnav button').forEach(function(b){ b.addEventListener('click',function(){
-  if(vista===b.dataset.v){ if(vista==='est'){ estCat=null; estSub=null; } if(vista==='cue') CU.sel=null; }
-  if(b.dataset.v==='est' && vista==='det') E.anc=clave>KHOY?KHOY:clave;      /* Estadísticas parte en el mes que estabas viendo */
-  if(b.dataset.v==='det' && vista==='est' && E.modo==='mes' && claves().indexOf(E.anc)>=0) clave=E.anc;
-  vista=b.dataset.v; dibujar(); window.scrollTo(0,0); }); });
+document.querySelectorAll('#bnav button').forEach(function(b){ b.addEventListener('click',function(){ navTab(b.dataset.v); }); });
 $('tipoSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!t) return; tipoDet=t; Array.prototype.forEach.call($('tipoSeg').children,function(b){ b.setAttribute('aria-pressed',b.dataset.t===t); }); dibujar(); });
 $('estSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!t) return; tipoEst=t; dibujar(); });
-$('volver').addEventListener('click',function(){ estCat=null; estSub=null; dibujar(); });
 var tq=null; $('q').addEventListener('input',function(){ clearTimeout(tq); tq=setTimeout(dibujar,250); });
 ['cta','fcat','fte','vtr','glob'].forEach(function(id){ $(id).addEventListener('change',dibujar); });
 function pintarOjo(){ var b=$('ojo'); b.setAttribute('aria-pressed',PRIV); var t=PRIV?'Mostrar montos':'Ocultar montos'; b.title=t; b.setAttribute('aria-label',t); }
@@ -24,9 +19,15 @@ pintarOjo();
 $('ojo').addEventListener('click',function(){ PRIV=!PRIV; try{ localStorage.setItem('finanzas.privado',PRIV?'1':'0'); }catch(e){} pintarOjo(); dibujar(); });
 $('fBtn').addEventListener('click',function(){ var f=$('filtros'), a=!f.classList.contains('abierto'); f.classList.toggle('abierto',a); this.setAttribute('aria-expanded',a); });
 
-$('penSeg').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; CB.tab=b.dataset.t; if(CB.tab==='deb') CB.v='lista'; dibujar(); });
+$('penSeg').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; if(CB.tab===b.dataset.t) return; CB.tab=b.dataset.t; CB.v='lista'; PILA.pen=[]; dibujar(); navSync(); });
 $('cbHost').addEventListener('click',cbClic);
 $('cbHost').addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ') && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click(); } });
+
+/* Al volver a la app (o al volver la conexión) se actualiza sola, sin perder pantalla ni scroll */
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && MCP && listo && ULT_LECTURA && Date.now()-ULT_LECTURA>5*60*1000) actualizar(); });
+window.addEventListener('online',function(){ if(MCP) actualizar(); });
+window.addEventListener('offline',function(){ if(listo) estado('warn',SIN_RED,BTN_REI); });
+$('eMsg').addEventListener('click',function(){ $('estado').classList.toggle('abierto'); });   /* tocar el mensaje lo muestra completo */
 
 /* Arranque */
 document.documentElement.classList.add('app');

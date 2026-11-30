@@ -97,7 +97,7 @@ function dPreTodo(){
 
     /* Bolsillo cuenta */
     var bc=caja(host,'Cuenta corriente','Toca una línea para ver el detalle.'); bc.h.appendChild(el('span','n',pesos(c.fin)));
-    lineaDet(bc.c,'Hoy en tus cuentas',c.hoy,'','',c.hoy<0?'-':'',c.cuentas.map(function(a){ return {t:a.n, n:a.s, fn:function(){ vista='cue'; CU.sel=a.n; CU.modo='m'; CU.per=null; dibujar(); window.scrollTo(0,0); }}; }));
+    lineaDet(bc.c,'Hoy en tus cuentas',c.hoy,'','',c.hoy<0?'-':'',c.cuentas.map(function(a){ return {t:a.n, n:a.s, fn:function(){ navSaltar('cue',function(){ CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); }}; }));
     if(c.sueldoProx) lineaDet(bc.c,'Sueldo del próximo mes (lo aparto)',c.sueldoProx,'neg2','ya llegó, pero es para '+nombre(sumarMeses(M,1)).split(' ')[0],'-',[{t:c.sueldoProxDe.nota||'Sueldo', s:fechaCorta(c.sueldoProxDe.fecha), n:c.sueldoProxDe.monto, mov:c.sueldoProxDe}]);
     if(c.ingresos.length) lineaDet(bc.c,'Ingresos fijos por llegar',c.ingresos.reduce(function(s,x){return s+x.monto;},0),'pos',null,'+',c.ingresos.map(function(x){ return {t:x.nombre,n:x.monto}; }));
     lineaDet(bc.c,'Por cobrar',c.cobrar.reduce(function(s,x){return s+x.monto;},0),'pos','reembolsos y pagos que esperas','+',c.cobrar.map(function(x){ return {t:x.p.Nombre, s:'toca para asociarlo cuando llegue', n:x.monto, fn:function(){ abrirItem(x,R); }}; }));
@@ -110,7 +110,7 @@ function dPreTodo(){
 
     /* Bolsillo tarjeta */
     var bt=caja(host,'Tarjeta (se paga el próximo mes)','Todo lo que se va a cobrar en tus próximas facturas. Toca una línea para ver el detalle.'); bt.h.appendChild(el('span','n',pesos(t.nueva)));
-    lineaDet(bt.c,'Lo que debes hoy en tarjetas',t.hoy,'neg2','sin cuotas futuras','',R.tarjetas.filter(function(x){ return x.deuda||x.C||x.P; }).map(function(x){ return {t:x.a.n, s:'este mes: cargado '+pesos(x.C)+' · pagado '+pesos(x.P), n:x.deuda, fn:function(){ vista='cue'; CU.sel=x.a.n; CU.modo='m'; CU.per=null; dibujar(); window.scrollTo(0,0); }}; }));
+    lineaDet(bt.c,'Lo que debes hoy en tarjetas',t.hoy,'neg2','sin cuotas futuras','',R.tarjetas.filter(function(x){ return x.deuda||x.C||x.P; }).map(function(x){ return {t:x.a.n, s:'este mes: cargado '+pesos(x.C)+' · pagado '+pesos(x.P), n:x.deuda, fn:function(){ navSaltar('cue',function(){ CU.sel=x.a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); }}; }));
     if(t.pagaCuenta) lineaDet(bt.c,'Facturas que pagas este mes',t.pagaCuenta,'pos','salen de la cuenta corriente (arriba)','-',c.pagos.map(function(x){ return {t:x.a.n, n:x.vieja}; }));
     if(t.cuotas.length) lineaDet(bt.c,'Cuotas que faltan este mes',t.cuotas.reduce(function(s,o){return s+o.monto;},0),'neg2','ya programadas','+',itemsMov(t.cuotas));
     lineaDet(bt.c,'Cuentas fijas que aún no se cobran',t.fijos.reduce(function(s,x){return s+x.monto;},0),'neg2','fijos que pagas con tarjeta y todavía no aparecen','+',t.fijos.map(function(x){ return {t:x.nombre, s:(x.f.Medio||'tarjeta')+(x.dia?' · ~día '+x.dia:''), n:x.monto, fn:function(){ abrirFijo(x,R); }}; }));
@@ -121,7 +121,7 @@ function dPreTodo(){
     /* Lo que viene */
     var dHoy=+FHOY.slice(8), vienen=[];
     R.fijos.forEach(function(x){ if(x.estado==='pendiente' && x.tipo==='G') vienen.push({d:x.dia||99, t:x.nombre, n:x.monto, s:(x.f.Medio||x.bolsillo)+(x.dia?(x.dia<dHoy?' · suele llegar el día '+x.dia+', aún no aparece':' · ~día '+x.dia):' · sin día fijo'), fn:function(){ abrirFijo(x,R); }}); });
-    c.pagos.forEach(function(x){ vienen.push({d:x.a.dPago||98, t:'Pago '+x.a.n, n:x.vieja, s:(x.a.pago||'cuenta')+(x.a.dPago?' · ~día '+x.a.dPago:''), fn:function(){ vista='cue'; CU.sel=x.a.n; CU.modo='m'; CU.per=null; dibujar(); window.scrollTo(0,0); }}); });
+    c.pagos.forEach(function(x){ vienen.push({d:x.a.dPago||98, t:'Pago '+x.a.n, n:x.vieja, s:(x.a.pago||'cuenta')+(x.a.dPago?' · ~día '+x.a.dPago:''), fn:function(){ navSaltar('cue',function(){ CU.sel=x.a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); }}); });
     t.cuotas.forEach(function(o){ vienen.push({d:+o.fecha.slice(8), t:o.nota||o.cat, n:o.monto, s:o.cuenta+' · '+fechaCorta(o.fecha), mov:o}); });
     if(vienen.length){
       var lv=caja(host,'Lo que viene','Toca uno para ajustarlo (por ejemplo, decir que este mes no toca).');

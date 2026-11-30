@@ -56,10 +56,10 @@ function servidor() {
     await foto(nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
-  async function cerrarFicha() { if (await page.isVisible('#fondo')) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }
+  async function cerrarFicha() { for (var k = 0; k < 5 && await page.isVisible('#fondo'); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }  /* las hojas se apilan: Escape cierra una por vez */
 
   await page.goto(url);
-  await page.waitForFunction(function () { return /En vivo/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
+  await page.waitForFunction(function () { return /Actualizado/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
 
   var estilos = await page.evaluate(function () { return getComputedStyle(document.querySelector('.bnav')).position; });
   if (estilos !== 'fixed') errores.push('los estilos (app.css) no se aplicaron: .bnav tiene position ' + estilos);
@@ -69,7 +69,7 @@ function servidor() {
   await page.click('#fab'); await anotar('nuevo-movimiento', '#fondo'); await cerrarFicha();
 
   await page.click('#bnav button[data-v="est"]'); await anotar('estadisticas', '#vest');
-  if (await clicPrimera('#lista .lrow')) { await anotar('estadisticas-categoria', '#vest'); await page.click('#volver'); }
+  if (await clicPrimera('#lista .lrow')) { await anotar('estadisticas-categoria', '#vest'); await page.click('#vBtn'); }
   await page.click('#estSeg button[data-t="I"]'); await anotar('estadisticas-ingresos', '#vest');
 
   await page.click('#bnav button[data-v="pre"]'); await anotar('presupuestos', '#vpre');
@@ -83,17 +83,17 @@ function servidor() {
 
   await page.click('#bnav button[data-v="pen"]'); await anotar('pendientes', '#vpen');
   await page.click('#penSeg button[data-t="deb"]'); await anotar('me-deben', '#vpen');
-  if (await clicPrimera('#cbHost [data-a="inbox"]')) { await anotar('pagos-por-confirmar', '#vpen'); await page.click('#cbHost [data-a="volver"]'); }
+  if (await clicPrimera('#cbHost [data-a="inbox"]')) { await anotar('pagos-por-confirmar', '#vpen'); await page.click('#vBtn'); }
   if (await clicPrimera('#cbHost .cb-card[data-a="det"]')) {
     await anotar('cobro-detalle', '#vpen');
     if (await clicPrimera('#cbHost [data-a="pagar"]')) { await anotar('cobro-pagar', '#fondo'); await cerrarFicha(); }
     if (await clicPrimera('#cbHost .cb-pt')) { await anotar('cobro-persona', '#fondo'); await cerrarFicha(); }
-    await page.click('#cbHost [data-a="volver"]');
+    await page.click('#vBtn');
   }
   if (await clicPrimera('#cbHost [data-a="ajustes"]') && await clicPrimera('#fondo [data-a="pers"]')) {
     await anotar('personas', '#vpen');
     if (await clicPrimera('#cbHost [data-a="pedit"]')) { await anotar('persona-ficha', '#fondo'); await cerrarFicha(); }
-    await page.click('#cbHost [data-a="volver"]');
+    await page.click('#vBtn');
   }
   if (await clicPrimera('#cbHost [data-a="nuevo"]')) {
     if (await clicPrimera('#fondo [data-a="pickG"]')) await anotar('nuevo-cobro', '#fondo');

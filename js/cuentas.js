@@ -48,7 +48,7 @@ function dCuentas(){
       if(a.s===0) v.classList.add('zero'); else if(g[0]==='tarjeta'){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else v.classList.add(a.s>0?'pos':'neg2');
       if(a.sinConv) v.appendChild(el('small',null,a.sinConv+' sin convertir'));
       row.appendChild(v); row.appendChild(el('span','go','›'));
-      row.addEventListener('click',function(){ if(a.n===CTA_DEB){ irMeDeben(); return; } CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; dibujar(); window.scrollTo(0,0); });
+      row.addEventListener('click',function(){ if(a.n===CTA_DEB){ irMeDeben(); return; } navEntrar(function(){ CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); });
       box.appendChild(row);
     });
     host.appendChild(box);
@@ -110,9 +110,6 @@ function dCueDet(){
   if(!CU.anio) CU.anio=CU.per.slice(0,4);
   var host=$('cueDet'); host.innerHTML='';
 
-  var hd=el('div','dhead'), bv=el('button','btn','←'); bv.setAttribute('aria-label','Volver a Cuentas');
-  bv.addEventListener('click',function(){ CU.sel=null; dibujar(); });
-  hd.appendChild(bv); hd.appendChild(el('h2',null,acc)); host.appendChild(hd);
   if(inf.s!=null){ var cuando='hoy', sd=el('div','dtot',enMon(inf.s,mon)); sd.appendChild(el('small',null,(tarj?(inf.s<0?'por pagar':'a favor'):'saldo')+' · '+cuando)); host.appendChild(sd); }
   if(tarj && mon==='CLP' && inf.s<0){
     var bp=el('button','btn pri','Pagar tarjeta'); bp.style.cssText='width:100%;margin:4px 0 10px;padding:10px';
@@ -127,7 +124,7 @@ function dCueDet(){
 
   if(tarj && !D) host.appendChild(el('div','note','Sin día de facturación en la hoja «Cuentas»: agrupo por mes calendario.'));
 
-  var nav=el('div','cnav'), pv=el('button','btn','←'), nx=el('button','btn','→'), ti=el('div','ti');
+  var nav=el('div','cnav'), pv=el('button','btn mesb','‹'), nx=el('button','btn mesb','›'), ti=el('div','ti');
   pv.setAttribute('aria-label','Anterior'); nx.setAttribute('aria-label','Siguiente');
   nav.appendChild(pv); nav.appendChild(ti); nav.appendChild(nx); host.appendChild(nav);
 
@@ -145,6 +142,7 @@ function dCueDet(){
     pv.disabled=i<=0; nx.disabled=i>=keys.length-1;
     pv.addEventListener('click',function(){ CU.per=keys[i-1]; dibujar(); });
     nx.addEventListener('click',function(){ CU.per=keys[i+1]; dibujar(); });
+    pv.textContent='‹'+(i>0?' '+etqMes(keys[i-1],CU.per):''); nx.textContent=(i<keys.length-1?etqMes(keys[i+1],CU.per)+' ':'')+'›';
     if(tarj && D){
       var pf=perFechas(CU.per,D);
       ti.appendChild(el('b',null,'Factura ~'+fechaC(pf.fin)+' '+pf.fin.getFullYear()));
@@ -168,6 +166,7 @@ function dCueDet(){
     pv.disabled=j<=0; nx.disabled=j>=ay.length-1;
     pv.addEventListener('click',function(){ CU.anio=ay[j-1]; dibujar(); });
     nx.addEventListener('click',function(){ CU.anio=ay[j+1]; dibujar(); });
+    pv.textContent='‹'+(j>0?' '+ay[j-1]:''); nx.textContent=(j<ay.length-1?ay[j+1]+' ':'')+'›';
     ti.appendChild(el('b',null,'Año '+CU.anio));
     ti.appendChild(el('span',null,tarj&&D?'por periodo de facturación':'por mes'));
     var dela=lst.filter(function(x){ return x.per.slice(0,4)===CU.anio; });
@@ -184,7 +183,7 @@ function dCueDet(){
       var nn=el('span','n',enMon(n,mon)); nn.classList.add(n<0?'neg2':n>0?'pos':'zero');
       nn.appendChild(el('small',null,(tarj?'cargos ':'salidas ')+enMon(t.s,mon))); r.appendChild(nn);
       r.appendChild(el('span','go','›'));
-      (function(k){ r.addEventListener('click',function(){ CU.modo='m'; CU.per=k; dibujar(); window.scrollTo(0,0); }); })(k);
+      (function(k){ r.addEventListener('click',function(){ navEntrar(function(){ CU.modo='m'; CU.per=k; }); }); })(k);
       card.appendChild(r);
     }
     if(!card.children.length) card.appendChild(vacio('No hay movimientos este año.'));

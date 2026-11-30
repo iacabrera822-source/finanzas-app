@@ -8,16 +8,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="estado" id="estado" aria-live="polite"><span class="dot" id="eDot"></span><span class="msg" id="eMsg">Conectando con tu planilla…</span><button class="btn" id="eBtn" hidden>Actualizar</button><button class="btn ojo" id="ojo" type="button" aria-pressed="false" aria-label="Ocultar montos" title="Ocultar montos"><svg class="abierto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="cerrado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg></button></div>
+    <div class="vbar" id="vbar" hidden><button class="btn vbtn" id="vBtn" type="button">‹ Volver</button><b id="vTit"></b><span id="vDer"></span></div>
     <div class="nav" id="navbar">
-      <button class="btn" id="prev" aria-label="Anterior">&larr;</button>
+      <button class="btn mesb" id="prev" aria-label="Anterior">‹</button>
       <h1 id="titulo">Cargando</h1>
-      <button class="btn" id="next" aria-label="Siguiente">&rarr;</button>
+      <button class="btn mesb" id="next" aria-label="Siguiente">›</button>
     </div>
     <div id="estRango" class="erng" hidden>
       <div class="seg full" id="eSeg" role="group" aria-label="Rango de tiempo">
@@ -60,7 +61,6 @@
       <div class="lcard" id="lista"></div>
     </div>
     <div id="estDet" hidden>
-      <div class="dhead"><button class="btn" id="volver" aria-label="Volver a Estadísticas">&larr;</button><h2 id="dNom"></h2></div>
       <div class="dtot" id="dTot"></div>
       <div class="lcard" id="dSubs"></div>
       <div id="dChart"></div>
@@ -91,7 +91,7 @@
     <div id="penHist"></div>
   </section>
 
-  <p class="foot">Los traspasos entre tus cuentas no suman a ingresos ni gastos. Un traspaso a Fintual cuenta como gasto en Inversiones y uno desde Fintual como ingreso. Un gasto negativo es un reembolso o un pago que te hicieron. Toca cualquier movimiento para ver su ficha completa.</p>
+  <p class="foot" id="foot">Los traspasos entre tus cuentas no suman a ingresos ni gastos. Un traspaso a Fintual cuenta como gasto en Inversiones y uno desde Fintual como ingreso. Un gasto negativo es un reembolso o un pago que te hicieron. Toca cualquier movimiento para ver su ficha completa.</p>
 </div>
 
 <nav class="bnav" aria-label="Secciones"><div class="in" id="bnav">
@@ -106,20 +106,21 @@
 <div class="fondo" id="fondo" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/base.js?v=7"></script>
-<script src="js/conexion.js?v=7"></script>
-<script src="js/dibujo.js?v=7"></script>
-<script src="js/movimientos.js?v=7"></script>
-<script src="js/estadisticas.js?v=7"></script>
-<script src="js/cuentas.js?v=7"></script>
-<script src="js/plan-calculo.js?v=7"></script>
-<script src="js/plan-vista.js?v=7"></script>
-<script src="js/escritura.js?v=7"></script>
-<script src="js/plan-formularios.js?v=7"></script>
-<script src="js/movimiento-editar.js?v=7"></script>
-<script src="js/pendientes.js?v=7"></script>
-<script src="js/cobros.js?v=7"></script>
-<script src="js/ficha.js?v=7"></script>
-<script src="js/inicio.js?v=7"></script>
+<script src="js/base.js?v=8"></script>
+<script src="js/conexion.js?v=8"></script>
+<script src="js/dibujo.js?v=8"></script>
+<script src="js/movimientos.js?v=8"></script>
+<script src="js/estadisticas.js?v=8"></script>
+<script src="js/cuentas.js?v=8"></script>
+<script src="js/plan-calculo.js?v=8"></script>
+<script src="js/plan-vista.js?v=8"></script>
+<script src="js/escritura.js?v=8"></script>
+<script src="js/plan-formularios.js?v=8"></script>
+<script src="js/movimiento-editar.js?v=8"></script>
+<script src="js/pendientes.js?v=8"></script>
+<script src="js/cobros.js?v=8"></script>
+<script src="js/ficha.js?v=8"></script>
+<script src="js/navegacion.js?v=8"></script>
+<script src="js/inicio.js?v=8"></script>
 </body>
 </html>

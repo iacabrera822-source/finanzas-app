@@ -44,11 +44,10 @@ function lfila(badge,color,nom,monto,cb,sel){
   r.appendChild(b); r.appendChild(el('span',null,nom)); r.appendChild(el('span','n',monto)); r.appendChild(el('span','go','›'));
   r.addEventListener('click',cb); return r;
 }
-function abrir(cat){ estCat=cat; estSub=null; dibujar(); window.scrollTo(0,0); }
+function abrir(cat){ navEntrar(function(){ estCat=cat; estSub=null; }); }
 
 function dEstDet(){
   var ms=estMeses();
-  $('dNom').textContent=estCat+' · '+(tipoEst==='G'?'gastos':'ingresos');
   var fs=delRango().filter(function(o){ return o.tipo===tipoEst && o.cat===estCat; });
   var tot=fs.reduce(function(a,o){return a+o.monto;},0), subs={};
   fs.forEach(function(o){ var s=o.sub||'Sin subcategoría'; subs[s]=(subs[s]||0)+o.monto; });

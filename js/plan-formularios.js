@@ -62,7 +62,7 @@ function abrirPostergado(p,M){
 function abrirPresup(x,M){
   var p=x.p, box=hojaBase(p['Categoría'],'Presupuesto de '+nombre(M)+' · gastado '+pesos(x.gastado)+' de '+pesos(x.monto));
   botones(box,[
-    ['Ver los gastos',function(){ cerrarFicha(); vista='est'; E.modo='mes'; E.anc=M; tipoEst='G'; estCat=p['Categoría']; estSub=null; dibujar(); window.scrollTo(0,0); }],
+    ['Ver los gastos',function(){ navSaltar('est',function(){ E.modo='mes'; E.anc=M; tipoEst='G'; estCat=p['Categoría']; estSub=null; }); }],
     ['Quitar este presupuesto',function(){ var a=filaDePlan(p), d=a.slice(); d[8]='Descartado'; confirmarCambio(p['Categoría']+': sin presupuesto',['Deja de tener tope en '+nombre(M)+'.'],function(){ return escribirPlan([{id:p.ID, antes:a, despues:d}],[],'presupuesto quitado'); }); }]
   ]);
   box.appendChild(el('h2',null,'Cambiar el monto'));
