@@ -14,9 +14,9 @@ function categoriasUsadas(){
 }
 function mediosPlan(){ return [['Tarjeta','Tarjeta (cualquiera)']].concat(SAL.filter(function(a){ return a.t==='tarjeta'||a.t==='cuenta'; }).map(function(a){ return [a.n,a.n]; })); }
 function leerMonto(i){ var v=String(i.value||'').replace(/[^\d]/g,''); return v===''?'':v; }
-function abrirNuevo(M){
-  var box=hojaBase('Agregar al plan','Queda en la hoja «Plan». Puedes cambiarlo o descartarlo cuando quieras.');
-  var tipo=opciones(campo(box,'¿Qué es?','select'),[['Puntual','Gasto planeado para un mes'],['Postergado','Postergado (lista de deseos, sin mes)'],['Por cobrar','Plata que te deben o un reembolso'],['Presupuesto','Tope mensual para una categoría']],'Puntual');
+function abrirNuevo(M,tipo0){
+  var box=hojaBase('Agregar al plan','Puedes cambiarlo o descartarlo cuando quieras.');
+  var tipo=opciones(campo(box,'¿Qué es?','select'),[['Puntual','Gasto planeado para un mes'],['Postergado','Postergado (lista de deseos, sin mes)'],['Por cobrar','Plata que te deben o un reembolso'],['Presupuesto','Tope mensual para una categoría']],tipo0||'Puntual');
   var nom=campo(box,'Nombre','text','','Ej.: Regalo de navidad para papá');
   var mon=campo(box,'Monto estimado','number','','Ej.: 50000');
   var mes=opciones(campo(box,'Mes','select'),mesesPlan(),M>=KHOY?M:KHOY);
@@ -24,16 +24,16 @@ function abrirNuevo(M){
   var med=opciones(campo(box,'Con qué lo pagas o dónde llega','select'),mediosPlan(),'Tarjeta');
   function ajustar(){ mes.parentNode.hidden=tipo.value==='Postergado'; if(tipo.value==='Por cobrar' && med.value==='Tarjeta') med.value='Linea de crédito BCI'; nom.parentNode.hidden=tipo.value==='Presupuesto'; }
   tipo.addEventListener('change',ajustar); ajustar();
-  botones(box,[['Agregar',function(){
+  fijarPie(botones(box,[['Agregar',function(){
     var t=tipo.value, n=t==='Presupuesto'?(cat.value||''):nom.value.trim(), m=leerMonto(mon), ms=t==='Postergado'?'':mes.value;
-    if(!n){ aviso(t==='Presupuesto'?'Elige la categoría del presupuesto.':'Falta el nombre.'); return; }
-    if(t==='Presupuesto' && !m){ aviso('Falta el monto del presupuesto.'); return; }
+    if(!n){ if(t==='Presupuesto') errorCampo(cat,'Elige la categoría del presupuesto.'); else errorCampo(nom,'Falta el nombre.'); return; }
+    if(t==='Presupuesto' && !m){ errorCampo(mon,'Falta el monto del presupuesto.'); return; }
     var id=(t==='Postergado'?'post-':'p-'+ms+'-')+Date.now().toString(36);
     var fila=[id,ms,t,n,cat.value||'','',m,med.value,'Pendiente',''];
     confirmarCambio('Agregar: '+n,[t+(ms?' · '+nombre(ms):''),'Monto: '+(m?pesos(+m):'sin monto'),(cat.value?'Categoría: '+cat.value:'Sin categoría'),'Medio: '+med.value],
       function(){ return escribirPlan([],[fila],n+' agregado'); });
-  }]]);
-  nom.focus();
+  }]])).lastChild.classList.add('pri');
+  if(tipo.value!=='Presupuesto') nom.focus();
 }
 /* Editar nombre, monto y mes de un ítem existente */
 function bloqueEditar(box,p,conMes){
@@ -67,26 +67,26 @@ function abrirPresup(x,M){
   ]);
   box.appendChild(el('h2',null,'Cambiar el monto'));
   var mon=campo(box,'Tope para '+nombre(M),'number',Math.round(x.monto));
-  botones(box,[['Guardar monto',function(){
-    var a=filaDePlan(p), d=a.slice(); d[6]=leerMonto(mon); if(!d[6] || d[6]===a[6]){ aviso('Escribe un monto distinto.'); return; }
+  fijarPie(botones(box,[['Guardar monto',function(){
+    var a=filaDePlan(p), d=a.slice(); d[6]=leerMonto(mon); if(!d[6] || d[6]===a[6]){ errorCampo(mon,'Escribe un monto distinto.'); return; }
     confirmarCambio(p['Categoría']+': nuevo tope',['Tope: '+pesos(x.monto)+' → '+pesos(+d[6])],function(){ return escribirPlan([{id:p.ID, antes:a, despues:d}],[],'tope cambiado'); });
-  }]]);
+  }]]));
 }
 /* Fijo: cambiar el monto de este mes (hoja Plan) o el de siempre (hoja Fijos) */
 function bloqueMontoFijo(box,x,M){
   box.appendChild(el('h2',null,'Cambiar el monto'));
   var ms=campo(box,'Monto de '+nombre(M).split(' ')[0]+' (solo este mes)','number',x.ajMonto?Math.round(x.monto):'','Ej.: '+(x.monto!=null?Math.round(x.monto):''));
   var fs=null;
-  if(x.f.Moneda==='CLP') fs=campo(box,'Monto de siempre (hoja Fijos)','number',Math.round(num(x.f.Monto)||0));
+  if(x.f.Moneda==='CLP') fs=campo(box,'Monto de siempre (todos los meses)','number',Math.round(num(x.f.Monto)||0));
   else box.appendChild(el('div','ffec','El monto de siempre está en '+x.f.Moneda+' ('+x.orig+'); cámbialo directo en la hoja Fijos.'));
   var bs=[['Guardar monto del mes',function(){
-    var r=leerReal(ms); if(r==null){ aviso('Escribe el monto de este mes.'); return; }
+    var r=leerReal(ms); if(r==null){ errorCampo(ms,'Escribe el monto de este mes.'); return; }
     guardarAjusteFijo(x,M,x.aj==='hecho'?'Hecho':(x.aj==='descartado'?'Descartado':'Pendiente'),{mov:x.mov&&x.aj?claveMov(x.mov):null, real:r},x.nombre+': monto de '+nombre(M).split(' ')[0],['Este mes cuenta '+pesos(r)+' en vez de '+pesos(x.monto)+'.','Los demás meses siguen con el monto de siempre.']);
   }]];
   if(fs) bs.push(['Guardar monto de siempre',function(){
-    var v=leerMonto(fs), k=nroFila('Fijos',x.f.ID); if(!v || !k){ aviso('Escribe el monto.'); return; }
-    var a=filasHoja('Fijos')[k-1], d=a.slice(); d[3]=v; if(d[3]===a[3]){ aviso('Es el mismo monto.'); return; }
-    confirmarCambio(x.nombre+': monto de siempre',['Monto: '+pesos(num(a[3]))+' → '+pesos(+v),'Se guarda en la hoja Fijos y vale desde ahora en adelante.'],function(){ return escribirHoja('Fijos',[{id:x.f.ID, antes:a, despues:d}],[],x.nombre+' monto de siempre'); });
+    var v=leerMonto(fs), k=nroFila('Fijos',x.f.ID); if(!v || !k){ errorCampo(fs,'Escribe el monto.'); return; }
+    var a=filasHoja('Fijos')[k-1], d=a.slice(); d[3]=v; if(d[3]===a[3]){ errorCampo(fs,'Es el mismo monto.'); return; }
+    confirmarCambio(x.nombre+': monto de siempre',['Monto: '+pesos(num(a[3]))+' → '+pesos(+v),'Vale desde ahora en adelante.'],function(){ return escribirHoja('Fijos',[{id:x.f.ID, antes:a, despues:d}],[],x.nombre+' monto de siempre'); });
   }]);
   botones(box,bs);
 }

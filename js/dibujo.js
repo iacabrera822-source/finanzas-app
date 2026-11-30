@@ -88,7 +88,7 @@ function totDiaStd(l){
 function pintarDias(host,lst,conAnio,limite,opt){
   opt=opt||{}; var mkFila=opt.fila||fila, mkTot=opt.totDia||totDiaStd;
   host.innerHTML='';
-  if(!lst.length){ host.appendChild(el('div','empty','No hay movimientos con este filtro.')); return; }
+  if(!lst.length){ host.appendChild(opt.vacio?opt.vacio():vacio('No hay movimientos.')); return; }
   var dias={}, orden=[];
   lst.forEach(function(o){ if(!dias[o.fecha]){ dias[o.fecha]=[]; orden.push(o.fecha); } dias[o.fecha].push(o); });
   orden.sort().reverse();

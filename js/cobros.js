@@ -104,13 +104,14 @@ function cbNuevoMov(x){ /* x: {fecha, cuenta, cat, sub, nota, monto, tipo, id} *
 }
 function pAgregar(filas){ return {accion:'agregar', datos:{filas:filas}}; }
 function cbFilaRow(r,cam){ var o={}; CB_COLS.forEach(function(c){ o[c]=r[c]||''; }); Object.keys(cam||{}).forEach(function(k){ o[k]=cam[k]; }); return o; }
-function cbLote(pasos,desc,despues){
+/* callado: lo llama confirmarCambio, que ya muestra «Guardando…» y el error junto a sus botones */
+function cbLote(pasos,desc,despues,callado){
   if(CB.ocupado) return Promise.reject(new Error('Espera: estoy guardando lo anterior.'));
-  CB.ocupado=true; aviso('Guardando…');
+  CB.ocupado=true; if(!callado) aviso('Guardando…');
   return llamar('panel',{accion:'lote',datos:{pasos:pasos}}).then(function(r){
     ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:['Cobros']}; actualizar(); return refrescarHoja('Cobros');
   }).then(function(){ CB.ocupado=false; CBM=null; if(despues) despues(); cerrarFicha(); dibujar(); aviso(desc,true); },
-    function(e){ CB.ocupado=false; aviso('No se pudo guardar: '+(e&&e.message||e)); throw e; });
+    function(e){ CB.ocupado=false; if(!callado) aviso('No se pudo guardar: '+(e&&e.message||e),'error'); throw e; });
 }
 /* Diferencia chica tras un pago: si falta ≤ tope se asume (gasto desde «Me deben»); si sobra ≤ tope, reembolso (gasto negativo) */
 function cbDiferencia(c,p,dif,nombre,pasos,filas){
@@ -216,7 +217,7 @@ function cbPrevia(p,m,ya){
 }
 function vCbInbox(){
   var I=cbInbox(), o=cbBarra('Pagos por confirmar');
-  if(!I.length) return o+'<div class="cb-card cb-mut">No hay pagos por confirmar. 🎉</div>';
+  if(!I.length) return o+'<div class="cb-card empty vacio">No hay pagos por confirmar. 🎉</div>';
   var n=I.filter(function(x){ return x.s; }).length;
   if(n>=2) o+='<button class="btn pri cb-w" data-a="confTodos">Confirmar los '+n+' sugeridos</button>';
   I.forEach(function(x){ o+=cbItemPago(x); });
@@ -246,7 +247,7 @@ function vCbDet(c){
 function cbHoja(html){
   var f=$('fondo'); f.innerHTML=''; var box=el('div','ficha cb-sheet'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
   box.innerHTML='<div class="asa"></div>'+html; box.addEventListener('click',cbClic); box.addEventListener('input',cbInput);
-  f.appendChild(box); f.hidden=false; document.body.style.overflow='hidden'; return box;
+  f.appendChild(box); var pa=box.querySelector('.pie-acc'); if(pa) fijarPie(pa); f.hidden=false; document.body.style.overflow='hidden'; return box;
 }
 function cbCab(t,sub,der){ return '<div class="cb-shh"><div class="t"><div class="ftit">'+t+'</div>'+(sub?'<div class="ffec">'+sub+'</div>':'')+'</div>'+(der||'')+'<button class="btn" data-a="cerrar" aria-label="Cerrar">✕</button></div>'; }
 function shCbPersona(p){
@@ -264,14 +265,14 @@ function shCbPagar(p){
   CBP.p=p; var f=cbFalta(p), I=cbIngresos().sort(function(a,b){ return Math.abs(a.monto-f)-Math.abs(b.monto-f); }).slice(0,8);
   if(CBP.pick==null){ var b=I.filter(function(x){ return Math.abs(x.monto-f)<=cbM().tope; })[0]; CBP.pick=b?b.m.id:''; }
   var o=cbCab('Pago de '+cbH(cbNom(p)),cbIcon(p.c)+' '+cbH(p.c.n)+' · falta '+pesos(f))+'<div class="cb-sec">¿Cuál transferencia?</div>';
-  if(!I.length) o+='<div class="cb-mut">No hay ingresos por revisar.</div>';
+  if(!I.length) o+='<div class="cb-mut">No hay transferencias por revisar. Si te pagó de otra forma, elige «En efectivo u otro medio».</div>';
   I.forEach(function(x){ o+='<button class="cb-opt" data-a="pick" data-x="'+cbH(x.m.id)+'" aria-pressed="'+(CBP.pick===x.m.id)+'"><span class="t">De '+cbH(cbOrigen(x))+'<small>'+fechaCorta(x.fecha)+' · '+cbH(x.cuenta)+(Math.abs(x.monto-f)<=cbM().tope?' <span class="cb-tag">calza</span>':'')+'</small></span><b class="cb-num">'+pesos(x.monto)+'</b></button>'; });
   o+='<button class="cb-opt" data-a="pick" data-x="ef" aria-pressed="'+(CBP.pick==='ef')+'"><span class="t">En efectivo u otro medio<small>Escribes el monto y dónde llegó</small></span></button>';
   if(CBP.pick==='ef'){ var cs=cuentasMov().filter(function(n){ return n!==CTA_DEB; });
     o+='<label class="cb-fld"><span>Monto</span><input id="cbEfm" data-in="efm" inputmode="numeric" value="'+cbH(CBP.efm)+'"></label>'+
       '<label class="cb-fld"><span>Llegó a</span><select id="cbCta">'+cs.map(function(n){ return '<option'+(n===CBP.cta?' selected':'')+'>'+cbH(n)+'</option>'; }).join('')+'</select></label>'; }
   var m=cbMontoPick();
-  o+='<div id="cbPrev">'+(m?cbPrevia(p,m):'')+'</div><div class="cb-acts" style="margin-top:12px"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okpag" id="cbOkPag"'+(m?'':' disabled')+'>Confirmar</button></div>';
+  o+='<div id="cbPrev">'+(m?cbPrevia(p,m):'')+'</div><div class="cb-acts pie-acc"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okpag" id="cbOkPag"'+(m?'':' disabled')+'>Confirmar</button></div>';
   cbHoja(o);
 }
 function cbMontoPick(){ if(!CBP.pick) return 0; if(CBP.pick==='ef') return cbMonto(CBP.efm); var x=cbMovId(CBP.pick); return x?x.monto:0; }
@@ -320,7 +321,8 @@ function shCbEditC(c){
   cbHoja(cbCab('Editar cobro')+'<label class="cb-fld"><span>Nombre</span><input id="cbCnom" value="'+cbH(c.n)+'"></label>'+
     '<label class="cb-fld"><span>Categoría (para lo que asumas)</span><select id="cbCcat">'+cats.map(function(x){ return '<option'+(x===c.cat?' selected':'')+'>'+cbH(x)+'</option>'; }).join('')+'</select></label>'+
     (con?'<div class="cb-mut">Tiene pagos, así que no se puede borrar. Para borrarlo, primero quita los pagos.</div>':'<div class="cb-mut">Al borrarlo, lo que pagaste por otros vuelve a quedar como gasto tuyo en '+cbH(c.cat)+'.</div>')+
-    '<div class="cb-acts" style="margin-top:12px">'+(con?'<button class="btn" data-a="cerrar">Cancelar</button>':'<button class="btn" data-a="borrarC">Borrar cobro</button>')+'<button class="btn pri" style="flex:1" data-a="okEditC">Guardar</button></div>');
+    '<div class="cb-acts" style="margin-top:12px"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okEditC">Guardar</button></div>'+
+    (con?'':'<div class="cb-acts" style="margin-top:18px"><button class="btn peligro-borde" data-a="borrarC">Borrar cobro</button></div>'));
 }
 function shCbAjustes(){
   var T=cbM().tope;
@@ -363,7 +365,7 @@ function cbContacto(){
 function vCbPers(){
   var L=cbPersLista().map(function(p){ return {p:p, d:cbDebe(p.n)}; }).sort(function(a,b){ return b.d-a.d || a.p.n.localeCompare(b.p.n,'es'); }), o=cbBarra('Personas');
   o+='<div class="cb-acts" style="margin:4px 0 10px"><button class="btn pri" style="flex:1" data-a="pnueva">+ Agregar persona</button>'+(cbHayCtc()?'<button class="btn" style="flex:1" data-a="ctc" data-x="pers">📇 De mis contactos</button>':'')+'</div>';
-  if(!L.length) return o+'<div class="cb-card cb-mut">Aún no hay nadie. Se agregan solas al crear un cobro.</div>';
+  if(!L.length) return o+'<div class="cb-card empty vacio">No hay personas todavía. Se agregan solas al crear un cobro, o agrégalas arriba.</div>';
   o+='<div class="cb-card">';
   L.forEach(function(x){ var p=x.p; o+='<button class="cb-prow cb-tap" data-a="pedit" data-x="'+cbH(p.n)+'"><span class="t">'+cbH(p.n)+(p.ap?' <span class="cb-mut">('+cbH(p.ap)+')</span>':'')+(p.tel?' 📱':'')+
     '<small>'+(x.d?'Te debe '+pesos(x.d):'Al día')+'</small></span><span class="cb-mut">Editar ›</span></button>'; });
@@ -385,8 +387,8 @@ function shCbPers(){
     L.map(function(q){ return '<option value="'+cbH(q.n)+'"'+(cbNorm(q.n)===cbNorm(E.merge)?' selected':'')+'>'+cbH(q.n)+(q.ap?' ('+cbH(q.ap)+')':'')+'</option>'; }).join('')+'</select></label>'+
     '<div class="cb-mut">'+(P?'Al juntar, sus cobros y pagos pasan a la otra persona y este nombre queda como apodo o como otro nombre suyo.':'Si eliges a alguien, le guardo el WhatsApp y no se crea otra persona.')+'</div>';
   else o+='<select id="cbEmerge" hidden><option value=""></option></select>';
-  o+='<div class="cb-acts" style="margin-top:12px">'+(P&&P.id&&!cs.length?'<button class="btn" data-a="pquitar">Quitar de la lista</button>':'<button class="btn" data-a="cerrar">Cancelar</button>')+
-    '<button class="btn pri" style="flex:1" data-a="okpers">Guardar</button></div>';
+  o+='<div class="cb-acts" style="margin-top:12px"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okpers">Guardar</button></div>'+
+    (P&&P.id&&!cs.length?'<div class="cb-acts" style="margin-top:18px"><button class="btn peligro-borde" data-a="pquitar">Borrar persona</button></div>':'');
   cbHoja(o);
 }
 function cbGastosRecientes(){
@@ -426,7 +428,7 @@ function shCbNuevo(){
   var deb=g.monto-pt.tuya;
   o+='<div class="cb-card" style="margin-top:10px"><div class="cb-kv">'+(NC.incl||pt.tuya?'<span>'+(NC.incl?'Tu parte':'Diferencia, queda tuya')+' → '+cbH(NC.incl?NC.cat:g.cat)+'</span><span>'+pesos(pt.tuya)+'</span>':'')+'<span class="em">Te deben</span><span class="em">'+pesos(deb)+'</span></div>'+
     (pt.tuya<0?'<div class="cb-note">Les cobras '+pesos(-pt.tuya)+' más que el gasto. Baja «Cada uno te paga».</div>':'')+'</div>';
-  o+='<div class="cb-mut" style="margin:8px 0">Lo de otros pasa a «Me deben» (no cuenta como gasto tuyo).</div><button class="btn pri cb-w" data-a="crear"'+(pt.tuya<0||pt.slots<1?' disabled':'')+'>Crear cobro</button>';
+  o+='<div class="cb-mut" style="margin:8px 0">Lo de otros pasa a «Me deben» (no cuenta como gasto tuyo).</div><div class="pie-acc"><button class="btn pri cb-w" style="margin:0" data-a="crear"'+(pt.tuya<0||pt.slots<1?' disabled':'')+'>Crear cobro</button></div>';
   var y=$('fondo').querySelector('.ficha'), sc=y?y.scrollTop:0; var b=cbHoja(o); b.scrollTop=sc;
 }
 function cbSumarGente(n){ if(NC.gente.indexOf(n)<0) NC.gente.push(n); var pt=cbPartes(); if(NC.gente.length>pt.slots) NC.entre+=NC.gente.length-pt.slots; }
@@ -456,7 +458,7 @@ var CBA={
     return cbLote(pasos,n+' ✓ · asumiste '+pesos(f)+' en '+p.c.cat); },
   quitarPago:function(t,x){ var r=cbFilaDe(x), p=r&&cbP(r.Parte); if(!p) return; var pasos=[], ids=[x], o=cbMovId(r.Mov);
     if(o){ if(r.Nota==='agregado') pasos.push(pBorrar(o)); else { var a=null; try{ a=JSON.parse(r.Nota); }catch(e){}
-      if(!a||a.length!==17){ aviso('No tengo cómo dejar la transferencia como estaba; edítala en Movimientos.'); return; }
+      if(!a||a.length!==17){ aviso('No tengo cómo dejar la transferencia como estaba; edítala en Movimientos.','error'); return; }
       var v=filaMov(a); v[0]=fecha(a[0])||o.fecha; pasos.push({accion:'editar', datos:{id:o.m.id, antes:o.m.raw, despues:v}}); } }
     p.asu.forEach(function(y){ ids.push(y.id); var oa=cbMovId(y.mov); if(oa) pasos.push(pBorrar(oa)); });
     pasos.push(pAuxBorrar(ids));
@@ -469,7 +471,7 @@ var CBA={
     try{ navigator.clipboard.writeText(tx).then(function(){ t.textContent='Copiado ✓'; },sel); }catch(e){ sel(); } },
   editp:function(t,x){ var c=x?cbP(x).c:cbM().porId[CB.sel]; if(c) shCbEditP(c,x?cbP(x):null); },
   okp:function(t,x){ var p=x?cbP(x):null, c=p?p.c:cbM().porId[CB.sel], nm=String($('cbPnom').value||'').replace(/\s+/g,' ').trim(), tc=cbMonto($('cbPtoca').value);
-    if(!p && !tc){ aviso('Escribe cuánto le toca.'); return; }
+    if(!p && !tc){ errorCampo($('cbPtoca'),'Escribe cuánto le toca.'); return; }
     var e=cbBuscar(nm).filter(function(n){ return cbNorm(n)===cbNorm(nm); })[0]; if(e) nm=e;
     var pasos=[], filas=[], nuevoTot=cbTocaC(c)-(p?p.toca:0)+tc, msg;
     try{ msg=cbPasosMontos(c,nuevoTot,pasos); }catch(er){ aviso(er.message); return; }
@@ -481,13 +483,14 @@ var CBA={
     pasos.push(pAuxBorrar([p.id])); return cbLote(pasos,cbNom(p)+' quitado del cobro'+(msg?'. '+msg:'')); },
   editC:function(){ var c=cbM().porId[CB.sel]; if(c) shCbEditC(c); },
   okEditC:function(){ var c=cbM().porId[CB.sel], n=String($('cbCnom').value||'').replace(/\s+/g,' ').trim()||c.n, cat=$('cbCcat').value, pasos=[];
-    if(n!==c.n){ if(cbM().cobros.some(function(z){ return z!==c && cbNorm(z.n)===cbNorm(n); })){ aviso('Ya hay un cobro con ese nombre.'); return; }
+    if(n!==c.n){ if(cbM().cobros.some(function(z){ return z!==c && cbNorm(z.n)===cbNorm(n); })){ errorCampo($('cbCnom'),'Ya hay un cobro con ese nombre.'); return; }
       cbMovsDelCobro(c).forEach(function(o){ pasos.push(pEditar(o,{'Subcategorías':n})); }); }
     pasos.push(pAux([cbFilaRow(c.row,{Cobro:n, 'Categoría':cat})])); return cbLote(pasos,'Cobro actualizado'); },
   borrarC:function(){ var c=cbM().porId[CB.sel], pasos=[];
     cbMovsDeben(c).forEach(function(o){ pasos.push(pEditar(o,{'Ingreso/Gasto':'Gasto', 'Categoría':c.cat, 'Subcategorías':'', 'Nota':c.n})); });
     pasos.push(pAuxBorrar([c.id].concat(c.g.map(function(p){ return p.id; }))));
-    return cbLote(pasos,'«'+c.n+'» borrado',function(){ CB.v='lista'; }); },
+    confirmarCambio('Borrar «'+c.n+'»',['Se borra el cobro y lo que cada uno te debía.','Lo que pagaste por otros vuelve a quedar como gasto tuyo en '+c.cat+'.'],
+      function(){ return cbLote(pasos,'«'+c.n+'» borrado',function(){ CB.v='lista'; },true); },null,{etiqueta:'Borrar', peligro:true, avisa:false}); },
   cerrarC:function(){ var c=cbM().porId[CB.sel], q=c.g.filter(function(p){ return !cbListo(p); });
     cbHoja(cbCab('Cerrar '+cbH(c.n))+'<div class="cb-msg">Asumes <b>'+pesos(cbFaltaC(c))+'</b> como gasto tuyo en '+cbH(c.cat)+'.<br><span class="cb-mut">Faltaban: '+cbH(q.map(cbNom).join(', '))+'</span></div>'+
       '<div class="cb-acts"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" style="flex:1" data-a="okcerr">Cerrar cobro</button></div>'); },
@@ -529,7 +532,7 @@ var CBA={
   pnueva:function(){ cbAbrirE(''); },
   paldel:function(t,x){ cbLeerE(); CBE.al.splice(+x,1); shCbPers(); },
   okpers:function(){ cbLeerE(); var E=CBE, P=E.k?cbPersona(E.k):null, nom=cbLimpio(E.nom), ap=cbLimpio(E.ap), tel=cbTelFmt(E.tel), filas=[], borrar=[], msg;
-    if(cbLimpio(E.tel) && !tel){ aviso('Ese número no me sirve para WhatsApp: escríbelo con código de país o como 9 1234 5678.'); return; }
+    if(cbLimpio(E.tel) && !tel){ errorCampo($('cbEtel'),'Ese número no me sirve para WhatsApp: escríbelo con código de país o como 9 1234 5678.'); return; }
     var Q=E.merge?cbPersona(E.merge):null;
     if(!Q && !P && nom) Q=cbExacta(nom);   /* nueva pero ya estaba: se completa la que había */
     if(Q){ var viejo=P?P.n:nom, qap=Q.ap||'', al=Q.al.slice(), sum=function(a){ a=cbLimpio(a); if(a && cbNorm(a)!==cbNorm(Q.n) && cbNorm(a)!==cbNorm(qap) && !al.some(function(b){ return cbNorm(b)===cbNorm(a); })) al.push(a); };
@@ -540,15 +543,17 @@ var CBA={
       if(P){ filas=filas.concat(cbRenombrar(P.n,Q.n)); if(P.id) borrar.push(P.id); msg=P.n+' quedó junto con '+Q.n; }
       else msg=Q.n+' actualizado';
     } else {
-      if(!nom){ aviso('Escribe el nombre.'); return; }
-      var X=cbExacta(nom,P&&P.n); if(X){ aviso('Ya tienes a '+X.n+'. Si es la misma persona, elige «Juntar con».'); return; }
+      if(!nom){ errorCampo($('cbEn'),'Escribe el nombre.'); return; }
+      var X=cbExacta(nom,P&&P.n); if(X){ errorCampo($('cbEn'),'Ya tienes a '+X.n+'. Si es la misma persona, elige «Juntar con».'); return; }
       filas.push(cbPersFila(P,{Persona:nom, Apodo:ap, Alias:E.al.join(' | '), 'Teléfono':tel}));
       if(P && nom!==P.n) filas=filas.concat(cbRenombrar(P.n,nom));
       msg=P?'Guardado':nom+' está en tu lista';
     }
     var pasos=[pAux(filas)]; if(borrar.length) pasos.push(pAuxBorrar(borrar));
     return cbLote(pasos,msg); },
-  pquitar:function(){ var P=CBE&&cbPersona(CBE.k); if(!P||!P.id||cbCobrosDe(P.n).length) return; return cbLote([pAuxBorrar([P.id])],P.n+' ya no está en tu lista'); },
+  pquitar:function(){ var P=CBE&&cbPersona(CBE.k); if(!P||!P.id||cbCobrosDe(P.n).length) return;
+    confirmarCambio('Borrar a '+P.n,['Se borra de tu lista de personas, con su apodo y su WhatsApp.','No tiene cobros.'],
+      function(){ return cbLote([pAuxBorrar([P.id])],P.n+' borrado de tu lista',null,true); },null,{etiqueta:'Borrar', peligro:true, avisa:false}); },
   ctc:function(t,x){ if(!cbHayCtc()) return; var y=t.dataset.y;
     return cbContacto().then(function(k){ if(!k) return; var X=cbExacta(k.n), n=X?X.n:k.n;
       if(x==='pers'){ if(X) cbAbrirE(X.n,{tel:k.tel||X.tel||''}); else { var s=cbBuscar(k.n).filter(cbPersona)[0]; cbAbrirE('',{nom:k.n, tel:k.tel, merge:s||''}); } return; }
@@ -558,7 +563,7 @@ var CBA={
       if(k.tel) CBT[cbNorm(n)]=k.tel;
       if(x==='nc'){ cbSumarGente(n); shCbNuevo(); return; }
       if(x==='slot'){ $('cbPnom').value=n; $('cbPnom-ac').innerHTML=''; }
-    },function(){ aviso('No pude abrir tus contactos.'); }); },
+    },function(){ aviso('No pude abrir tus contactos.','error'); }); },
   cerrar:function(){ cerrarFicha(); }
 };
 function cbClic(e){

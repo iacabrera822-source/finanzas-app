@@ -1,4 +1,4 @@
-/* Escritura en la planilla (hojas Plan/Fijos/Metas/Cuentas), deshacer, avisos y confirmaciones. */
+/* Escritura en la planilla (hojas Plan/Fijos/Metas/Cuentas), deshacer y piezas comunes de interfaz: avisos, confirmaciones, errores de campo, estados vacíos, pie fijo. */
 /* ---------- Escritura en la planilla (vía el endpoint con token) ---------- */
 var PLAN_COLS=['ID','Mes','Tipo','Nombre','Categoría','Subcategoría','Monto','Medio','Estado','Nota'], ULT=null;
 /* Hojas que el panel puede escribir (todas del panel; nunca «Movimientos»). Columna 1 = clave. */
@@ -41,9 +41,10 @@ function escribirHoja(h,ops,nuevas,descripcion){
 }
 function escribirPlan(ops,nuevas,descripcion){ return escribirHoja('Plan',ops,nuevas,descripcion); }
 function filasDeRango(r){ var m=/!A?(\d+)(?::[A-Z]+(\d+))?/.exec(r||''); if(!m) return null; return {de:+m[1], a:+(m[2]||m[1])}; }
+var ERR_DESHACER='No se pudo deshacer. Revísalo en Pendientes › Últimos cambios.';
 function deshacerUltimo(){
   if(!ULT) return; var u=ULT; ULT=null;
-  if(u.mov){ aviso('Deshaciendo…'); llamar('panel',{accion:'deshacer',datos:{cambio:u.c}}).then(function(){ actualizar(); (u.hojas||[]).forEach(refrescarHoja); aviso('Deshecho: '+u.desc); },function(e){ aviso('No se pudo deshacer: '+(e.message||e)); }); return; }
+  if(u.mov){ aviso('Deshaciendo…'); llamar('panel',{accion:'deshacer',datos:{cambio:u.c}}).then(function(){ actualizar(); (u.hojas||[]).forEach(refrescarHoja); aviso('Deshecho: '+u.desc); },function(){ aviso(ERR_DESHACER,'error'); }); return; }
   var sid=INPUT.spreadsheetId, L=letra(u.n);
   var pr=u.filas.reduce(function(p,f){ return p.then(function(){ return llamar('update_values',{spreadsheetId:sid, range:u.h+'!A'+f.n+':'+L+f.n, values:[f.op.antes]}); }); },Promise.resolve());
   pr.then(function(){
@@ -54,28 +55,70 @@ function deshacerUltimo(){
     var r=filasDeRango(u.rangoCambios); if(!r) return;
     var marcas=[]; for(var i=r.de;i<=r.a;i++) marcas.push(['sí']);
     return llamar('update_values',{spreadsheetId:sid, range:'Cambios!G'+r.de+':G'+r.a, values:marcas});
-  }).then(function(){ return refrescarHoja(u.h); }).then(function(){ aviso('Deshecho: '+u.desc); },function(e){ aviso('No se pudo deshacer: '+(e.message||e)); });
+  }).then(function(){ return refrescarHoja(u.h); }).then(function(){ aviso('Deshecho: '+u.desc); },function(){ aviso(ERR_DESHACER,'error'); });
 }
-function aviso(txt,conDeshacer){
-  var t=$('toast'); t.innerHTML=''; t.appendChild(el('span',null,txt));
-  if(conDeshacer){ var b=el('button','btn','Deshacer'); b.addEventListener('click',function(){ t.hidden=true; deshacerUltimo(); }); t.appendChild(b); }
-  t.hidden=false; clearTimeout(aviso._t); aviso._t=setTimeout(function(){ t.hidden=true; },conDeshacer?12000:5000);
+/* ---------- Piezas comunes de interfaz (las usan todas las pestañas) ----------
+   aviso(txt[,tipo]): aviso abajo, sobre la barra inferior.
+     tipo true|'deshacer' → con botón «Deshacer» (25 s) · 'error' → no se cierra solo, botón «Cerrar» · sin tipo → informativo (5 s).
+     Un informativo o un error NO borra un «Deshacer» vigente: se apilan (arriba el mensaje, abajo el Deshacer). */
+var AV={msg:null, undo:null}, PIE_DESHACER='Podrás deshacerlo por unos segundos.';
+function aviso(txt,tipo){
+  var t=$('toast'), des=tipo===true||tipo==='deshacer', err=tipo==='error', c=el('div','tcard'+(err?' error':''));
+  c.appendChild(el('span',null,txt)); if(err) c.setAttribute('role','alert');
+  if(des){
+    var b=el('button','btn','Deshacer'); b.type='button'; b.addEventListener('click',function(){ quitarAviso('undo'); deshacerUltimo(); }); c.appendChild(b);
+    quitarAviso('msg'); quitarAviso('undo'); AV.undo={c:c, t:setTimeout(function(){ quitarAviso('undo'); },25000)}; t.appendChild(c);
+  } else {
+    quitarAviso('msg');
+    if(err){ var x=el('button','btn','Cerrar'); x.type='button'; x.addEventListener('click',function(){ quitarAviso('msg'); }); c.appendChild(x); }
+    AV.msg={c:c, t:err?null:setTimeout(function(){ quitarAviso('msg'); },5000)}; t.insertBefore(c,AV.undo?AV.undo.c:null);
+  }
+  ajustarToast();
 }
-/* Vista previa y confirmación */
-function confirmarCambio(titulo,lineas,ok,pie){
+function quitarAviso(k){ var a=AV[k]; if(!a) return; clearTimeout(a.t); if(a.c.parentNode) a.c.parentNode.removeChild(a.c); AV[k]=null; ajustarToast(); }
+/* El botón «+» (.fab) sube mientras hay aviso, para que ninguno tape al otro (--toast-h en app.css) */
+function ajustarToast(){ var t=$('toast'); t.hidden=!t.children.length; try{ document.documentElement.style.setProperty('--toast-h',t.hidden?'0px':(t.offsetHeight+8)+'px'); }catch(e){} }
+/* Fila de acciones fija abajo dentro de una hoja (.ficha): clase .pie-acc */
+function fijarPie(acc){ acc.classList.add('pie-acc'); var f=acc.closest&&acc.closest('.ficha'); if(f && f.lastElementChild===acc) f.classList.add('con-pie'); return acc; }
+/* errorCampo(input, txt): marca el campo en rojo, pone el texto bajo él, lo enfoca y lo muestra. Se limpia al escribir. Sin input → aviso. */
+function errorCampo(i,txt){
+  if(!i){ aviso(txt); return; }
+  limpiarErrorCampo(i);
+  var ref=(i.parentNode && i.parentNode.classList.contains('cb-inl'))?i.parentNode:i, m=el('div','error-campo',txt);
+  m.id='errc'+(++errorCampo.n); m.setAttribute('role','alert'); ref.parentNode.insertBefore(m,ref.nextSibling);
+  i.classList.add('campo-error'); i.setAttribute('aria-invalid','true'); i.setAttribute('aria-describedby',m.id); i._errc=m;
+  function fuera(){ limpiarErrorCampo(i); i.removeEventListener('input',fuera); i.removeEventListener('change',fuera); }
+  i.addEventListener('input',fuera); i.addEventListener('change',fuera);
+  try{ i.scrollIntoView({block:'center',behavior:'smooth'}); i.focus({preventScroll:true}); }catch(e){ i.focus(); }
+}
+errorCampo.n=0;
+function limpiarErrorCampo(i){ if(i._errc && i._errc.parentNode) i._errc.parentNode.removeChild(i._errc); i._errc=null; i.classList.remove('campo-error'); i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); }
+/* vacio(txt[, accionTxt, fn]): estado vacío con texto y, si hay, un botón con la acción. Devuelve el elemento. */
+function vacio(txt,accionTxt,fn){
+  var d=el('div','empty vacio'); d.appendChild(el('div',null,txt));
+  if(accionTxt && fn){ var b=el('button','btn',accionTxt); b.type='button'; b.addEventListener('click',fn); d.appendChild(b); }
+  return d;
+}
+/* Vista previa y confirmación.
+   op: {etiqueta:'Borrar' (texto del botón), peligro:true (botón rojo), hecho:'texto del aviso al terminar', avisa:false (ok() ya avisa)} */
+function confirmarCambio(titulo,lineas,ok,pie,op){
+  op=op||{}; var etq=op.etiqueta||'Confirmar';
   var f=$('fondo'); f.innerHTML=''; var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
   box.appendChild(el('div','asa')); box.appendChild(el('div','ftit',titulo));
   var ul=el('div','prev'); lineas.forEach(function(l){ ul.appendChild(el('div',null,l)); }); box.appendChild(ul);
-  box.appendChild(el('div','pie2',pie||'Se guarda en la hoja «Plan» y queda respaldado en «Cambios». Podrás deshacerlo.'));
+  box.appendChild(el('div','pie2',pie||PIE_DESHACER));
+  var pa=el('div'), er=el('div','err-acc'); er.setAttribute('role','alert'); er.hidden=true; pa.appendChild(er);
   var acc=el('div','acc'); acc.style.gridTemplateColumns='1fr 1fr';
-  var bn=el('button','btn','Cancelar'), bs=el('button','btn pri','Confirmar');
+  var bn=el('button','btn','Cancelar'), bs=el('button','btn '+(op.peligro?'peligro':'pri'),etq);
   bn.addEventListener('click',cerrarFicha);
   bs.addEventListener('click',function(){
-    bs.disabled=bn.disabled=true; bs.textContent='Guardando…';
-    ok().then(function(){ cerrarFicha(); aviso('Listo: '+titulo,true); },function(e){ bs.disabled=bn.disabled=false; bs.textContent='Confirmar'; ul.appendChild(el('div','note',String(e&&e.message||e))); });
+    bs.disabled=bn.disabled=true; bs.textContent=op.peligro?'Borrando…':'Guardando…'; er.hidden=true;
+    Promise.resolve().then(ok).then(function(){ cerrarFicha(); if(op.avisa!==false) aviso(op.hecho||('Guardado: '+titulo),true); },function(e){
+      bs.disabled=bn.disabled=false; bs.textContent='Reintentar';
+      er.textContent=(op.peligro?'No se pudo borrar: ':'No se pudo guardar: ')+String(e&&e.message||e); er.hidden=false; });
   });
-  acc.appendChild(bn); acc.appendChild(bs); box.appendChild(acc);
-  f.appendChild(box); f.hidden=false; document.body.style.overflow='hidden'; bs.focus();
+  acc.appendChild(bn); acc.appendChild(bs); pa.appendChild(acc); box.appendChild(pa);
+  f.appendChild(box); fijarPie(pa); f.hidden=false; document.body.style.overflow='hidden'; (op.peligro?bn:bs).focus();  /* al borrar, el foco queda en Cancelar */
 }
 function cambiarItem(x,cambios,titulo,detalle){
   var antes=filaDePlan(x.p), despues=antes.slice();
@@ -121,9 +164,9 @@ function hojaBase(titulo,sub){
   return box;
 }
 function botones(box,lst){
-  var acc=el('div','acc'); acc.style.gridTemplateColumns='repeat('+lst.length+',1fr)';
+  var acc=el('div','acc'); acc.style.gridTemplateColumns='repeat('+Math.min(lst.length,2)+',1fr)';  /* máx. 2 por fila: botones anchos para el pulgar */
   lst.forEach(function(b){ var bt=el('button','btn',b[0]); bt.addEventListener('click',b[1]); acc.appendChild(bt); });
-  box.appendChild(acc);
+  box.appendChild(acc); return acc;
 }
 /* Gasto puntual o por cobrar */
 function abrirItem(x,R){
@@ -159,7 +202,7 @@ function abrirFijo(x,R){
   var box=hojaBase(x.nombre,'Fijo · '+(x.monto!=null?pesos(x.monto):'')+(x.orig?' ('+x.orig+')':'')+' · '+(x.f.Medio||'')+' · '+nombre(M)+': '+est+(x.aj?' (ajustado a mano)':''));
   if(x.mov){ var vm=el('button','btn','Ver el movimiento: '+ocTxt(x.mov.nota||x.mov.cat)+' · '+fechaCorta(x.mov.fecha)); vm.style.width='100%'; vm.style.margin='8px 0';
     vm.addEventListener('click',function(){ ficha(x.mov); }); box.appendChild(vm); }
-  if(x.t==='pausado'){ box.appendChild(el('div','note','Está pausado en la hoja Fijos (Activo = FALSE).')); }
+  if(x.t==='pausado'){ box.appendChild(el('div','note','Este fijo está pausado: no se cuenta en el plan.')); }
   var ir=campoReal(box,x.aj?x.real:null,'vacío = monto del movimiento');
   var lst=[
     ['No toca este mes',function(){ guardarAjusteFijo(x,M,'Descartado',{},x.nombre+': no toca en '+nombre(M).split(' ')[0],['Este mes no cuenta en el plan.','El próximo mes vuelve a aparecer como siempre.']); }],

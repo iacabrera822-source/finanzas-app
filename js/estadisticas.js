@@ -15,7 +15,7 @@ function dEstad(){
   items.forEach(function(x,i){ x.c='var(--s'+(i<8?i+1:9)+')'; x.p=pos?x.v/pos*100:0; });
   var pie=$('pie'); pie.innerHTML=''; $('tip').textContent=items.length?'Toca una categoría para ver su detalle':'';
   var lista=$('lista'); lista.innerHTML='';
-  if(!items.length && !neg.length){ lista.appendChild(el('div','empty','Sin '+(tipoEst==='G'?'gastos':'ingresos')+' en este rango.')); return; }
+  if(!items.length && !neg.length){ lista.appendChild(vacio('No hay '+(tipoEst==='G'?'gastos':'ingresos')+' en este rango. Prueba con otro mes o rango.')); return; }
   if(items.length){
     var svg=sv('svg',{viewBox:'-110 -110 220 220',role:'img','aria-label':'Gráfico circular por categoría'}), ang=-Math.PI/2;
     items.forEach(function(x){
@@ -32,9 +32,15 @@ function dEstad(){
   items.forEach(function(x){ lista.appendChild(lfila(Math.round(x.p)+'%',x.c,x.n,pesos(x.v),function(){abrir(x.n);})); });
   neg.forEach(function(n){ lista.appendChild(lfila('—',null,n+' (reembolsos)',pesos(por[tipoEst][n]),function(){abrir(n);})); });
 }
+/* Texto legible sobre un color de serie (var(--sN)): oscuro o blanco según su luminancia (sirve en tema claro y oscuro) */
+function tintaSobre(c){
+  var m=/var\((--[\w-]+)\)/.exec(c), v=m?getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim():c, h=/^#([\da-f]{6})$/i.exec(v); if(!h) return null;
+  var L=[0,2,4].map(function(i){ var x=parseInt(h[1].substr(i,2),16)/255; return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4); });
+  return 0.2126*L[0]+0.7152*L[1]+0.0722*L[2]>0.18?'#0b1416':'#fff';
+}
 function lfila(badge,color,nom,monto,cb,sel){
   var r=el('button','lrow'+(sel?' sel':'')); r.type='button';
-  var b=el('span','badge'+(color?'':' plain'),badge); if(color) b.style.background=color;
+  var b=el('span','badge'+(color?'':' plain'),badge); if(color){ b.style.background=color; var tc=tintaSobre(color); if(tc) b.style.color=tc; }
   r.appendChild(b); r.appendChild(el('span',null,nom)); r.appendChild(el('span','n',monto)); r.appendChild(el('span','go','›'));
   r.addEventListener('click',cb); return r;
 }

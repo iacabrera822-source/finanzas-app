@@ -32,8 +32,12 @@ function dDetalle(){
     sc.appendChild(sw);
   }
   if(!glob && vistaDet==='cal'){ calendario($('dias'),filas); return; }
-  pintarDias($('dias'),filas,glob,glob?LIM:0);
+  pintarDias($('dias'),filas,glob,glob?LIM:0,{vacio:function(){ return hayFiltros()?vacio('No hay movimientos con estos filtros.','Quitar filtros',quitarFiltros):vacio('No hay movimientos este mes.'); }});
 }
+/* Filtros de la pestaña Movimientos (búsqueda, tipo, cuenta, categoría, origen, traspasos) */
+function hayFiltros(){ return !!($('q').value.trim() || tipoDet!=='todo' || $('cta').value || $('fte').value || $('fcat').value || !$('vtr').checked); }
+function quitarFiltros(){ $('q').value=''; $('cta').value=''; $('fte').value=''; $('fcat').value=''; $('vtr').checked=true; tipoDet='todo';
+  Array.prototype.forEach.call($('tipoSeg').children,function(b){ b.setAttribute('aria-pressed',b.dataset.t==='todo'); }); dibujar(); }
 var vistaDet='lista', diaSel=null;
 function calendario(host,filas){
   host.innerHTML='';

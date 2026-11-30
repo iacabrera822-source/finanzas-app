@@ -171,7 +171,7 @@ function dPreTodo(){
     r.addEventListener('click',function(){ abrirPresup(x,M); });
     bp.c.appendChild(r);
   });
-  if(!R.presup.length) bp.c.appendChild(el('div','pl dim','Sin presupuestos para este mes.'));
+  if(!R.presup.length) bp.c.appendChild(vacio('No hay presupuestos para este mes.','Agregar presupuesto',function(){ abrirNuevo(M,'Presupuesto'); }));
   var prev=R.plan.filter(function(p){ return p.Mes===sumarMeses(M,-1) && p.Tipo==='Presupuesto'; });
   if(M>=KHOY && !R.presup.length && prev.length){
     var bcp=el('button','btn pri','Copiar presupuestos de '+nombre(sumarMeses(M,-1)).split(' ')[0]); bcp.style.margin='10px 14px';
@@ -179,7 +179,7 @@ function dPreTodo(){
   }
 
   /* Puntuales y por cobrar */
-  function listaItems(titulo,lst,txtHecho,ayuda){
+  function listaItems(titulo,lst,txtHecho,ayuda,tipo){
     var b=caja(host,titulo,ayuda), tot=0;
     lst.forEach(function(x){
       if(x.estado!=='descartado') tot+=(x.real!=null?x.real:x.monto);
@@ -195,11 +195,11 @@ function dPreTodo(){
       if(x.estado==='descartado') r.classList.add('dim');
       b.c.appendChild(r);
     });
-    if(!lst.length) b.c.appendChild(el('div','pl dim','Nada para este mes.'));
+    if(!lst.length) b.c.appendChild(vacio('No hay nada para este mes.','Agregar',function(){ abrirNuevo(M,tipo); }));
     b.h.appendChild(el('span','n',pesos(tot)));
   }
-  listaItems('Gastos puntuales',R.puntuales,'Hecho','Toca uno para asociarlo a un movimiento, marcarlo hecho o descartarlo.');
-  listaItems('Por cobrar',R.cobrar,'Recibido','Toca uno para asociarlo al pago que recibiste.');
+  listaItems('Gastos puntuales',R.puntuales,'Hecho','Toca uno para asociarlo a un movimiento, marcarlo hecho o descartarlo.','Puntual');
+  listaItems('Por cobrar',R.cobrar,'Recibido','Toca uno para asociarlo al pago que recibiste.','Por cobrar');
 
   /* Metas */
   if(R.metas.length){
@@ -222,5 +222,5 @@ function dPreTodo(){
       r.addEventListener('click',function(){ abrirPostergado(p,M); }); bpo.c.appendChild(r); });
     bpo.h.appendChild(el('span','n',pesos(tp)));
   }
-  host.appendChild(el('div','foot2','El plan es una estimación: no cambia ninguna transacción. Los cambios del plan quedan respaldados en la hoja «Cambios».'));
+  host.appendChild(el('div','foot2','El plan es una estimación: no cambia ninguna transacción. Lo que cambies aquí queda en Pendientes › Últimos cambios.'));
 }

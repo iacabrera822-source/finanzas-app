@@ -187,7 +187,7 @@ function dCueDet(){
       (function(k){ r.addEventListener('click',function(){ CU.modo='m'; CU.per=k; dibujar(); window.scrollTo(0,0); }); })(k);
       card.appendChild(r);
     }
-    if(!card.children.length) card.appendChild(el('div','empty','Sin movimientos este año.'));
+    if(!card.children.length) card.appendChild(vacio('No hay movimientos este año.'));
     host.appendChild(card);
   }
 }

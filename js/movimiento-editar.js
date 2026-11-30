@@ -1,6 +1,6 @@
 /* Agregar, editar, copiar, dividir y borrar movimientos (pasan por PanelApi.gs). */
 /* ---------- Agregar / editar / copiar / borrar movimientos (solo en la app: pasan por PanelApi.gs con el candado del bot) ---------- */
-var PIE_MOV='Se guarda en «Movimientos» con el mismo candado del bot y queda respaldado en «Cambios». Podrás deshacerlo.';
+var PIE_MOV=null;  /* confirmarCambio usa el pie común (PIE_DESHACER) */
 function catalogo(tipo){
   var c={}, desde=sumarMeses(KHOY,-24);
   ALL.forEach(function(o){ if(o.m.tipoRaw!==tipo || !o.m.cat || o.k<desde) return;
@@ -22,6 +22,8 @@ function selConOtra(sel,lst,valor,vacio){
   opciones(sel,[['__otra','✏️ Otra…']]);
   sel.value=valor||''; return sel;
 }
+/* Campo al que apuntar un error: el texto «Otra…» si está abierto, si no el select */
+function campoDe(sel){ var i=sel.parentNode.querySelector('input.otra'); return (sel.value==='__otra' && i && !i.hidden)?i:sel; }
 function filaMov(v){ var r=[]; for(var i=0;i<17;i++) r.push(v[i]==null?'':String(v[i])); return r; }
 function guardarMov(accion,datos,desc){
   return llamar('panel',{accion:accion,datos:datos}).then(function(r){
@@ -134,16 +136,16 @@ function abrirMov(o,modo){
   if(extranjera){ mon.disabled=true; seg.querySelectorAll('button').forEach(function(b){ b.disabled=true; }); }
   botones(box,[['Cancelar',cerrarFicha],[ed?'Revisar cambios':'Revisar y guardar',function(){
     var monto=+(mon.value.replace(/[^\d]/g,'')||0);
-    if(!extranjera && !monto){ aviso('Falta el monto.'); mon.focus(); return; }
-    if(!fec.value){ aviso('Falta la fecha.'); return; }
+    if(!extranjera && !monto){ errorCampo(mon,'Falta el monto.'); return; }
+    if(!fec.value){ errorCampo(fec,'Falta la fecha.'); return; }
     var vCta=val(cta), vDst=val(dst), vCat=val(cat), vSub=val(sub);
-    if(!vCta){ aviso('Elige la cuenta.'); return; }
-    if(T==='T' && (!vDst || vDst===vCta)){ aviso('Elige la cuenta de destino (distinta a la de origen).'); return; }
-    if(T!=='T' && !vCat){ aviso('Elige la categoría.'); return; }
+    if(!vCta){ errorCampo(campoDe(cta),'Elige la cuenta.'); return; }
+    if(T==='T' && (!vDst || vDst===vCta)){ errorCampo(campoDe(dst),'Elige la cuenta de destino (distinta a la de origen).'); return; }
+    if(T!=='T' && !vCat){ errorCampo(campoDe(cat),'Elige la categoría.'); return; }
     var v=ed?filaMov(m.raw):filaMov([]);
     var clp=extranjera?(m.clp==null?'':String(m.clp)):String(reemb.checked?-monto:monto);
     v[0]=fec.value; v[1]=vCta; v[2]=T==='T'?vDst:vCat; v[3]=T==='T'?((vCta===CTA_DEB||vDst===CTA_DEB)?per.value.trim():''):vSub;
-    if(T==='T' && (vCta===CTA_DEB||vDst===CTA_DEB) && !v[3]){ aviso('Escribe quién te debe o quién te pagó.'); per.focus(); return; } v[4]=nota.value.trim();
+    if(T==='T' && (vCta===CTA_DEB||vDst===CTA_DEB) && !v[3]){ errorCampo(per,'Escribe quién te debe o quién te pagó.'); return; } v[4]=nota.value.trim();
     v[5]=clp; v[6]=T==='G'?'Gasto':T==='I'?'Ingreso':'Dinero gastado';
     if(!extranjera && (!ed || num(m.raw[5])!==+clp)){ v[8]=clp; v[9]='CLP'; v[15]=''; }
     if(!ed){ v[7]=(modo==='copiar'&&m.desc)?m.desc:''; v[10]=''; v[11]=''; v[13]=''; v[14]=''; }
@@ -158,7 +160,7 @@ function abrirMov(o,modo){
     } else {
       var nc=cuo?+cuo.value:1;
       if(nc>1){
-        if(reemb.checked){ aviso('Un reembolso no va en cuotas.'); return; }
+        if(reemb.checked){ errorCampo(cuo,'Un reembolso no va en cuotas.'); return; }
         var filas=[], base=Math.floor(monto/nc), y=+v[0].slice(0,4), mo=+v[0].slice(5,7), dd=+v[0].slice(8,10), nb=v[4]||v[2];
         for(var k=0;k<nc;k++){ var yy=y+Math.floor((mo-1+k)/12), mm=(mo-1+k)%12+1, dia=Math.min(dd,dim(yy,mm));
           var mk=k===nc-1?monto-base*(nc-1):base, f=v.slice();
@@ -170,7 +172,7 @@ function abrirMov(o,modo){
       confirmarCambio(modo==='copiar'?'Agregar copia':'Agregar movimiento',lin,function(){ return guardarMov('agregar',{filas:[v]},desc+' agregado'); },PIE_MOV);
     }
   }]]);
-  var acc=box.lastChild; acc.lastChild.classList.add('pri');
+  var acc=fijarPie(box.lastChild); acc.lastChild.classList.add('pri');
   if(!m) setTimeout(function(){ nota.focus(); },50);
 }
 /* Dividir: la suma de las partes debe dar el cobro del banco (PanelApi → lógica del bot) */
@@ -212,21 +214,21 @@ function abrirDividir(o){
   add.addEventListener('click',function(){ var q=parte('','','',null); var r=Math.abs(total)-sumaOtras(q); if(r>0){ q.mon.value=fmt.format(r); } actualizar(); q.cat.focus(); });
   actualizar();
   botones(box,[['Cancelar',cerrarFicha],['Revisar división',function(){
-    if(actualizar()!==0){ aviso(falta.textContent); return; }
-    var partes=[], mal='';
-    P.forEach(function(q,i){ var mo=+(q.mon.value.replace(/[^\d]/g,''))||0, c=val(q.cat); if(!mo) mal='La parte '+(i+1)+' no tiene monto.'; else if(!c) mal='Elige la categoría de la parte '+(i+1)+'.';
-      partes.push({categoria:c, sub:val(q.sub), nota:q.nota.value.trim(), monto:signo*mo}); });
-    if(mal){ aviso(mal); return; }
+    if(actualizar()!==0){ aviso(falta.textContent); falta.scrollIntoView({block:'center',behavior:'smooth'}); return; }
+    var partes=[], mal='', malI=null;
+    P.forEach(function(q,i){ var mo=+(q.mon.value.replace(/[^\d]/g,''))||0, c=val(q.cat); if(mal) return; if(!mo){ mal='Esta parte no tiene monto.'; malI=q.mon; } else if(!c){ mal='Elige la categoría de esta parte.'; malI=campoDe(q.cat); } });
+    if(mal){ errorCampo(malI,mal); return; }
+    P.forEach(function(q){ partes.push({categoria:val(q.cat), sub:val(q.sub), nota:q.nota.value.trim(), monto:signo*(+(q.mon.value.replace(/[^\d]/g,''))||0)}); });
     confirmarCambio('Dividir en '+partes.length+' partes', partes.map(function(p,i){ return (i+1)+'. '+pesos(Math.abs(p.monto))+' · '+p.categoria+(p.sub?' · '+p.sub:'')+(p.nota?' — '+p.nota:''); }).concat(['Total: '+pesos(Math.abs(total))+' (igual al cobro del banco)']),
       function(){ return guardarMov('dividir',{id:m.id,antes:m.raw,partes:partes},'división de '+(m.nota||titulo(o))); },
-      'Cada parte queda con su nota y, entre paréntesis, «(1/'+partes.length+' de '+pesos(Math.abs(total))+')», igual que cuando divides por Telegram. Queda respaldo en «Cambios» y puedes deshacerlo.');
+      'Cada parte queda con su nota y, entre paréntesis, «(1/'+partes.length+' de '+pesos(Math.abs(total))+')», igual que cuando divides por Telegram. '+PIE_DESHACER);
   }]]);
-  box.lastChild.lastChild.classList.add('pri');
+  fijarPie(box.lastChild).lastChild.classList.add('pri');
 }
 function borrarMov(o){
   var m=o.m, mt=montoTxt(o);
   confirmarCambio('Borrar movimiento',[titulo(o)+' · '+mt.t, fechaCorta(o.fecha)+' · '+o.cuenta, 'Nota: '+(o.nota||'(sin nota)')],
     function(){ return guardarMov('borrar',{id:m.id,antes:m.raw},titulo(o)+' borrado'); },
-    'Se quita de «Movimientos». Queda una copia en «Cambios» y puedes deshacerlo.');
+    null,{etiqueta:'Borrar', peligro:true, hecho:'Borrado: '+titulo(o)});
 }
 $('fab').addEventListener('click',function(){ abrirMov(null,'nuevo'); });

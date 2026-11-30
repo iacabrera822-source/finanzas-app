@@ -14,7 +14,7 @@ function dPend(){
     var ids=l.filter(function(o){ return o.m.id; }).map(function(o){ return o.m.id; });
     if(ids.length){ var b=el('button','btn','Confirmar '+(ids.length===1?(ncb?'el normal':'el pendiente'):'los '+ids.length+(ncb?' normales':''))); pn.appendChild(b);
       b.addEventListener('click',function(){ confirmarCambio('Confirmar '+ids.length+' movimiento'+(ids.length>1?'s':''),l.filter(function(o){return o.m.id;}).slice(0,8).map(function(o){ return fechaCorta(o.fecha)+' · '+titulo(o)+' · '+montoTxt(o).t; }).concat(ids.length>8?['… y '+(ids.length-8)+' más']:[]),
-        function(){ return guardarMov('confirmar',{ids:ids},ids.length+' confirmado'+(ids.length>1?'s':'')); },'Quedan con Estado «Confirmado» y sin marca «Revisar»'+(ncb?' (los 💸 se confirman en «Me deben»)':'')+'. Queda respaldo en «Cambios» y puedes deshacerlo.'); }); }
+        function(){ return guardarMov('confirmar',{ids:ids},ids.length+' confirmado'+(ids.length>1?'s':'')); },'Quedan confirmados y salen de Pendientes'+(ncb?' (los 💸 se confirman en «Me deben»)':'')+'. '+PIE_DESHACER); }); }
   }
   dCobros();
 }
@@ -58,7 +58,7 @@ function resumenCambio(r){
 }
 function dHist(){
   var host=$('penHist'); host.innerHTML='';
-  var c=caja(host,'Últimos cambios','Lo que se cambió desde el panel o el bot (hoja «Cambios»). Los deshechos aparecen tachados.');
+  var c=caja(host,'Últimos cambios','Lo que se cambió desde la app o el bot. Los deshechos aparecen tachados.');
   if(!HIST){ var b=el('button','btn','Ver los últimos cambios'); c.c.appendChild(b);
     b.addEventListener('click',function(){ b.disabled=true; b.textContent='Cargando…';
       llamar('get_values',{spreadsheetId:INPUT.spreadsheetId, range:'Cambios!A1:G'}).then(function(p){ HIST=((p&&p.values)||[]).slice(1).reverse().slice(0,25); dHist(); },function(e){ b.disabled=false; b.textContent='No se pudo cargar: '+(e.message||e); }); });
