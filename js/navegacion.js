@@ -8,11 +8,14 @@
                           · borrador(): al cerrar con atrás, null si no hay cambios o una función que reabre lo escrito.
      capaBorrador(fn)     pone el borrador() de la hoja de arriba.   capaArriba(): la hoja (.ficha) visible.
      cerrarCapas()        cierra todas las hojas (al guardar con éxito), sin borradores.
+     capasReservar()      como cerrarCapas, pero guarda la entrada de historial de la hoja para la próxima que se abra sola (sin toque),
+                          p. ej. «Pagué por otros» tras recargar: así atrás también la cierra. reservaSoltar() la devuelve si al final no se abre.
      atras()              un paso atrás (= botón atrás del celular). Lo usan «‹ Volver», ✕, fondo oscuro, Escape y Cancelar.
      navTab(v)            toque en la barra inferior.
    Historial: cada paso (hoja, sub-pantalla o pestaña distinta de Movimientos) tiene una entrada {app:1}. HN = entradas
    nuestras sobre la base. Nunca se agrega una entrada sin un toque del usuario (Chrome se las salta al ir atrás). */
 var PILA={det:[],est:[],pre:[],cue:[],pen:[]}, CAPAS=[], SCROLL={}, HN=0, IGN=0, COLA=[], EN_POP=false, PEND_BACK=0, tIGN=null;
+var RESERVA=0;
 var NOMV={det:'Movimientos',est:'Estadísticas',pre:'Plan',cue:'Cuentas',pen:'Pendientes'};
 try{ history.scrollRestoration='manual'; }catch(e){}
 
@@ -28,13 +31,14 @@ function finIGN(){ IGN=0; clearTimeout(tIGN); var c=COLA; COLA=[]; c.forEach(fun
 window.addEventListener('popstate',function(e){
   if(IGN>0){ IGN--; if(!IGN) finIGN(); return; }
   HN=Math.max(0,HN-1); if(PEND_BACK>0) PEND_BACK--;
+  if(RESERVA && !CAPAS.length){ RESERVA=0; TRAS_CARGA=null; return; }   /* atrás antes de que se abra la hoja reservada: ya no se abre */
   EN_POP=true; try{ deshacerPaso(e.state); } finally{ EN_POP=false; }
 });
 function atras(){ if(HN-PEND_BACK>0){ PEND_BACK++; histHacer(function(){ history.back(); }); } else deshacerPaso(null); }
 /* Pasos sobre la base que corresponden a la pestaña v (sin hojas) */
 function pasosDe(v){ var P=PILA[v]; if(P.length && P[0].salto) return P[0].base+P.length; return P.length+(v!=='det'?1:0); }
 function navSync(){
-  var d=CAPAS.length+pasosDe(vista)-HN;
+  var d=CAPAS.length+RESERVA+pasosDe(vista)-HN;
   if(d>0 && puedePush()) for(var i=0;i<d;i++) histPush();
   else if(d<0) histAtras(-d);
 }
@@ -60,16 +64,17 @@ function capasAPantalla(){                  /* la última hoja abierta pasa a se
   var n=0, h=false; while(CAPAS.length){ var c=CAPAS[CAPAS.length-1]; if(c.h){ if(h) n++; else h=true; } capaCerrar(true); }
   histAtras(n); return h;
 }
+function reservaUsar(){ if(!RESERVA) return false; RESERVA=0; return true; }
 function navEntrar(fn){
   var x={foto:fotoDe(vista), y:window.scrollY};
-  if(!(CAPAS.length && capasAPantalla()) && puedePush()) histPush();
+  if(!(CAPAS.length && capasAPantalla()) && !reservaUsar() && puedePush()) histPush();
   PILA[vista].push(x); fn(); dibujar(); scrollA(0);
 }
 function navSaltar(v,fn){
   if(v===vista){ navEntrar(fn); return; }
   var x={salto:vista, base:pasosDe(vista), foto:fotoDe(v), pilaPrev:PILA[v], yDest:SCROLL[v]||0};
   SCROLL[vista]=window.scrollY;
-  if(!(CAPAS.length && capasAPantalla()) && puedePush()) histPush();
+  if(!(CAPAS.length && capasAPantalla()) && !reservaUsar() && puedePush()) histPush();
   PILA[v]=[x]; vista=v; fn(); dibujar(); scrollA(0);
 }
 function navSoltar(){
@@ -149,7 +154,7 @@ function capaAbrir(box,op){
   if(top) top.box.hidden=true;
   var c={box:box, clave:op.clave||'', borrador:op.borrador||null, foco:document.activeElement, h:false};
   CAPAS.push(c); f.appendChild(box); f.hidden=false; document.body.style.overflow='hidden'; arrastre(box);
-  if(puedePush()) c.h=histPush();
+  if(reservaUsar()) c.h=true; else if(puedePush()) c.h=histPush();
   return box;
 }
 function capaBorrador(fn){ var c=CAPAS[CAPAS.length-1]; if(c) c.borrador=fn; }
@@ -162,6 +167,8 @@ function capaCerrar(silencio){
   if(rec) aviso('Borrador guardado',{boton:'Recuperar', fn:rec, ms:10000});
 }
 function cerrarCapas(){ var n=0; while(CAPAS.length){ if(CAPAS[CAPAS.length-1].h) n++; capaCerrar(true); } histAtras(n); }
+function capasReservar(){ var n=0; while(CAPAS.length){ if(CAPAS[CAPAS.length-1].h) n++; capaCerrar(true); } if(n>0){ RESERVA=1; n--; } histAtras(n); }
+function reservaSoltar(){ if(RESERVA){ RESERVA=0; histAtras(1); } }
 function cerrarFicha(){ cerrarCapas(); }   /* nombre antiguo */
 /* Borrador de un formulario: valores de sus campos y de sus selectores .seg */
 function formFoto(box){

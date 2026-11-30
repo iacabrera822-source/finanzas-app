@@ -33,6 +33,7 @@ function cambiosHoja(h,id,cam,etq){
     d[i]=v; var nm=(etq&&etq[n])||n, fm=function(x){ return x===''?'—':(/monto|aporte|objetivo/i.test(n) && num(x)!=null && !/USD|UF/.test(cam.Moneda||'')?pesos(num(x)):x); };
     det.push(nm+': '+fm(a[i])+' → '+fm(v));
   });
+  var ia=h==='Fijos'?c.indexOf('Activo'):-1; if(ia>=0 && /^(verdadero|falso|true|false)$/i.test(d[ia])) d[ia]=activoTxt(si(d[ia]));   /* casilla: siempre TRUE/FALSE */
   return {op:{id:id, antes:a, despues:d}, det:det};
 }
 
@@ -149,7 +150,10 @@ function moverPostergado(p,M){
 }
 
 /* ---------- Fijos (hoja Fijos) ---------- */
-var FRECS=[['Mensual','Todos los meses'],['Bimestral','Cada 2 meses'],['Anual','Una vez al año']];
+var FRECS=[['Mensual','Todos los meses'],['Bimestral','Cada 2 meses']];   /* los valores de la planilla (un «Anual» que ya exista se respeta al editar) */
+var MONEDAS_FIJO=[['CLP','Pesos'],['UF','UF'],['USD','Dólares (US$)']];
+/* Activo en «Fijos» es casilla (booleano): se escribe TRUE/FALSE y el endpoint lo guarda como verdadero/falso */
+function activoTxt(b){ return b?'TRUE':'FALSE'; }
 function primeraCuenta(){ var a=SAL.filter(function(x){ return x.t==='cuenta' && x.m==='CLP'; })[0]; return a?a.n:'Tarjeta'; }
 /* pre: {tipo, nombre, cat, sub, monto, dia, medio, buscar, desde} (desde la ficha de un movimiento: «Hacer fijo») */
 function abrirNuevoFijo(pre){
@@ -159,7 +163,9 @@ function abrirNuevoFijo(pre){
   var tipo=opciones(campo(box,'¿Qué es?','select'),[['Gasto','Un gasto (arriendo, plan del celular…)'],['Ingreso','Un ingreso (sueldo…)']],pre.tipo||'Gasto');
   var nom=campo(box,'Nombre','text',pre.nombre||'','Ej.: Plan del celular');
   var mon=campo(box,'Monto','number',pre.monto!=null?Math.round(pre.monto):'','Ej.: 15990');
-  var dia=campo(box,'Día del mes','number',pre.dia||'','Ej.: 5');
+  var mnd=tieneCol('Fijos','Moneda')?opciones(campo(box,'Moneda','select'),MONEDAS_FIJO,'CLP'):null;
+  if(mnd) mnd.addEventListener('change',function(){ var ext=mnd.value!=='CLP'; mon.type=ext?'text':'number'; mon.inputMode=ext?'decimal':'numeric'; mon.placeholder=ext?'Ej.: 16,5':'Ej.: 15990'; mon.previousSibling.textContent=ext?'Monto (en '+mnd.value+')':'Monto'; });
+  var dia=campo(box,'Día del mes (opcional)','number',pre.dia||'','Ej.: 5');
   var cat=campo(box,'Categoría','select');
   var med=opciones(campo(box,'Con qué lo pagas o dónde llega','select'),conValor(mediosPlan(),pre.medio),pre.medio||'Tarjeta');
   var mas=plegable(box,'Más opciones');
@@ -169,12 +175,12 @@ function abrirNuevoFijo(pre){
   function cats(){ var v=cat.value||pre.cat||''; cat.innerHTML=''; opciones(cat,[['','(sin categoría)']].concat(conValor(categoriasDe(tipo.value==='Ingreso'?'I':'G').map(function(c){ return [c,c]; }),pre.cat)),v); }
   tipo.addEventListener('change',function(){ cats(); if(tipo.value==='Ingreso' && /tarjeta/i.test(med.value)) med.value=primeraCuenta(); }); cats();
   fijarPie(botones(box,[['Agregar fijo',function(){
-    var n=nom.value.trim(), m=leerMonto(mon), d=String(dia.value||'').replace(/[^\d]/g,'');
+    var mo=mnd?mnd.value:'CLP', n=nom.value.trim(), m=mo==='CLP'?leerMonto(mon):String(mon.value||'').trim().replace(/[^\d.,]/g,'').replace('.',','), d=String(dia.value||'').replace(/[^\d]/g,'');
     if(!n){ errorCampo(nom,'Falta el nombre.'); return; }
-    if(!m){ errorCampo(mon,'Escribe el monto.'); return; }
+    if(!m || !(num(m)>0)){ errorCampo(mon,'Escribe el monto.'); return; }
     if(d && (+d<1 || +d>31)){ errorCampo(dia,'El día va de 1 a 31.'); return; }
-    var o={ID:'fx'+Date.now().toString(36), Nombre:n, Tipo:tipo.value, 'Categoría':cat.value, 'Subcategoría':(cat.value===pre.cat?pre.sub||'':''), Monto:m, Moneda:'CLP',
-      Medio:med.value, Frecuencia:fre?fre.value:'Mensual', 'Día':d, Desde:pre.desde||KHOY, Hasta:'', Buscar:bus.value.trim()||n, Activo:'Sí'};
+    var o={ID:'fx'+Date.now().toString(36), Nombre:n, Tipo:tipo.value, 'Categoría':cat.value, 'Subcategoría':(cat.value===pre.cat?pre.sub||'':''), Monto:m, Moneda:mo,
+      Medio:med.value, Frecuencia:fre?fre.value:'Mensual', 'Día':d, Desde:pre.desde||KHOY, Hasta:'', Buscar:bus.value.trim()||n, Activo:activoTxt(true)};
     guardarDirecto(this,function(){ return escribirHoja('Fijos',[],[filaNueva('Fijos',o)],'fijo '+n); },'Fijo agregado: '+n);
   }]])).lastChild.classList.add('pri');
   if(!pre.nombre) nom.focus();
@@ -201,7 +207,7 @@ function bloqueEditarFijo(host,x){
   }]]).lastChild.classList.add('pri');
 }
 function pausarFijo(x,btn){
-  var pausar=si(x.f.Activo), r=cambiosHoja('Fijos',x.f.ID,{Activo:pausar?'No':'Sí'});
+  var pausar=si(x.f.Activo), r=cambiosHoja('Fijos',x.f.ID,{Activo:activoTxt(!pausar)});
   if(!r){ aviso('No encuentro este fijo en tu planilla. Actualiza y vuelve a intentarlo.','error'); return; }
   guardarDirecto(btn,function(){ return escribirHoja('Fijos',[r.op],[],x.nombre+(pausar?' pausado':' reanudado')); },(pausar?'Pausado: ':'Reanudado: ')+x.nombre);
 }

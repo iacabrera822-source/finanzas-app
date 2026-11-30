@@ -220,9 +220,11 @@ function abrirMov(o,modo){
     var bg=acc.lastChild, bc=acc.firstChild, eraPor=porOtros && T==='G';
     bg.disabled=bc.disabled=true; bg.textContent='Guardando…';
     guardarMov('agregar',{filas:[v]},desc+' agregado').then(function(r){
-      cerrarCapas(); aviso('Guardado: '+desc,true);
       var id=r && r.ids && r.ids[0];
-      if(eraPor && id) TRAS_CARGA=function(){ var x=ALL.filter(function(y){ return y.m.id===id; })[0]; if(x && cbPuedeCobro(x)) nuevoCobro(x); else aviso('Ábrelo en Movimientos y toca «🤝 Pagué por otros».'); };
+      /* «Pagué por otros»: la hoja del cobro se abre sola al recargar; se queda con la entrada de historial de este formulario para que atrás la cierre */
+      if(eraPor && id){ capasReservar(); TRAS_CARGA=function(){ var x=ALL.filter(function(y){ return y.m.id===id; })[0]; if(x && cbPuedeCobro(x)) nuevoCobro(x); else { reservaSoltar(); aviso('Ábrelo en Movimientos y toca «🤝 Pagué por otros».'); } }; }
+      else cerrarCapas();
+      aviso('Guardado: '+desc,true);
     },function(e){ bg.disabled=bc.disabled=false; bg.textContent='Guardar'; aviso('No se pudo guardar: '+(e.message||e),'error'); });
   }]]);
   fijarPie(acc); acc.lastChild.classList.add('pri');
@@ -288,4 +290,4 @@ function borrarMov(o){
     function(){ return guardarMov('borrar',{id:m.id,antes:m.raw},titulo(o)+' borrado'); },
     null,{etiqueta:'Borrar', peligro:true, hecho:'Borrado: '+titulo(o)});
 }
-$('fab').addEventListener('click',function(){ if(vista==='pre'){ if(PRE_FAB) PRE_FAB.fn(); return; } abrirMov(null,'nuevo'); });
+$('fab').addEventListener('click',function(){ if(vista==='pre'){ if(PRE_FAB) PRE_FAB.fn(); return; } if(vista==='pen' && CB.tab==='deb'){ shCbPickGasto(); return; } abrirMov(null,'nuevo'); });

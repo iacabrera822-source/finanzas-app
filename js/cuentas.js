@@ -25,27 +25,39 @@ function recalcSaldos(){
 }
 function infoCta(n){ for(var i=0;i<SAL.length;i++) if(SAL[i].n===n) return SAL[i]; return {n:n,t:'cuenta',m:/d[oó]lar/i.test(n)?'USD':'CLP',s:null}; }
 function enTotal(a){ return a.incl===undefined ? (a.t!=='inversion' && a.m==='CLP') : (a.incl && a.m==='CLP'); }
+/* «inversiones, cuentas en dólares y Me deben»: lo que no entra en Capital / A deber / Balance (ver enTotal) */
+function noSuman(){
+  var p=[], ya={}; function add(t){ if(!ya[t]){ ya[t]=1; p.push(t); } }
+  SAL.forEach(function(a){ if(enTotal(a)) return; if(a.t==='inversion') add('inversiones'); else if(a.m!=='CLP') add(a.m==='USD'?'cuentas en dólares':'cuentas en '+a.m); else add(a.n); });
+  return p.length>1?p.slice(0,-1).join(', ')+' ni '+p[p.length-1]:p[0]||'';
+}
 function dCuentas(){
   $('cueLista').hidden=!!CU.sel; $('cueDet').hidden=!CU.sel;
   if(CU.sel){ dCueDet(); return; }
   var nota=$('cueNota');
-  if(fuenteSal==='vivo'){ nota.className='info'; nota.textContent='Saldo de hoy = saldo inicial de la hoja «Cuentas» + movimientos posteriores (las cuotas futuras no cuentan). Toca una cuenta para ver sus movimientos.'; }
-  else { nota.className='note'; nota.textContent='Todavía no pude leer la hoja «Cuentas»; si no aparecen los saldos, toca «Actualizar».'; }
+  nota.innerHTML='';
+  if(fuenteSal==='vivo'){ nota.className='cue-ayuda'; var dd=el('details'); dd.appendChild(el('summary',null,'ⓘ Cómo calculo los saldos'));
+    dd.appendChild(el('div','ayuda','Saldo de hoy = saldo inicial que anotaste + los movimientos posteriores (las cuotas futuras no cuentan). Toca una cuenta para ver sus movimientos.')); nota.appendChild(dd); }
+  else { nota.className='note'; nota.textContent='Todavía no pude leer tus saldos iniciales; si no aparecen los saldos, toca «Actualizar».'; }
   var cap=0, deu=0;
   SAL.forEach(function(a){ if(!enTotal(a)) return; if(a.s<0) deu+=-a.s; else cap+=a.s; });
   $('gsum').innerHTML='';
   [['Capital',pesos(cap),'color:var(--accent)'],['A deber',pesos(deu),''],['Balance',pesos(cap-deu),'']].forEach(function(x,i){
     var d=el('div','tile'); d.appendChild(el('div','k',x[0])); var v=el('div','v'+(i===1?' g':''),x[1]); if(x[2]) v.setAttribute('style',x[2]); d.appendChild(v); $('gsum').appendChild(d); });
+  var nx=noSuman(); $('gsumNo').textContent=nx?'Sin contar '+nx+'.':''; $('gsumNo').hidden=!nx;
   var host=$('grupos'); host.innerHTML='';
   GRUPOS.forEach(function(g){
     var its=SAL.filter(function(a){return a.t===g[0];}); if(!its.length) return; var sub=0;
-    its.forEach(function(a){ if(a.m==='CLP') sub+=a.s; });
+    var otras={}; its.forEach(function(a){ if(a.m==='CLP') sub+=a.s; else if(a.s) otras[a.m]=(otras[a.m]||0)+a.s; });
     var box=el('article','grp'), h=el('h3'); h.appendChild(el('span',null,g[1]));
-    var r=el('span','n',g[0]==='tarjeta'?(sub<0?'A pagar '+pesos(-sub):'Saldo '+pesos(sub)):pesos(sub)); r.style.fontFamily='var(--font-num)'; h.appendChild(r); box.appendChild(h);
+    var r=el('span','n',g[0]==='tarjeta'?(sub<0?'A pagar '+pesos(-sub):'Saldo '+pesos(sub)):pesos(sub)); r.style.fontFamily='var(--font-num)';
+    Object.keys(otras).forEach(function(mn){ var v=otras[mn]; r.appendChild(el('small','aparte',(v<0?'− ':'+ ')+enMon(Math.abs(v),mn)+' aparte')); });   /* las cuentas en otra moneda no suman al subtotal en pesos */
+    h.appendChild(r); box.appendChild(h);
     its.forEach(function(a){
       var row=el('button','arow'); row.type='button'; row.appendChild(el('span',null,a.n));
-      var v=el('span','n',a.m==='CLP'?pesos(Math.abs(a.s)):simb(a.m)+cifra(Math.abs(a.s)));
-      if(a.s===0) v.classList.add('zero'); else if(g[0]==='tarjeta'){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else v.classList.add(a.s>0?'pos':'neg2');
+      /* Tarjetas: monto sin signo + «por pagar»/«a favor». El resto: saldo negativo con «−» (no solo el color) */
+      var tj=g[0]==='tarjeta', ng=a.s<0 && !tj, v=el('span','n',(ng?'−':'')+(a.m==='CLP'?pesos(Math.abs(a.s)):simb(a.m)+cifra(Math.abs(a.s))));
+      if(a.s===0) v.classList.add('zero'); else if(tj){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else { v.classList.add(a.s>0?'pos':'neg2'); if(ng) v.appendChild(el('small',null,g[0]==='cobrar'?'les debes':'en contra')); }
       if(a.sinConv) v.appendChild(el('small',null,a.sinConv+' sin convertir'));
       row.appendChild(v); row.appendChild(el('span','go','›'));
       row.addEventListener('click',function(){ if(a.n===CTA_DEB){ irMeDeben(); return; } navEntrar(function(){ CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); });

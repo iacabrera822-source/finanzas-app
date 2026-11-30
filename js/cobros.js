@@ -69,20 +69,21 @@ function cbBuscar(q){ var w=cbNorm(q).split(' ').filter(Boolean); if(!w.length) 
 
 /* ---------- transferencias que parecen pagos ---------- */
 function cbOrigen(o){ var m=/transferencia de\s+(.+?)(\s+[—-]\s|$)/i.exec(o.m.nota||''); return m?m[1].trim():(o.m.desc||o.m.nota||''); }
+/* Por qué creo que la transferencia es de esa persona: '' (no la reconozco), 'Por su alias' (nombre con que llega del banco) o 'Por su nombre' */
 function cbConoce(n,orig){
-  var k=cbNorm(orig); if(!k||!n) return false; var P=cbPers(n);
-  if(P && P.al.some(function(a){ return cbNorm(a)===k; })) return true;
-  var w=cbNorm(n).split(' '), hay=k.split(' '); return w.length>=2 && w.every(function(x){ return hay.indexOf(x)>=0; });
+  var k=cbNorm(orig); if(!k||!n) return ''; var P=cbPers(n);
+  if(P && P.al.some(function(a){ return cbNorm(a)===k; })) return 'Por su alias';
+  var w=cbNorm(n).split(' '), hay=k.split(' '); return (w.length>=2 && w.every(function(x){ return hay.indexOf(x)>=0; }))?'Por su nombre':'';
 }
 function cbAbiertas(){ var L=[]; cbM().cobros.forEach(function(c){ c.g.forEach(function(p){ if(!cbListo(p)) L.push(p); }); }); return L; }
 function cbSugerir(o,ya){
   var orig=cbOrigen(o), T=cbM().tope, ab=cbAbiertas().filter(function(p){ return !ya || cbFalta(p)-(ya[p.id]||0)>0; });
   function fal(p){ return cbFalta(p)-((ya&&ya[p.id])||0); }
   var nom=ab.filter(function(p){ return cbConoce(p.n,orig); }).sort(function(a,b){ return Math.abs(fal(a)-o.monto)-Math.abs(fal(b)-o.monto); });
-  if(nom.length) return {p:nom[0], por:'lo conozco'};
+  if(nom.length) return {p:nom[0], por:cbConoce(nom[0].n,orig)};
   var cal=ab.filter(function(p){ return Math.abs(fal(p)-o.monto)<=T; }), sn=cal.filter(function(p){ return !p.n; });
-  if(sn.length && orig) return {p:sn[0], por:'calza el monto', nuevo:cbTitulo(orig)};
-  if(cal.length===1 && cal[0].n) return {p:cal[0], por:'calza el monto'};
+  if(sn.length && orig) return {p:sn[0], por:'Calza el monto', nuevo:cbTitulo(orig)};
+  if(cal.length===1 && cal[0].n) return {p:cal[0], por:'Calza el monto'};
   return null;
 }
 function cbIngresos(){ var M=cbM(); return ALL.filter(function(o){ return o.m.tipoRaw==='I' && (o.pendEst||o.rev) && o.m.id && o.monto>0 && o.fecha<=FHOY && !M.ign[o.m.id] && !M.usados[o.m.id]; }); }
@@ -107,11 +108,13 @@ function cbFilaRow(r,cam){ var o={}; CB_COLS.forEach(function(c){ o[c]=r[c]||'';
 /* callado: lo llama confirmarCambio, que ya muestra «Guardando…» y el error junto a sus botones */
 function cbLote(pasos,desc,despues,callado){
   if(CB.ocupado) return Promise.reject(new Error('Espera: estoy guardando lo anterior.'));
-  CB.ocupado=true; if(!callado) aviso('Guardando…');
+  /* El botón tocado (cbClic lo deja en CB.btn) se desactiva y dice «Guardando…»; sin botón, aviso */
+  var bt=(!callado && CB.btn && CB.btn.tagName==='BUTTON')?CB.btn:null, bt0=bt?bt.innerHTML:'';
+  CB.ocupado=true; if(bt){ bt.disabled=true; bt.textContent='Guardando…'; } else if(!callado) aviso('Guardando…');
   return llamar('panel',{accion:'lote',datos:{pasos:pasos}}).then(function(r){
     ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:['Cobros']}; actualizar(); return refrescarHoja('Cobros');
   }).then(function(){ CB.ocupado=false; CBM=null; if(despues) despues(); cerrarCapas(); dibujar(); aviso(desc,true); },
-    function(e){ CB.ocupado=false; if(!callado) aviso('No se pudo guardar: '+(e&&e.message||e),'error'); throw e; });
+    function(e){ CB.ocupado=false; if(bt){ bt.disabled=false; bt.innerHTML=bt0; } if(!callado) aviso('No se pudo guardar: '+(e&&e.message||e),'error'); throw e; });
 }
 /* Diferencia chica tras un pago: si falta ≤ tope se asume (gasto desde «Me deben»); si sobra ≤ tope, reembolso (gasto negativo) */
 function cbDiferencia(c,p,dif,nombre,pasos,filas){
@@ -175,26 +178,29 @@ function dCobros(){
   var host=$('cbHost'), c=CB.sel&&cbM().porId[CB.sel];
   if(CB.v==='det' && !c) CB.v='lista';
   host.innerHTML=CB.v==='det'?vCbDet(c):CB.v==='inbox'?vCbInbox():CB.v==='pers'?vCbPers():vCbLista();
-  pintarVolver();
+  pintarVolver(); pintarFabPen();
 }
 /* Título (y botón extra) de la sub-pantalla: van en la barra «‹ Volver» del encabezado (navegacion.js) */
 function cbBarra(t,der){ CBBAR={t:t, der:der||''}; return ''; }
 function vCbLista(){
   var M=cbM(), ab=M.cobros.filter(cbAbierto), sd=M.cobros.filter(function(c){ return !cbAbierto(c); }), tot=cbTotal(), I=cbInbox(), o='';
-  o+='<div class="cb-hero"><div><small>Te deben</small><div class="cb-big">'+pesos(tot)+'</div><small>'+(ab.length?ab.length+' cobro'+(ab.length>1?'s abiertos':' abierto'):'Nada pendiente 🎉')+'</small></div>'+
-    '<button class="btn" data-a="ajustes" aria-label="Ajustes">⚙️</button></div>';
+  var L=cbAntiguos(), ant=L.reduce(function(a,x){ return a+x.s; },0);
+  /* El total calza con el grupo «Me deben» de Cuentas: cobros + lo antiguo (por persona) */
+  o+='<div class="cb-hero"><div><small>Te deben</small><div class="cb-big">'+pesos(tot+ant)+'</div>'+
+    (L.length?'<small class="cb-desg">'+pesos(tot)+' en cobros '+(ant<0?'− ':'+ ')+pesos(Math.abs(ant))+' antiguos</small>':'')+
+    '<small>'+(ab.length?ab.length+' cobro'+(ab.length>1?'s abiertos':' abierto'):'Ningún cobro abierto'+(tot+ant>0?'':' 🎉'))+'</small></div>'+
+    '<div class="cb-herob"><button class="btn" data-a="pers">👥 Personas</button><button class="btn" data-a="ajustes" aria-label="Ajustes">⚙️</button></div></div>';
   if(I.length) o+='<button class="cb-banner" data-a="inbox"><span class="cb-ic">💸</span><span class="t"><b>'+I.length+' pago'+(I.length>1?'s':'')+' por confirmar</b><small>Transferencias que parecen de tus cobros</small></span><span>›</span></button>';
   ab.forEach(function(c){
     var pend=c.g.filter(function(p){ return !cbListo(p); });
     o+='<div class="cb-card cb-tap" tabindex="0" role="button" data-a="det" data-x="'+cbH(c.id)+'"><div class="cb-ch"><span class="cb-ic">'+cbIcon(c)+'</span><div class="t"><b>'+cbH(c.n)+'</b><small>'+fechaCorta(c.f)+' · '+cbH(c.cat)+'</small></div><div class="r cb-num">'+pesos(cbFaltaC(c))+'<small>falta</small></div></div>'+
-      '<div class="cb-bar"><i style="width:'+cbPct(c)+'%"></i></div><div class="cb-mut">'+(c.g.length-pend.length)+' de '+c.g.length+' pagaron'+(cbIguales(c)?' · c/u '+pesos(c.g[0].toca):'')+'</div><div class="cb-chips">';
-    pend.forEach(function(p){ var pg=cbSum(p.pag); o+='<button class="cb-chip" data-a="persona" data-x="'+cbH(p.id)+'">○ '+cbH(cbNom(p))+(pg?' · '+pesos(cbFalta(p)):'')+'</button>'; });
-    o+='</div></div>';
+      '<div class="cb-bar"><i style="width:'+cbPct(c)+'%"></i></div><div class="cb-mut">'+(c.g.length-pend.length)+' de '+c.g.length+' pagaron'+(cbIguales(c)?' · c/u '+pesos(c.g[0].toca):'')+'</div>'+
+      /* Quién falta, como texto (sin botones dentro de la tarjeta): las acciones por persona están en el detalle */
+      '<div class="cb-faltan"><span>Faltan: '+pend.map(function(p){ var pg=cbSum(p.pag); return cbH(cbNom(p))+(pg?' ('+pesos(cbFalta(p))+')':''); }).join(', ')+'</span><span class="cb-go">Ver ›</span></div></div>';
   });
-  o+='<button class="btn pri cb-w" data-a="nuevo">+ Nuevo cobro</button>';
+  if(!ab.length) o+='<button class="btn pri cb-w" data-a="nuevo">+ Nuevo cobro</button>';
   if(sd.length){ o+='<button class="cb-lnk" data-a="sald"><span>Saldados ('+sd.length+')</span><span>'+(CB.sald?'▾':'›')+'</span></button>';
     if(CB.sald) sd.forEach(function(c){ o+='<div class="cb-card cb-tap" tabindex="0" role="button" data-a="det" data-x="'+cbH(c.id)+'"><div class="cb-ch"><span class="cb-ic">'+cbIcon(c)+'</span><div class="t"><b>'+cbH(c.n)+'</b><small>'+c.g.length+' persona'+(c.g.length>1?'s':'')+' · '+fechaCorta(c.f)+'</small></div><div class="r"><span class="cb-tag">✓ saldado</span></div></div></div>'; }); }
-  var L=cbAntiguos();
   if(L.length){ o+='<div class="cb-sec">Antiguos, por persona</div><div class="cb-card">';
     L.forEach(function(x,i){ o+='<button class="cb-prow cb-tap" data-a="antiguo" data-i="'+i+'"><span class="t">'+cbH(x.n)+'<small>'+(Math.round(x.s)===0?'al día':x.s>0?'te debe':'le debes tú')+'</small></span><span class="cb-num">'+pesos(x.s)+'</span></button>'; });
     o+='<div class="cb-mut" style="margin-top:6px">Lo registrado antes de los cobros (Subcategoría = persona). Toca para ver el detalle o registrar un pago.</div></div>'; }
@@ -204,7 +210,7 @@ function cbAntiguos(){ var nom={}; cbM().cobros.forEach(function(c){ nom[c.n]=1;
 function cbItemPago(x){
   var o=x.o, s=x.s, r='<div class="cb-card"><div class="cb-ch"><div class="t"><b class="cb-num cb-pos">+'+pesos(o.monto)+'</b><small>De '+cbH(cbOrigen(o))+' · '+cbH(o.cuenta)+'</small></div><div class="r cb-mut">'+fechaCorta(o.fecha)+'</div></div>';
   if(s){ var nuevo=s.nuevo&&!s.p.n;
-    r+='<div class="cb-sug">'+cbIcon(s.p.c)+' <b>'+cbH(s.p.c.n)+'</b> · '+cbH(nuevo?s.nuevo:cbNom(s.p))+'<span class="cb-tag">'+(nuevo?'nuevo':s.por)+'</span>'+cbPrevia(s.p,o.monto)+'</div>'+
+    r+='<div class="cb-sug">'+cbIcon(s.p.c)+' <b>'+cbH(s.p.c.n)+'</b> · '+cbH(nuevo?s.nuevo:cbNom(s.p))+'<span class="cb-tag">'+s.por+(nuevo?' · nombre nuevo':'')+'</span>'+cbPrevia(s.p,o.monto)+'</div>'+
       '<div class="cb-acts"><button class="btn pri" data-a="conf" data-x="'+cbH(o.m.id)+'">Confirmar</button><button class="btn" data-a="elegir" data-x="'+cbH(o.m.id)+'">Cambiar</button><button class="btn" data-a="noes" data-x="'+cbH(o.m.id)+'">No es deuda</button></div>';
   } else r+='<div class="cb-sug cb-mut">No sé de quién es.</div><div class="cb-acts"><button class="btn pri" data-a="elegir" data-x="'+cbH(o.m.id)+'">Elegir cobro</button><button class="btn" data-a="noes" data-x="'+cbH(o.m.id)+'">No es deuda</button></div>';
   return r+'</div>';
@@ -234,7 +240,7 @@ function vCbDet(c){
     var ok=cbListo(p), sp=cbSum(p.pag), sa=cbSum(p.asu), info;
     if(ok) info=(sp?'Pagó '+pesos(sp)+(p.pag.length?' · '+fechaCorta(p.pag[p.pag.length-1].f):''):'')+(sa?(sp?' · ':'')+pesos(sa)+(sa>0?' asumidos':' reembolso'):'')+(cbFalta(p)<0?' · '+pesos(-cbFalta(p))+' de más':'');
     else info=sp?'Pagó '+pesos(sp)+' · falta '+pesos(cbFalta(p)):'Le toca '+pesos(p.toca);
-    o+='<div class="cb-prow"><span class="cb-st'+(ok?' ok':'')+'">'+(ok?'✓':'')+'</span><button class="cb-pt" data-a="persona" data-x="'+cbH(p.id)+'">'+(p.n?cbH(p.n):'<i>'+cbH(cbNom(p))+'</i>')+'<small>'+info+'</small></button>';
+    o+='<div class="cb-prow"><span class="cb-st'+(ok?' ok':'')+'">'+(ok?'✓':'')+'</span><button class="cb-pt" data-a="persona" data-x="'+cbH(p.id)+'"><span class="cb-ptn">'+(p.n?cbH(p.n):'<i>'+cbH(cbNom(p))+'</i>')+' <span class="cb-go">›</span></span><small>'+info+'</small></button>';
     if(!ok){ if(p.n) o+='<button class="btn" data-a="rec" data-x="'+cbH(p.id)+'" aria-label="Recordar por WhatsApp">💬</button>'; o+='<button class="btn pri" data-a="pagar" data-x="'+cbH(p.id)+'">Pagó</button>'; }
     o+='</div>';
   });
@@ -365,14 +371,40 @@ function cbContacto(){
   return navigator.contacts.select(['name','tel'],{multiple:false}).then(function(L){ var k=L&&L[0]; if(!k) return null;
     return {n:cbTitulo(cbLimpio((k.name||[])[0])), tel:cbTelFmt((k.tel||[]).filter(cbTelNorm)[0])}; });
 }
+/* Lo antiguo (Subcategoría = persona, antes de los cobros) de alguien: por su nombre, apodo o nombre del banco */
+function cbAntiguoDe(n){ var P=cbPersona(n), ks={}; [n,P&&P.ap].concat(P?P.al:[]).forEach(function(x){ var k=cbNorm(x); if(k) ks[k]=1; });
+  return cbAntiguos().filter(function(x){ return ks[cbNorm(x.n)]; }); }
+function cbSumAnt(L){ return L.reduce(function(a,x){ return a+x.s; },0); }
+/* «Te debe $60.000 + $90.000 antiguos» / «Al día» */
+function cbDebeTxt(d,ant){
+  ant=Math.round(ant||0); var t=d?'Te debe '+pesos(d):'';
+  if(ant>0) t+=(t?' + ':'Te debe ')+pesos(ant)+' antiguos'; else if(ant<0) t+=(t?' · ':'')+'le debes '+pesos(-ant)+' (antiguo)';
+  return t||'Al día';
+}
 function vCbPers(){
-  var L=cbPersLista().map(function(p){ return {p:p, d:cbDebe(p.n)}; }).sort(function(a,b){ return b.d-a.d || a.p.n.localeCompare(b.p.n,'es'); }), o=cbBarra('Personas');
+  var L=cbPersLista().map(function(p){ var a=cbSumAnt(cbAntiguoDe(p.n)); return {p:p, d:cbDebe(p.n), a:a}; }).sort(function(a,b){ return (b.d+Math.max(0,b.a))-(a.d+Math.max(0,a.a)) || a.p.n.localeCompare(b.p.n,'es'); }), o=cbBarra('Personas');
   o+='<div class="cb-acts" style="margin:4px 0 10px"><button class="btn pri" style="flex:1" data-a="pnueva">+ Agregar persona</button>'+(cbHayCtc()?'<button class="btn" style="flex:1" data-a="ctc" data-x="pers">📇 De mis contactos</button>':'')+'</div>';
   if(!L.length) return o+'<div class="cb-card empty vacio">No hay personas todavía. Se agregan solas al crear un cobro, o agrégalas arriba.</div>';
   o+='<div class="cb-card">';
-  L.forEach(function(x){ var p=x.p; o+='<button class="cb-prow cb-tap" data-a="pedit" data-x="'+cbH(p.n)+'"><span class="t">'+cbH(p.n)+(p.ap?' <span class="cb-mut">('+cbH(p.ap)+')</span>':'')+(p.tel?' 📱':'')+
-    '<small>'+(x.d?'Te debe '+pesos(x.d):'Al día')+'</small></span><span class="cb-mut">Editar ›</span></button>'; });
+  L.forEach(function(x){ var p=x.p; o+='<button class="cb-prow cb-tap" data-a="pres" data-x="'+cbH(p.n)+'"><span class="t">'+cbH(p.n)+(p.ap?' <span class="cb-mut">('+cbH(p.ap)+')</span>':'')+(p.tel?' 📱':'')+
+    '<small>'+cbDebeTxt(x.d,x.a)+'</small></span><span class="cb-go">›</span></button>'; });
   return o+'</div><div class="cb-mut">¿Alguien aparece dos veces (por ejemplo, con su apodo y con su nombre completo)? Ábrelo y elige «Juntar con».</div>';
+}
+/* Resumen de una persona: cuánto debe, en qué cobros, sus pagos; «💬 Recordar» y «Editar» */
+function shCbPersRes(n){
+  var P=cbPersona(n); if(!P){ cbAbrirE(n); return; }
+  var d=cbDebe(P.n), LA=cbAntiguoDe(P.n), a=cbSumAnt(LA), cs=cbCobrosDe(P.n), k=cbNorm(P.n), pend=cbPendDe(P.n).length;
+  var o=cbCab(cbH(P.n),(P.ap?'«'+cbH(P.ap)+'»':'')+(P.tel?(P.ap?' · ':'')+'📱 '+cbH(cbTelFmt(P.tel)):''));
+  o+='<div class="cb-big2" style="margin:10px 0 2px">'+cbH(cbDebeTxt(d,a))+'</div>';
+  if(cs.length){ o+='<div class="cb-sec">Cobros</div>';
+    cs.forEach(function(c){ c.g.forEach(function(p){ if(cbNorm(p.n)!==k) return; var sp=cbSum(p.pag), ok=cbListo(p);
+      o+='<button class="cb-opt" data-a="det" data-x="'+cbH(c.id)+'"><span class="t">'+cbIcon(c)+' '+cbH(c.n)+'<small>Le toca '+pesos(p.toca)+(sp?' · pagó '+pesos(sp)+(p.pag.length?' ('+fechaCorta(p.pag[p.pag.length-1].f)+')':''):'')+'</small></span>'+
+        '<span class="cb-num">'+(ok?'<span class="cb-tag">✓ pagado</span>':'falta '+pesos(cbFalta(p)))+'</span><span class="cb-go">›</span></button>'; }); }); }
+  if(LA.length){ o+='<div class="cb-sec">Antiguos (antes de los cobros)</div>';
+    LA.forEach(function(x){ o+='<button class="cb-opt" data-a="antN" data-x="'+cbH(x.n)+'"><span class="t">'+cbH(x.n)+'<small>'+(x.s>0?'te debe':'le debes tú')+' · '+x.l.length+' movimiento'+(x.l.length>1?'s':'')+'</small></span><span class="cb-num">'+pesos(Math.abs(x.s))+'</span><span class="cb-go">›</span></button>'; }); }
+  if(!cs.length && !LA.length) o+='<div class="cb-mut" style="margin:8px 0">No está en ningún cobro.</div>';
+  o+='<div class="cb-acts pie-acc"><button class="btn" style="flex:1" data-a="pedit" data-x="'+cbH(P.n)+'">✏️ Editar</button>'+(pend?'<button class="btn pri" style="flex:1" data-a="recN" data-x="'+cbH(P.n)+'">💬 Recordar</button>':'')+'</div>';
+  cbHoja(o,'pres');
 }
 function cbLeerE(){ if(!CBE || !$('cbEn')) return; CBE.nom=$('cbEn').value; CBE.ap=$('cbEap').value; CBE.tel=$('cbEtel').value; CBE.merge=$('cbEmerge').value; }
 function cbAbrirE(n,cam){ var P=n?cbPersona(n):null; CBE={k:P?P.n:'', nom:P?P.n:'', ap:P?P.ap||'':'', tel:P?P.tel||'':'', al:P?P.al.slice():[], merge:''};
@@ -380,7 +412,7 @@ function cbAbrirE(n,cam){ var P=n?cbPersona(n):null; CBE={k:P?P.n:'', nom:P?P.n:
 function shCbPers(){
   var E=CBE, P=E.k?cbPersona(E.k):null, cs=P?cbCobrosDe(P.n):[], d=P?cbDebe(P.n):0;
   var L=cbPersLista().filter(function(q){ return !P || cbNorm(q.n)!==cbNorm(P.n); }).sort(function(a,b){ return a.n.localeCompare(b.n,'es'); });
-  var o=cbCab(P?cbH(P.n):'Nueva persona',P?(d?'Te debe '+pesos(d):'Al día')+(cs.length?' · '+cs.map(function(c){ return cbH(c.n); }).join(', '):''):'');
+  var o=cbCab(P?cbH(P.n):'Nueva persona',P?cbH(cbDebeTxt(d,cbSumAnt(cbAntiguoDe(P.n))))+(cs.length?' · '+cs.map(function(c){ return cbH(c.n); }).join(', '):''):'');
   o+='<label class="cb-fld"><span>Nombre</span><input id="cbEn"'+(P?'':' data-ac="1"')+' autocomplete="off" value="'+cbH(E.nom)+'" placeholder="Nombre y apellido"></label>'+(P?'':'<div id="cbEn-ac" class="cb-acl"></div>')+
     '<label class="cb-fld"><span>Apodo (para los mensajes)</span><input id="cbEap" autocomplete="off" value="'+cbH(E.ap)+'"></label>'+
     '<div class="cb-fld"><span>WhatsApp</span><div class="cb-inl"><input id="cbEtel" type="tel" inputmode="tel" autocomplete="off" value="'+cbH(E.tel)+'" placeholder="+56 9 1234 5678" aria-label="WhatsApp">'+
@@ -400,10 +432,19 @@ function cbGastosRecientes(){
 }
 function cbPuedeCobro(o){ return o && o.m.tipoRaw==='G' && o.m.id && (o.m.moneda||'CLP')==='CLP' && o.monto>0 && o.fecha<=FHOY; }
 function shCbPickGasto(){
-  var L=cbGastosRecientes(), o=cbCab('¿Qué gasto pagaste por otros?','Tus gastos de los últimos meses. También sale desde la ficha de cualquier gasto: «Pagué por otros».');
-  if(!L.length) o+='<div class="cb-mut">No encuentro gastos recientes.</div>';
-  L.forEach(function(g){ o+='<button class="cb-opt" data-a="pickG" data-x="'+cbH(g.m.id)+'"><span class="t">'+cbH(ocTxt(g.nota||g.cat))+'<small>'+fechaCorta(g.fecha)+' · '+cbH(g.cat)+' · '+cbH(g.cuenta)+'</small></span><b class="cb-num">'+pesos(g.monto)+'</b></button>'; });
+  var o=cbCab('¿Qué gasto pagaste por otros?','Tus gastos de los últimos 2 meses. Escribe para buscar en todos (nota, comercio, categoría, cuenta o monto).');
+  o+='<input type="search" id="cbPgQ" data-in="pgq" class="cb-busca" placeholder="Buscar" autocomplete="off" aria-label="Buscar gasto"><div id="cbPgL">'+cbPgLista('')+'</div>';
   cbHoja(o);
+}
+/* Sin texto: los recientes; con texto, todos los meses (sin tildes; también por monto, con o sin puntos) */
+function cbPgLista(q){
+  var t=sinT(String(q||'').trim()), L;
+  if(!t) L=cbGastosRecientes();
+  else { var usados={}; cbM().cobros.forEach(function(c){ usados[cbBase(c.mov)]=1; }); var tn=t.replace(/[.$\s]/g,'');
+    L=ALL.filter(function(o){ if(!cbPuedeCobro(o) || usados[cbBase(o.m.id)]) return false;
+      return (textoMov(o)+' '+sinT(o.cat+' '+o.sub+' '+o.cuenta)).indexOf(t)>=0 || (/^\d+$/.test(tn) && String(Math.round(o.monto)).indexOf(tn)>=0); }).slice(0,60); }
+  if(!L.length) return '<div class="cb-mut" style="margin:8px 0">'+(t?'No hay gastos que calcen.':'No encuentro gastos recientes. Escribe para buscar en todos.')+'</div>';
+  return L.map(function(g){ return '<button class="cb-opt" data-a="pickG" data-x="'+cbH(g.m.id)+'"><span class="t">'+cbH(ocTxt(g.nota||g.cat))+'<small>'+fechaCorta(g.fecha)+(g.k!==KHOY && g.k<sumarMeses(KHOY,-1)?' '+g.fecha.slice(0,4):'')+' · '+cbH(g.cat)+' · '+cbH(g.cuenta)+'</small></span><b class="cb-num">'+pesos(g.monto)+'</b></button>'; }).join('');
 }
 /* Nuevo cobro (desde un gasto) */
 function cbPartes(){ var m=NC.o.monto, n=NC.entre, slots=NC.incl?n-1:n, ex=Math.round(m/n), cada=NC.cada!=null?NC.cada:ex;
@@ -430,11 +471,21 @@ function shCbNuevo(){
   o+='</div><div class="cb-inl" style="margin-top:8px"><input id="cbOtra" data-ac="1" autocomplete="off" placeholder="Otra persona: escribe y te sugiero"><button class="btn" data-a="ncadd">Agregar</button></div><div id="cbOtra-ac" class="cb-acl"></div>'+
     (cbHayCtc()?'<button class="btn cb-w" style="margin-top:6px" data-a="ctc" data-x="nc">📇 Elegir de mis contactos</button>':'')+'</div>'+
     '<div class="cb-mut">¿Montos distintos? Se ajustan después tocando a cada persona.</div>';
-  var deb=g.monto-pt.tuya;
-  o+='<div class="cb-card" style="margin-top:10px"><div class="cb-kv">'+(NC.incl||pt.tuya?'<span>'+(NC.incl?'Tu parte':'Diferencia, queda tuya')+' → '+cbH(NC.incl?NC.cat:g.cat)+'</span><span>'+pesos(pt.tuya)+'</span>':'')+'<span class="em">Te deben</span><span class="em">'+pesos(deb)+'</span></div>'+
-    (pt.tuya<0?'<div class="cb-note">Les cobras '+pesos(-pt.tuya)+' más que el gasto. Baja «Cada uno te paga».</div>':'')+'</div>';
+  o+='<div class="cb-card" id="cbNcRes" style="margin-top:10px">'+cbNcRes(pt)+'</div>';
   o+='<div class="cb-mut" style="margin:8px 0">Lo de otros pasa a «Me deben» (no cuenta como gasto tuyo).</div><div class="pie-acc"><button class="btn pri cb-w" style="margin:0" data-a="crear"'+(pt.tuya<0||pt.slots<1?' disabled':'')+'>Crear cobro</button></div>';
   var y=CAPAS.length&&CAPAS[CAPAS.length-1].clave==='nc'?capaArriba():null, sc=y?y.scrollTop:0; var b=cbHoja(o,'nc'); b.scrollTop=sc;
+}
+/* «Tu parte → Cat · $ / Te deben $»: se actualiza solo al teclear «Cada uno te paga» (sin redibujar la hoja ni perder el foco) */
+function cbNcRes(pt){
+  var g=NC.o, deb=g.monto-pt.tuya;
+  return '<div class="cb-kv">'+(NC.incl||pt.tuya?'<span>'+(NC.incl?'Tu parte':'Diferencia, queda tuya')+' → '+cbH(NC.incl?NC.cat:g.cat)+'</span><span>'+pesos(pt.tuya)+'</span>':'')+'<span class="em">Te deben</span><span class="em">'+pesos(deb)+'</span></div>'+
+    (pt.tuya<0?'<div class="cb-note">Les cobras '+pesos(-pt.tuya)+' más que el gasto. Baja «Cada uno te paga».</div>':'');
+}
+function cbNcRefrescar(){
+  var b=capaArriba(), pt=cbPartes(); if(!b || !$('cbNcRes')) return;
+  $('cbNcRes').innerHTML=cbNcRes(pt);
+  [].forEach.call(b.querySelectorAll('[data-a=setCada]'),function(c){ var x=c.dataset.x; c.classList.toggle('on',x===''?NC.cada==null:NC.cada===+x); });
+  var cr=b.querySelector('[data-a=crear]'); if(cr) cr.disabled=pt.tuya<0||pt.slots<1;
 }
 function cbSumarGente(n){ if(NC.gente.indexOf(n)<0) NC.gente.push(n); var pt=cbPartes(); if(NC.gente.length>pt.slots) NC.entre+=NC.gente.length-pt.slots; }
 function cbNombreUnico(n){ var M=cbM(), k=n, i=2; while(M.cobros.some(function(c){ return cbNorm(c.n)===cbNorm(k); })) k=n+' '+(i++); return k; }
@@ -534,6 +585,9 @@ var CBA={
     return cbLote(pasos,'Cobro «'+nom+'» creado',function(){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='det'; CB.sel=cid; }); }); },
   pers:function(){ navEntrar(function(){ CB.v='pers'; }); },
   pedit:function(t,x){ cbAbrirE(x); },
+  pres:function(t,x){ shCbPersRes(x); },
+  recN:function(t,x){ shCbRec(x); },
+  antN:function(t,x){ var y=cbAntiguos().filter(function(z){ return z.n===x; })[0]; if(y) abrirDeudor(y); },
   pnueva:function(){ cbAbrirE(''); },
   paldel:function(t,x){ cbLeerE(); CBE.al.splice(+x,1); shCbPers(); },
   okpers:function(){ cbLeerE(); var E=CBE, P=E.k?cbPersona(E.k):null, nom=cbLimpio(E.nom), ap=cbLimpio(E.ap), tel=cbTelFmt(E.tel), filas=[], borrar=[], msg;
@@ -574,20 +628,28 @@ var CBA={
 function cbClic(e){
   var t=e.target.closest('[data-a]'); if(!t || !CBA[t.dataset.a]) return;
   if(t.tagName==='INPUT' && t.type!=='checkbox') return;
-  e.stopPropagation();
-  var r=CBA[t.dataset.a](t,t.dataset.x,t.dataset.i!=null?+t.dataset.i:-1);
+  e.stopPropagation(); if(t.disabled) return;
+  CB.btn=t; var r; try{ r=CBA[t.dataset.a](t,t.dataset.x,t.dataset.i!=null?+t.dataset.i:-1); } finally{ CB.btn=null; }
   if(r && r.catch) r.catch(function(){});
 }
 function cbInput(e){
   var t=e.target, k=t.dataset.in;
   if(k==='ncnom') NC.nom=t.value;
   if(k==='nccat') NC.cat=t.value;
-  if(k==='nccada'){ var d=t.value.replace(/\D/g,''); NC.cada=d?+d:null; shCbNuevo(); var q=$('cbNcCada'); if(q){ q.focus(); try{ q.setSelectionRange(q.value.length,q.value.length); }catch(er){} } }
+  if(k==='nccada'){ var d=t.value.replace(/\D/g,''); NC.cada=d?+d:null; cbNcRefrescar(); }
+  if(k==='nccat'){ cbNcRefrescar(); }
+  if(k==='pgq'){ $('cbPgL').innerHTML=cbPgLista(t.value); }
   if(k==='efm'){ CBP.efm=t.value; var m=cbMontoPick(); $('cbPrev').innerHTML=m?cbPrevia(CBP.p,m):''; $('cbOkPag').disabled=!m; }
   if(t.dataset.ac){ var box=$(t.id+'-ac'); if(!box) return; var v=t.value, L=cbBuscar(v), o='';
     L.forEach(function(n){ var P=cbPers(n); o+='<button class="cb-aci" data-a="acpick" data-x="'+cbH(n)+'" data-y="'+t.id+'"><b>'+cbH(n)+'</b>'+(P&&P.ap?' <span class="cb-mut">('+cbH(P.ap)+')</span>':'')+(P&&P.al.length?'<small>Banco: '+cbH(P.al.join(' · '))+'</small>':'')+'</button>'; });
     if(cbNorm(v) && !L.some(function(n){ return cbNorm(n)===cbNorm(v); })) o+='<div class="cb-mut">'+(L.length?'⚠️ Ya tienes gente parecida. Si es otra persona, sigue escribiendo.':'Persona nueva.')+'</div>';
     box.innerHTML=o; }
+}
+/* Botón flotante en Pendientes › Me deben: «+ Nuevo cobro» en la lista; en las sub-pantallas no hay (tienen sus propios botones) */
+function pintarFabPen(){
+  var f=$('fab'); if(vista!=='pen' || CB.tab!=='deb') return;
+  var on=CB.v==='lista'; f.classList.toggle('on',on); f.classList.toggle('ext',on);
+  if(on){ f.textContent='+ Nuevo cobro'; f.setAttribute('aria-label','Nuevo cobro'); }
 }
 /* Ir a «Me deben» desde Cuentas */
 function irMeDeben(){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='lista'; }); }

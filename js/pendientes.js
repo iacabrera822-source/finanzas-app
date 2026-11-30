@@ -2,21 +2,34 @@
 /* ---------- Pendientes ---------- */
 function dPend(){
   var l=ALL.filter(function(o){ return o.pendEst||o.rev; });
-  var np=l.filter(function(o){return o.pendEst;}).length, nr=l.filter(function(o){return o.rev;}).length;
-  $('penRes').textContent=l.length?(l.length+' movimiento'+(l.length>1?'s':'')+' por revisar: '+np+' pendiente'+(np===1?'':'s')+' de confirmar y '+nr+' marcado'+(nr===1?'':'s')+' «Revisar».'):'No tienes movimientos pendientes ni por revisar. 🎉';
-  $('penDias').hidden=$('penNota').hidden=!l.length; if(l.length) pintarDias($('penDias'),l,true,LIM);
+  /* Un solo número (el detalle va en la etiqueta de cada fila) */
+  $('penRes').textContent=l.length?(l.length+' por revisar'):'No tienes movimientos pendientes ni por revisar. 🎉';
+  var cb={}; if(listo) cbInbox().forEach(function(x){ cb[x.o.m.id]=1; });
+  $('penDias').hidden=$('penNota').hidden=!l.length; if(l.length) pintarDias($('penDias'),l,true,LIM,{fila:function(o){ return filaRev(o,cb[o.m.id]); }});
   dHist();
-  var pn=$('penNota'); if(listo){
-    var cb={}; cbInbox().forEach(function(x){ cb[x.o.m.id]=1; }), ncb=Object.keys(cb).length;
-    pn.textContent='Toca uno para corregirlo: al guardar queda confirmado. Si todos están bien, confírmalos de una vez. ';
-    if(ncb){ var bc=el('button','btn','💸 '+ncb+' parece'+(ncb>1?'n':'')+' pago'+(ncb>1?'s':'')+' de tus cobros'); pn.appendChild(bc); bc.addEventListener('click',function(){ navEntrar(function(){ CB.tab='deb'; CB.v='inbox'; }); }); }
-    l=l.filter(function(o){ return !cb[o.m.id]; });
-    var ids=l.filter(function(o){ return o.m.id; }).map(function(o){ return o.m.id; });
-    if(ids.length){ var b=el('button','btn','Confirmar '+(ids.length===1?(ncb?'el normal':'el pendiente'):'los '+ids.length+(ncb?' normales':''))); pn.appendChild(b);
-      b.addEventListener('click',function(){ confirmarCambio('Confirmar '+ids.length+' movimiento'+(ids.length>1?'s':''),l.filter(function(o){return o.m.id;}).slice(0,8).map(function(o){ return fechaCorta(o.fecha)+' · '+titulo(o)+' · '+montoTxt(o).t; }).concat(ids.length>8?['… y '+(ids.length-8)+' más']:[]),
-        function(){ return guardarMov('confirmar',{ids:ids},ids.length+' confirmado'+(ids.length>1?'s':'')); },'Quedan confirmados y salen de Pendientes'+(ncb?' (los 💸 se confirman en «Me deben»)':'')+'. '+PIE_DESHACER); }); }
+  var pn=$('penNota'); pn.innerHTML=''; pn.className='pen-acc'; if(listo && l.length){
+    var ncb=Object.keys(cb).length, norm=l.filter(function(o){ return !cb[o.m.id] && o.m.id; }), ids=norm.map(function(o){ return o.m.id; });
+    pn.appendChild(el('div','pen-ay','Toca uno para corregirlo (al guardar queda confirmado) o ✓ si está bien.'));
+    var bar=el('div','pen-bar');
+    if(ids.length){ var b=el('button','btn pri','✓ Confirmar '+ids.length+(ncb?' (sin los 💸)':'')); b.type='button'; bar.appendChild(b);
+      b.addEventListener('click',function(){ confirmarCambio('Confirmar '+ids.length+' movimiento'+(ids.length>1?'s':''),norm.slice(0,8).map(function(o){ return fechaCorta(o.fecha)+' · '+titulo(o)+' · '+montoTxt(o).t; }).concat(ids.length>8?['… y '+(ids.length-8)+' más']:[]),
+        function(){ return guardarMov('confirmar',{ids:ids},ids.length+' confirmado'+(ids.length>1?'s':'')); },'Quedan confirmados y salen de Pendientes'+(ncb?' (los 💸 se confirman en «Pagos por confirmar»)':'')+'. '+PIE_DESHACER,{hecho:ids.length+' confirmado'+(ids.length>1?'s':'')}); }); }
+    if(ncb){ var bc=el('button','btn','💸 '+ncb+' pago'+(ncb>1?'s':'')+' de cobros ›'); bc.type='button'; bar.appendChild(bc); bc.addEventListener('click',irPagosCobro); }
+    if(bar.firstChild) pn.appendChild(bar);
   }
   dCobros();
+}
+function irPagosCobro(){ navEntrar(function(){ CB.tab='deb'; CB.v='inbox'; }); }
+/* Fila de «Por revisar»: la fila normal (abre la ficha) y, al lado (no dentro), ✓ para confirmar en un toque
+   o la marca «💸 pago de cobro» que lleva a «Pagos por confirmar» (esas no se confirman como ingreso normal). */
+function filaRev(o,esCobro){
+  var w=el('div','penrow'); w.appendChild(fila(o));
+  if(esCobro){ var m=el('button','btn pen-cb','💸 pago de cobro'); m.type='button'; m.setAttribute('aria-label','Parece pago de un cobro: ver «Pagos por confirmar»'); m.addEventListener('click',irPagosCobro); w.appendChild(m); w.classList.add('con-cb'); }
+  else if(o.m.id){ var b=el('button','btn pen-ok','✓'); b.type='button'; b.setAttribute('aria-label','Confirmar: '+tituloNota(o));
+    b.addEventListener('click',function(){ b.disabled=true; b.textContent='…';
+      guardarMov('confirmar',{ids:[o.m.id]},titulo(o)+' confirmado').then(function(){ aviso('Confirmado: '+tituloNota(o),true); },function(e){ b.disabled=false; b.textContent='✓'; aviso('No se pudo confirmar: '+(e&&e.message||e),'error'); }); });
+    w.appendChild(b); }
+  return w;
 }
 
 /* ---------- Me deben antiguo (Subcategorías = persona); lo nuevo, por cobro, está en cobros.js ---------- */
@@ -56,13 +69,16 @@ function resumenCambio(r){
   var nom={agregar:'Agregado',cambiar:'Editado',borrar:'Borrado',dividir:'Dividido',aux:'Plan/hojas'}[acc]||acc;
   return {t:nom+(qu?': '+qu:''), f:String(r[0]||''), d:String(r[6]||'')==='sí'};
 }
+var HIST_AB=false;
 function dHist(){
   var host=$('penHist'); host.innerHTML='';
-  var c=caja(host,'Últimos cambios','Lo que se cambió desde la app o el bot. Los deshechos aparecen tachados.');
-  if(!HIST){ var b=el('button','btn','Ver los últimos cambios'); c.c.appendChild(b);
-    b.addEventListener('click',function(){ b.disabled=true; b.textContent='Cargando…';
-      llamar('get_values',{spreadsheetId:INPUT.spreadsheetId, range:'Cambios!A1:G'}).then(function(p){ HIST=((p&&p.values)||[]).slice(1).reverse().slice(0,25); dHist(); },function(e){ b.disabled=false; b.textContent='No se pudo cargar: '+(e.message||e); }); });
-    return; }
-  if(!HIST.length){ c.c.appendChild(el('div','ayuda','Todavía no hay cambios registrados.')); return; }
-  HIST.forEach(function(r){ var x=resumenCambio(r), f=el('div','pl'), a=el('span',null,x.t); a.appendChild(el('small',null,x.f+(x.d?' · deshecho':''))); f.appendChild(a); if(x.d) a.style.textDecoration='line-through'; c.c.appendChild(f); });
+  var d=el('details','pen-hist'); d.open=HIST_AB; d.appendChild(el('summary',null,'🕘 Últimos cambios (app y bot)')); host.appendChild(d);
+  var c=el('div'); d.appendChild(c);
+  d.addEventListener('toggle',function(){ HIST_AB=d.open; if(d.open && !HIST) cargar(); });
+  function cargar(){ c.innerHTML=''; c.appendChild(el('div','ayuda','Cargando…'));
+    llamar('get_values',{spreadsheetId:INPUT.spreadsheetId, range:'Cambios!A1:G'}).then(function(p){ HIST=((p&&p.values)||[]).slice(1).reverse().slice(0,25); dHist(); },function(e){ c.innerHTML=''; c.appendChild(el('div','ayuda','No se pudo cargar: '+(e.message||e))); var b=el('button','btn','Reintentar'); b.addEventListener('click',cargar); c.appendChild(b); }); }
+  if(!HIST){ if(d.open) cargar(); return; }
+  c.appendChild(el('div','ayuda','Lo que se cambió desde la app o el bot. Los deshechos aparecen tachados.'));
+  if(!HIST.length){ c.appendChild(el('div','ayuda','Todavía no hay cambios registrados.')); return; }
+  HIST.forEach(function(r){ var x=resumenCambio(r), f=el('div','pl'), a=el('span',null,x.t); a.appendChild(el('small',null,x.f+(x.d?' · deshecho':''))); f.appendChild(a); if(x.d) a.style.textDecoration='line-through'; c.appendChild(f); });
 }

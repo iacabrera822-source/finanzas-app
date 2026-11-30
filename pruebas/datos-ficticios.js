@@ -61,11 +61,11 @@ function aux(hoja) {
        Mes actual con presupuestos; el siguiente queda sin ninguno. */
     case 'Fijos': return [
       ['ID', 'Nombre', 'Tipo', 'Categoría', 'Subcategoría', 'Monto', 'Moneda', 'Medio', 'Frecuencia', 'Día', 'Desde', 'Hasta', 'Buscar', 'Activo'],
-      ['fx1', 'Arriendo', 'Gasto', 'Vivienda', 'Arriendo', '500000', 'CLP', 'Linea de crédito BCI', 'Mensual', '5', '2026-01', '', 'arriendo', 'Sí'],   /* pagado: «Arriendo depto» */
-      ['fx2', 'Sueldo', 'Ingreso', 'Sueldo', '', '2000000', 'CLP', 'Linea de crédito BCI', 'Mensual', '1', '2026-01', '', 'sueldo', 'Sí'],         /* ingreso fijo */
-      ['fx3', 'Servicio en la nube', 'Gasto', 'Suscripciones', 'Software', '10', 'USD', 'Tarjeta', 'Mensual', '20', '2026-01', '', 'nube', 'Sí'],
-      ['fx4', 'Gimnasio', 'Gasto', 'Deporte', '', '25000', 'CLP', 'Linea de crédito BCI', 'Mensual', '28', '2026-01', '', 'gimnasio', 'Sí'],      /* pendiente: sin movimiento */
-      ['fx5', 'Música en streaming', 'Gasto', 'Suscripciones', 'Música', '5000', 'CLP', 'Tarjeta', 'Mensual', '15', '2026-01', '', 'musica', 'No']]; /* pausado */
+      ['fx1', 'Arriendo', 'Gasto', 'Vivienda', 'Arriendo', '500000', 'CLP', 'Linea de crédito BCI', 'Mensual', '5', '2026-01', '', 'arriendo', 'TRUE'],   /* pagado: «Arriendo depto» */
+      ['fx2', 'Sueldo', 'Ingreso', 'Sueldo', '', '2000000', 'CLP', 'Linea de crédito BCI', 'Mensual', '1', '2026-01', '', 'sueldo', 'TRUE'],         /* ingreso fijo */
+      ['fx3', 'Servicio en la nube', 'Gasto', 'Suscripciones', 'Software', '10', 'USD', 'Tarjeta', 'Mensual', '20', '2026-01', '', 'nube', 'TRUE'],
+      ['fx4', 'Gimnasio', 'Gasto', 'Deporte', '', '25000', 'CLP', 'Linea de crédito BCI', 'Mensual', '28', '2026-01', '', 'gimnasio', 'TRUE'],      /* pendiente: sin movimiento */
+      ['fx5', 'Música en streaming', 'Gasto', 'Suscripciones', 'Música', '5000', 'CLP', 'Tarjeta', 'Mensual', '15', '2026-01', '', 'musica', 'FALSE']]; /* pausado */
     case 'Plan': return [
       ['ID', 'Mes', 'Tipo', 'Nombre', 'Categoría', 'Subcategoría', 'Monto', 'Medio', 'Estado', 'Nota'],
       ['p1', kh, 'Presupuesto', 'Comida', 'Comida', '', '300000', 'Tarjeta', 'Pendiente', ''],
