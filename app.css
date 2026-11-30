@@ -376,3 +376,44 @@ a.btn.pri{color:var(--on-accent)}
 /* barra de estado: en advertencia o error el mensaje va completo, en varias líneas; tocarlo lo expande siempre */
 .estado.warn .msg,.estado.err .msg,.estado.abierto .msg{white-space:normal;overflow:visible;text-overflow:clip}
 .estado.err .msg{color:var(--ink)}
+/* Tanda 3: cabecera compacta de Movimientos (🔍 y 📅 en la fila del mes; totales en una línea que filtran) */
+header.top{padding:8px 0}
+.nav{gap:6px}
+.btn.ico{min-width:44px;width:44px;padding:0;font-size:18px;line-height:1;position:relative;flex:none}
+.btn.ico[aria-pressed=true],.btn.ico[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent)}
+.btn.ico.punto::after{content:"";position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
+@media (max-width:520px){ .btn.mesb{min-width:54px;padding:6px 8px} .nav h1{font-size:16.5px} }
+.tot1{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.tot1 .tt{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:3px 9px;background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:left;cursor:pointer;min-width:0}
+.tot1 .tt.bal{cursor:default}
+.tot1 .k{color:var(--muted);font-size:11.5px;line-height:1.2}
+.tot1 .v{font-family:var(--font-num);font-size:14.5px;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tot1 .tt.on{border-color:var(--accent);background:var(--accent-soft)}
+.tot1 .tt.on .k{color:var(--ink);font-weight:600}
+.tot1 .tt:focus-visible,.avl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.avl{display:block;width:100%;text-align:left;background:var(--warn-soft);color:var(--warn);border:1px solid transparent;border-radius:8px;padding:6px 12px;min-height:44px;font-size:13.5px;cursor:pointer;margin:0 0 8px}
+.avl.on{border-color:var(--warn);font-weight:600}
+.tot .neg{color:var(--ingreso)}
+.row .sub .ls{margin-right:6px}
+#vdet,#vpen{padding-bottom:64px}   /* el «+» flotante no tapa el último monto */
+/* Ficha del movimiento (tanda 3) */
+.ficha .fsub{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.ficha .fet{margin-top:4px}
+.ficha .fconf{width:100%;margin:10px 0 0;padding:11px;font-size:15px}
+.ficha .fanc{width:100%;margin:8px 0 0;padding:10px}
+.ficha .fmd{margin:0 0 4px}
+.ficha .fmd summary{min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:14px;cursor:pointer}
+.ficha .fmd dl{margin-top:0}
+.ficha .fmd summary{list-style:none} .ficha .fmd summary::-webkit-details-marker{display:none}
+.ficha .fmd summary::before{content:"▸";display:inline-block;width:1.1em} .ficha .fmd[open] summary::before{content:"▾"}
+/* Formulario de movimiento (tanda 3) */
+.hoyayer{display:flex;gap:6px;margin-top:4px}
+.hoyayer .btn{flex:1;padding:4px 6px;font-size:13.5px}
+.masop{margin:10px 0 4px;border-top:1px solid var(--line)}
+.masop summary{min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:14px;cursor:pointer;list-style:none}
+.masop summary::-webkit-details-marker{display:none}
+.masop summary::before{content:"▸";display:inline-block;width:1.1em} .masop[open] summary::before{content:"▾"}
+.mdeb .mdeb-acc{display:grid;gap:8px;margin-top:8px}
+.mdeb .mdeb-acc .btn{margin:0;width:100%;font-size:14px;min-height:44px}
+.dacc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
+.dacc .btn{font-size:13.5px}

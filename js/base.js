@@ -18,7 +18,7 @@ var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 var VISTAS=['det','est','pre','cue','pen'];
 var AUXD={}, fuenteSal='', HOJAS_AUX=['Cuentas','Fijos','Plan','Metas','Cobros'];
 var ALL=[], SAL=[], vista='det', clave='', tipoDet='todo', tipoEst='G';
-var estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false, MCP=null;
+var TRAS_CARGA=null, estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false, MCP=null;
 var E={modo:'mes', anc:'', desde:'', hasta:''};           /* rango de Estadísticas */
 var CU={sel:null, modo:'m', per:null, anio:null};          /* detalle de cuenta */
 var $=function(id){return document.getElementById(id);};
@@ -76,8 +76,8 @@ function clasificar(m){
   o.pend=(m.clp===null||m.clp===undefined); o.monto=o.pend?0:m.clp;
   if(m.tipoRaw==='G'){ o.tipo='G'; }
   else if(m.tipoRaw==='I'){ o.tipo='I'; }
-  else if(esFin(m.cat)){ o.tipo='G'; o.sub=''; o.cat='Inversiones'; o.nota=(o.nota?o.nota+' · ':'')+'desde '+m.cuenta; }
-  else if(esFin(m.cuenta)){ o.tipo='I'; o.sub=''; o.cat='Retiro desde Fintual'; o.nota=(o.nota?o.nota+' · ':'')+'a '+(m.cat||''); }
+  else if(esFin(m.cat)){ o.tipo='G'; o.sub=''; o.cat='Inversiones'; o.via='desde '+m.cuenta; }
+  else if(esFin(m.cuenta)){ o.tipo='I'; o.sub=''; o.cat='Retiro desde Fintual'; o.via='a '+(m.cat||''); }  /* via: de/a qué cuenta (va en la 2.ª línea de la fila, no en la nota) */
   else { o.tipo='T'; o.origen=m.cuenta; o.destino=m.cat||'cuenta sin identificar'; }
   return o;
 }
@@ -117,4 +117,5 @@ function cargar(movs, avisos){
   $('penCnt').hidden=!np; $('penCnt').textContent=np>99?'99+':np;
   recalcSaldos();
   dibujar();
+  if(TRAS_CARGA){ var f=TRAS_CARGA; TRAS_CARGA=null; try{ f(); }catch(e){ console.warn(e); } }   /* p. ej. abrir «Pagué por otros» del gasto recién guardado */
 }

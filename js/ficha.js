@@ -1,32 +1,57 @@
-/* Ficha de un movimiento (ventana con todas sus columnas y acciones). */
+/* Ficha de un movimiento: monto, nota y categoría arriba; datos útiles; «Más detalles» plegado; acciones en el pie fijo. */
 /* ---------- Ficha de un movimiento ---------- */
+/* «Silla (cuota 2/3)» (o el formato antiguo «Silla(2/3) cuota programada») y «Licuadora (1/3 de $57.630)» */
+function cuotaDe(n){ var c=/\(cuota (\d+)\/(\d+)\)/i.exec(n)||/\((\d+)\/(\d+)\)\s*cuota/i.exec(n); return c?'Cuota '+c[1]+' de '+c[2]:''; }
+function divDe(n){ var d=/\((\d+)\/(\d+) de (\$\s?[\d.]+)\)/.exec(n); return d?'Parte '+d[1]+' de '+d[2]+' de una compra de '+ocTxt(d[3]):''; }
 function ficha(o){
-  var m=o.m;
+  var m=o.m, ext=(m.moneda||'CLP')!=='CLP', mt=montoTxt(o), tr=o.tipo==='T';
   var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-label','Ficha del movimiento');
   box.appendChild(el('div','asa'));
-  var fh=el('div','fh'), x=el('div','x'), mt=montoTxt(o);
-  var mo=el('div','fmon amt '+mt.c,mt.t); x.appendChild(mo);
-  x.appendChild(el('div','ftit',titulo(o)));
-  var dt=new Date(o.fecha+'T12:00:00');
-  x.appendChild(el('div','ffec',DIAS[dt.getDay()]+' '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear()+(m.nfila?' · fila '+m.nfila+' de la planilla':'')));
+  /* Encabezado: monto grande (en otra moneda: «US$ 10,00 · $9.500»), título = nota, subtítulo = Cat · Sub o «Origen → Destino» */
+  var fh=el('div','fh'), x=el('div','x');
+  x.appendChild(el('div','fmon amt '+mt.c,(ext && !o.pend && m.importe)?enMon(Math.abs(m.importe),m.moneda)+' · '+mt.t:mt.t));
+  x.appendChild(el('div','ftit',tituloNota(o)));
+  var sb=lineaSub(o); if(sb) x.appendChild(el('div','fsub',sb));
+  var et=el('div','fet'); etiquetas(et,o); if(et.firstChild) x.appendChild(et);
   var cerrar=el('button','btn','✕'); cerrar.setAttribute('aria-label','Cerrar'); cerrar.addEventListener('click',atras);
   fh.appendChild(x); fh.appendChild(cerrar); box.appendChild(fh);
-  var dl=el('dl');
-  COLS.forEach(function(c,i){ var v=(m.raw&&m.raw[i]!=null)?String(m.raw[i]):''; if(PRIV&&v!=='') v=COLS_MONTO[c]?OCU:ocTxt(v); dl.appendChild(el('dt',null,c)); dl.appendChild(el('dd',v===''?'vac':null,v===''?'—':v)); });
-  box.appendChild(dl);
-  var acc=el('div','acc'), puede=true;
-  [['Editar',function(){ abrirMov(o,'editar'); }],['Dividir',(o.m.tipoRaw!=='T' && (o.m.moneda||'CLP')==='CLP' && o.m.clp)?function(){ abrirDividir(o); }:null],['Copiar',function(){ abrirMov(o,'copiar'); }]].forEach(function(x){
-    var b=el('button','btn',x[0]); b.disabled=!puede||!x[1]; if(x[1]) b.addEventListener('click',x[1]); acc.appendChild(b); });
-  box.appendChild(acc);
-  /* Borrar: última acción, en su propia fila y con estilo de peligro (borde/texto) para no tocarlo por error */
-  var ab=el('div','acc-borrar'), bb=el('button','btn peligro-borde','Borrar'); bb.disabled=!puede; bb.addEventListener('click',function(){ borrarMov(o); }); ab.appendChild(bb);
-  if(cbPuedeCobro(o) && !cbM().cobros.some(function(c){ return cbBase(c.mov)===cbBase(m.id); })){ var bo=el('button','btn','🤝 Pagué por otros'); bo.style.cssText='width:100%;margin:8px 0 0;padding:10px'; bo.addEventListener('click',function(){ nuevoCobro(o); }); box.appendChild(bo); }
-  if(m.tipoRaw==='I' && m.id && o.monto>0 && !cbM().usados[m.id] && cbAbiertas().length){ var bp=el('button','btn','🤝 Es pago de un cobro'); bp.style.cssText='width:100%;margin:8px 0 0;padding:10px'; bp.addEventListener('click',function(){ shCbElegir(m.id); }); box.appendChild(bp); }
-  if(puede && (o.pendEst||o.rev) && m.id){ var bc=el('button','btn pri','✓ Está bien, confirmar'); bc.style.cssText='width:100%;margin:10px 0 0;padding:11px;font-size:15px';
+  if((o.pendEst||o.rev) && m.id){ var bc=el('button','btn pri fconf','✓ Está bien, confirmar');
     bc.addEventListener('click',function(){ bc.disabled=true; bc.textContent='Confirmando…'; guardarMov('confirmar',{ids:[m.id]},titulo(o)+' confirmado').then(function(){ cerrarCapas(); aviso('Confirmado: '+titulo(o),true); },function(e){ bc.disabled=false; bc.textContent='✓ Está bien, confirmar'; aviso('No se pudo confirmar: '+(e.message||e),'error'); }); });
-    box.insertBefore(bc,dl); }
-  box.appendChild(el('div','pie2',puede?((o.m.tipoRaw==='T'||(o.m.moneda||'CLP')!=='CLP')?'Los traspasos y los movimientos en otra moneda no se dividen.':'Dividir separa este cobro en varias categorías; la suma debe dar el total.'):'Editar, copiar y borrar movimientos se hace desde la app (el ícono en tu celular).'));
-  box.appendChild(ab);
+    box.appendChild(bc); }
+  /* Datos útiles */
+  function par(dl,k,v){ dl.appendChild(el('dt',null,k)); dl.appendChild(el('dd',v===''?'vac':null,v===''?'—':v)); }
+  var dl=el('dl'), dt=new Date(o.fecha+'T12:00:00');
+  par(dl,'Fecha',DIAS[dt.getDay()]+' '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear());
+  if(!tr) par(dl,'Cuenta',m.cuenta);
+  if(m.desc && sinT(m.desc).trim()!==sinT(m.nota).trim()) par(dl,'Descripción del banco',ocTxt(m.desc));
+  var cu=cuotaDe(m.nota), dv=divDe(m.nota); if(cu) par(dl,'Cuotas',cu); if(dv) par(dl,'División',dv);
+  if(ext){
+    var imp=Math.abs(m.importe||0);
+    if(!m.importe) par(dl,'Tipo de cambio','Sin monto en '+m.moneda);
+    else if(o.pend) par(dl,'Tipo de cambio',enMon(imp,m.moneda)+' · aún sin pesos');
+    else { var tc=m.tc||Math.abs(m.clp)/imp; par(dl,'Tipo de cambio',enMon(imp,m.moneda)+' × '+cifra(tc)+' = '+pesos(Math.abs(m.clp))+' · '+(m.tc?'fijado':'estimado')); }
+  }
+  box.appendChild(dl);
+  /* Más detalles (plegado): columnas crudas de la planilla */
+  var md=el('details','fmd'); md.appendChild(el('summary',null,'Más detalles'));
+  var dl2=el('dl');
+  [['Fuente',10],['Mes',12],['ID',13],['Clave',14],['Importe',8],['Moneda',9],['Tipo de cambio',15],['Revisar',11]].forEach(function(c){
+    var v=(m.raw&&m.raw[c[1]]!=null)?String(m.raw[c[1]]):''; if(PRIV&&v!=='') v=COLS_MONTO[c[0]]?OCU:ocTxt(v); par(dl2,c[0],v); });
+  if(m.nfila) par(dl2,'Fila en la planilla',String(m.nfila));
+  md.appendChild(dl2); box.appendChild(md);
+  /* Me deben, por cobro */
+  if(cbPuedeCobro(o) && !cbM().cobros.some(function(c){ return cbBase(c.mov)===cbBase(m.id); })){ var bo=el('button','btn fanc','🤝 Pagué por otros'); bo.addEventListener('click',function(){ nuevoCobro(o); }); box.appendChild(bo); }
+  if(m.tipoRaw==='I' && m.id && o.monto>0 && !cbM().usados[m.id] && cbAbiertas().length){ var bp=el('button','btn fanc','🤝 Es pago de un cobro'); bp.addEventListener('click',function(){ shCbElegir(m.id); }); box.appendChild(bp); }
+  /* Dividir: solo gastos o ingresos en pesos con monto; si no se puede, se dice por qué */
+  var div=(m.tipoRaw!=='T' && !ext && m.clp)?function(){ abrirDividir(o); }:null;
+  if(!div) box.appendChild(el('div','pie2',m.tipoRaw==='T'?'Los traspasos no se dividen.':ext?'Los movimientos en otra moneda no se dividen.':'Un movimiento sin monto no se divide.'));
+  /* Borrar: en su propia fila, con estilo de peligro, lejos del pulgar */
+  var ab=el('div','acc-borrar'), bb=el('button','btn peligro-borde','Borrar'); bb.addEventListener('click',function(){ borrarMov(o); }); ab.appendChild(bb); box.appendChild(ab);
+  /* Editar · Dividir · Copiar en el pie fijo (al alcance del pulgar) */
+  var acc=el('div','acc');
+  [['Editar',function(){ abrirMov(o,'editar'); }],['Dividir',div],['Copiar',function(){ abrirMov(o,'copiar'); }]].forEach(function(y){
+    var b=el('button','btn',y[0]); b.disabled=!y[1]; if(y[1]) b.addEventListener('click',y[1]); acc.appendChild(b); });
+  box.appendChild(acc); fijarPie(acc);
   capaAbrir(box);
   cerrar.focus();
 }

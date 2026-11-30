@@ -10,7 +10,8 @@ $('eSeg').addEventListener('click',function(e){ var b=e.target.closest('button')
   if(m==='mes'||m==='6'||m==='12'){ var L=limites(); if(E.anc>L.max) E.anc=L.max; }
   E.modo=m; dibujar(); });
 document.querySelectorAll('#bnav button').forEach(function(b){ b.addEventListener('click',function(){ navTab(b.dataset.v); }); });
-$('tipoSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!t) return; tipoDet=t; Array.prototype.forEach.call($('tipoSeg').children,function(b){ b.setAttribute('aria-pressed',b.dataset.t===t); }); dibujar(); });
+$('bBus').addEventListener('click',function(){ buscaAb=!buscaAb; dibujar(); if(buscaAb) $('q').focus(); });
+$('bCal').addEventListener('click',function(){ vistaDet=vistaDet==='cal'?'lista':'cal'; diaSel=null; dibujar(); });
 $('estSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!t) return; tipoEst=t; dibujar(); });
 var tq=null; $('q').addEventListener('input',function(){ clearTimeout(tq); tq=setTimeout(dibujar,250); });
 ['cta','fcat','fte','vtr','glob'].forEach(function(id){ $(id).addEventListener('change',dibujar); });

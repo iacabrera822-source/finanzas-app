@@ -54,11 +54,16 @@ function dibujar(){
   ajustarClave(); var ks=claves();
   document.querySelectorAll('#bnav button').forEach(function(b){ if(b.dataset.v===vista) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   VISTAS.forEach(function(v){ $('v'+v).hidden=vista!==v; });
-  var glob=busquedaGlobal();
-  $('navbar').hidden=!(vista==='det'&&!glob || vista==='est');
-  $('filtros').hidden=vista!=='det';
-  $('fab').classList.toggle('on',vista==='det'||vista==='pen');
-  var nf=(tipoDet!=='todo'?1:0)+($('cta').value?1:0)+($('fte').value?1:0)+($('fcat').value?1:0)+($('vtr').checked?0:1); $('fBtn').textContent=nf?'Filtros ('+nf+')':'Filtros'; $('fBtn').classList.toggle('act',!!nf);
+  var glob=busquedaGlobal(), det=vista==='det';
+  $('navbar').hidden=!(det || vista==='est');
+  /* 🔍 despliega buscador y filtros; 📅 alterna lista/calendario. Solo en Movimientos. */
+  $('filtros').hidden=!det || !buscaAb;
+  $('bBus').hidden=!det; $('bCal').hidden=!det || glob;
+  var nf=($('cta').value?1:0)+($('fte').value?1:0)+($('fcat').value?1:0)+($('vtr').checked?0:1); $('fBtn').textContent=nf?'Filtros ('+nf+')':'Filtros'; $('fBtn').classList.toggle('act',!!nf);
+  $('bBus').setAttribute('aria-expanded',buscaAb); $('bBus').classList.toggle('punto',!buscaAb && !!(nf || $('q').value.trim()));
+  $('bBus').setAttribute('aria-label',buscaAb?'Cerrar buscador':'Buscar y filtrar'+((nf||$('q').value.trim())?' (hay filtros activos)':''));
+  $('bCal').setAttribute('aria-pressed',vistaDet==='cal'); $('bCal').setAttribute('aria-label',vistaDet==='cal'?'Ver como lista':'Ver calendario');
+  $('fab').classList.toggle('on',det||vista==='pen');
   $('estRango').hidden=vista!=='est'; $('foot').hidden=vista!=='det';
   $('lglob').hidden=!(vista==='det' && $('q').value.trim()!=='');
   try{ history.replaceState(history.state,'','#'+vista+'/'+clave); }catch(e){}
@@ -69,6 +74,9 @@ function dibujar(){
     $('prev').disabled=!estPuedeMover(-1); $('next').disabled=!estPuedeMover(1);
     if(E.modo==='anio') flechasMes(String(+E.anc.slice(0,4)-1),String(+E.anc.slice(0,4)+1)); else flechasMes(etqMes(sumarMeses(E.anc,-1),E.anc),etqMes(sumarMeses(E.anc,1),E.anc));
     $('prev').style.visibility=$('next').style.visibility=(E.modo==='todo'||E.modo==='rango')?'hidden':'';
+  } else if(det && glob){
+    t.textContent='Todos los meses'; t.className='';
+    $('prev').style.visibility=$('next').style.visibility='hidden';
   } else {
     t.textContent=nombre(clave); t.className='cap';
     $('prev').style.visibility=$('next').style.visibility='';
@@ -79,16 +87,20 @@ function dibujar(){
   pintarVolver();
 }
 
-function totales(lst){ var t={I:0,G:0,T:0,pend:0}; lst.forEach(function(o){ if(o.pend){ if(o.tipo!=='T') t.pend++; return; } t[o.tipo]+=o.monto; }); return t; }
+/* Filas sin pesos: «sin monto» (no hay cifra) o «sin pesos» (hay importe en otra moneda, falta el CLP). No suman a los totales. */
+function sinPesos(o){ return !!(o.pend && (o.m.moneda||'CLP')!=='CLP' && o.m.importe); }
+function sinMonto(o){ return !!(o.pend && !sinPesos(o)); }
+function totales(lst){ var t={I:0,G:0,T:0,sm:0,sp:0}; lst.forEach(function(o){ if(o.pend){ if(sinPesos(o)) t.sp++; else t.sm++; return; } t[o.tipo]+=o.monto; }); return t; }
 
 /* Lista de movimientos agrupados por día.
    conAnio: muestra el año en el encabezado. opt.fila: cómo dibujar cada fila. opt.totDia: totales del día. */
 var LIM=60;
+/* Totales del día con el mismo signo que las filas: «Ingresos +$», «Gastos -$»; si los reembolsos superan a los gastos, «Reembolsos +$» */
 function totDiaStd(l){
   var g=0, ii=0, r=[];
   l.forEach(function(o){ if(o.pend) return; if(o.tipo==='G') g+=o.monto; else if(o.tipo==='I') ii+=o.monto; });
-  if(ii) r.push(['i','Ingresos '+pesos(ii)]);
-  if(g) r.push(['g','Gastos '+pesos(g)]);  /* día con solo traspasos o filas sin monto: sin «Gastos $0» */
+  if(ii) r.push(['i','Ingresos '+(ii<0?'-':'+')+pesos(Math.abs(ii))]);
+  if(g>0) r.push(['g','Gastos -'+pesos(g)]); else if(g<0) r.push(['neg','Reembolsos +'+pesos(-g)]);  /* día con solo traspasos o filas sin monto: sin «Gastos $0» */
   return r;
 }
 function pintarDias(host,lst,conAnio,limite,opt){
@@ -120,23 +132,38 @@ function tocable(r,o){
   r.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); ficha(o); } });
   return r;
 }
+/* Etiquetas de una fila: una sola «Por revisar» (pendiente de confirmar o marcada Revisar) y «Sin monto» / «Sin pesos» */
+function etiquetas(s,o){
+  if(o.pendEst||o.rev) s.appendChild(el('span','chip rev','Por revisar'));
+  if(sinPesos(o)) s.appendChild(el('span','chip rev','Sin pesos')); else if(sinMonto(o)) s.appendChild(el('span','chip rev','Sin monto'));
+}
+/* chips: cuenta (opcional) + etiquetas + nota. Lo usa la fila de Cuentas (filaCta). */
 function chips(s,o,conCuenta){
   if(conCuenta) s.appendChild(el('span','chip',o.cuenta));
-  if(o.pendEst) s.appendChild(el('span','chip rev','Pendiente'));
-  if(o.rev) s.appendChild(el('span','chip rev','Revisar'));
+  etiquetas(s,o);
   if(o.nota) s.appendChild(document.createTextNode(ocTxt(o.nota)));
 }
-function titulo(o){ return o.tipo==='T'?('Traspaso: '+o.origen+' → '+o.destino):(o.cat+(o.sub?' · '+o.sub:'')); }
+function catSub(o){ return o.cat+(o.sub?' · '+o.sub:''); }
+/* titulo(o): qué es, sin la nota (confirmaciones, avisos, Pendientes). En las filas y la ficha manda la nota: tituloNota(o). */
+function titulo(o){ return o.tipo==='T'?('Traspaso: '+o.origen+' → '+o.destino):catSub(o); }
+function tituloNota(o){ return o.nota?ocTxt(o.nota):(o.tipo==='T'?'Traspaso':catSub(o)); }
+/* 2.ª línea: traspasos «Origen → Destino»; el resto Categoría · Sub (si el título ya es la nota) y, en Inversiones, de qué cuenta */
+function lineaSub(o){
+  if(o.tipo==='T') return o.origen+' → '+o.destino;
+  var p=[]; if(o.nota) p.push(catSub(o)); if(o.via) p.push(o.via); return p.join(' · ');
+}
 function montoTxt(o){
   if(o.pend) return o.m.importe?{t:simb(o.m.moneda)+cifra(Math.abs(o.m.importe)), c:'t'}:{t:'Sin monto', c:'sm'};
   if(o.tipo==='G') return {t:(o.monto<0?'+':'-')+pesos(Math.abs(o.monto)), c:o.monto<0?'neg':'g'};
   if(o.tipo==='I') return {t:(o.monto<0?'-':'+')+pesos(Math.abs(o.monto)), c:'i'};
   return {t:pesos(Math.abs(o.monto)), c:'t'};
 }
+/* Fila de movimiento: título = Nota (o Cat · Sub), 2.ª línea = Cat · Sub o «Origen → Destino» + etiquetas. Sin la cuenta (salvo traspasos). */
 function fila(o){
   var r=el('div','row'+(o.tipo==='T'?' tr':'')), t=el('div','t');
-  t.appendChild(el('b',null,titulo(o)));
-  var s=el('div','sub'); chips(s,o,o.tipo!=='T'); t.appendChild(s); r.appendChild(t);
-  var mt=montoTxt(o); r.appendChild(el('div','amt '+mt.c,mt.t));
+  t.appendChild(el('b',null,tituloNota(o)));
+  var s=el('div','sub'), ls=lineaSub(o); if(ls) s.appendChild(el('span','ls',ls)); etiquetas(s,o);
+  if(s.firstChild) t.appendChild(s); r.appendChild(t);
+  var mt=montoTxt(o); r.appendChild(el('div','amt '+mt.c,sinMonto(o)?'—':mt.t));
   return tocable(r,o);
 }
