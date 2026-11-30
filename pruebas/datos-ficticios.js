@@ -55,19 +55,23 @@ function aux(hoja) {
       ['Cuenta Dolares', 'Cuentas', 'USD', '100', '01/01/2026', '', '', '', '', '', '4'],
       ['Me deben', 'Por cobrar', 'CLP', '0', '01/01/2026', '', '', '', '', '', '5'],
       ['Fintual', 'Inversiones', 'CLP', '1000000', '01/01/2026', '', '', '', '', '', '6']];
+    /* Presupuestos: columnas y valores que leen plan-calculo.js y plan-vista.js (Activo, Puntual, Objetivo, Estado).
+       Mes actual con presupuestos; el siguiente queda sin ninguno. */
     case 'Fijos': return [
-      ['ID', 'Nombre', 'Tipo', 'Categoría', 'Subcategoría', 'Monto', 'Moneda', 'Medio', 'Frecuencia', 'Día', 'Desde', 'Hasta', 'Buscar'],
-      ['fx1', 'Arriendo', 'Gasto', 'Vivienda', 'Arriendo', '500000', 'CLP', 'Linea de crédito BCI', 'Mensual', '5', '2026-01', '', 'arriendo'],
-      ['fx2', 'Sueldo', 'Ingreso', 'Sueldo', '', '2000000', 'CLP', 'Linea de crédito BCI', 'Mensual', '1', '2026-01', '', 'sueldo'],
-      ['fx3', 'Servicio en la nube', 'Gasto', 'Suscripciones', 'Software', '10', 'USD', 'Tarjeta', 'Mensual', '20', '2026-01', '', 'nube']];
+      ['ID', 'Nombre', 'Tipo', 'Categoría', 'Subcategoría', 'Monto', 'Moneda', 'Medio', 'Frecuencia', 'Día', 'Desde', 'Hasta', 'Buscar', 'Activo'],
+      ['fx1', 'Arriendo', 'Gasto', 'Vivienda', 'Arriendo', '500000', 'CLP', 'Linea de crédito BCI', 'Mensual', '5', '2026-01', '', 'arriendo', 'Sí'],   /* pagado: «Arriendo depto» */
+      ['fx2', 'Sueldo', 'Ingreso', 'Sueldo', '', '2000000', 'CLP', 'Linea de crédito BCI', 'Mensual', '1', '2026-01', '', 'sueldo', 'Sí'],         /* ingreso fijo */
+      ['fx3', 'Servicio en la nube', 'Gasto', 'Suscripciones', 'Software', '10', 'USD', 'Tarjeta', 'Mensual', '20', '2026-01', '', 'nube', 'Sí'],
+      ['fx4', 'Gimnasio', 'Gasto', 'Deporte', '', '25000', 'CLP', 'Linea de crédito BCI', 'Mensual', '28', '2026-01', '', 'gimnasio', 'Sí'],      /* pendiente: sin movimiento */
+      ['fx5', 'Música en streaming', 'Gasto', 'Suscripciones', 'Música', '5000', 'CLP', 'Tarjeta', 'Mensual', '15', '2026-01', '', 'musica', 'No']]; /* pausado */
     case 'Plan': return [
       ['ID', 'Mes', 'Tipo', 'Nombre', 'Categoría', 'Subcategoría', 'Monto', 'Medio', 'Estado', 'Nota'],
-      ['p1', kh, 'Presupuesto', '', 'Comida', '', '300000', '', '', ''],
-      ['p2', kh, 'Presupuesto', '', 'Transporte', '', '40000', '', '', ''],
-      ['p3', kh, 'Planeado', 'Regalo cumpleaños', 'Regalos', '', '25000', 'Tarjeta', '', ''],
-      ['p4', '', 'Postergado', 'Bicicleta', 'Deporte', '', '200000', '', '', '']];
+      ['p1', kh, 'Presupuesto', 'Comida', 'Comida', '', '300000', 'Tarjeta', 'Pendiente', ''],
+      ['p2', kh, 'Presupuesto', 'Transporte', 'Transporte', '', '40000', 'Linea de crédito BCI', 'Pendiente', ''],
+      ['p3', kh, 'Puntual', 'Regalo cumpleaños', 'Regalos', '', '25000', 'Tarjeta', 'Pendiente', ''],
+      ['p4', '', 'Postergado', 'Bicicleta', 'Deporte', '', '200000', 'Linea de crédito BCI', 'Pendiente', '']];
     case 'Metas': return [
-      ['ID', 'Nombre', 'Meta', 'Fecha objetivo', 'Aporte mensual', 'Acumulado inicial', 'Buscar', 'Activa'],
+      ['ID', 'Nombre', 'Objetivo', 'Fecha objetivo', 'Aporte mensual', 'Acumulado inicial', 'Buscar', 'Activa'],
       ['m1', 'Ahorro general', '3000000', '31/12/2027', '100000', '500000', '', 'Sí'],
       ['m2', 'Viaje', '1500000', '30/06/2027', '50000', '0', 'viaje', 'Sí']];
     case 'Cobros': var f5 = dd(haceDias(5)), f3 = dd(haceDias(3)); return [

@@ -284,11 +284,13 @@ function shCbElegir(id){
 }
 function cbMsgPersona(n){
   var P=cbPers(n)||{}, L=cbPendDe(n), nom=P.ap||n.split(' ')[0];
-  return {nom:nom, tel:cbTelNorm(P.tel), L:L, msg:'Hola '+nom+'! Te faltan '+L.map(function(p){ return pesos(cbFalta(p))+' de '+p.c.n.toLowerCase(); }).join(' y ')+' 🙌'};
+  return {nom:nom, tel:cbTelNorm(P.tel), L:L, msg:'Hola '+nom+'! Te faltan '+L.map(function(p){ return pesosReal(cbFalta(p))+' de '+p.c.n.toLowerCase(); }).join(' y ')+' 🙌'};
 }
+/* Texto del mensaje: en pantalla respeta el modo privado; lo que se envía o copia lleva la cifra real */
+function cbMsgDiv(m){ return '<div class="cb-msg" id="cbMsg" data-t="'+cbH(m)+'">'+cbH(ocTxt(m))+'</div>'; }
 function shCbRec(n){
   var R=cbMsgPersona(n), url='https://wa.me/'+(R.tel||'')+'?text='+encodeURIComponent(R.msg);
-  cbHoja(cbCab('Recordar a '+cbH(n),R.L.length>1?'Junta los '+R.L.length+' cobros que te debe.':'')+'<div class="cb-msg" id="cbMsg">'+cbH(R.msg)+'</div>'+
+  cbHoja(cbCab('Recordar a '+cbH(n),R.L.length>1?'Junta los '+R.L.length+' cobros que te debe.':'')+cbMsgDiv(R.msg)+
     (R.tel?'<a class="btn pri cb-w" target="_blank" rel="noopener" href="'+cbH(url)+'">Abrir chat con '+cbH(R.nom)+'</a>':
       '<div class="cb-acts"><a class="btn" style="flex:1" target="_blank" rel="noopener" href="'+cbH(url)+'">Elegir chat</a>'+
       (cbHayCtc()?'<button class="btn pri" style="flex:1" data-a="ctc" data-x="rec" data-y="'+cbH(n)+'">📇 Vincular contacto</button>':'<button class="btn pri" style="flex:1" data-a="pedit" data-x="'+cbH(n)+'">📱 Anotar su número</button>')+
@@ -297,8 +299,8 @@ function shCbRec(n){
 }
 function shCbRecGrupo(c){
   var pend=c.g.filter(function(p){ return !cbListo(p); }), nom=pend.filter(function(p){ return p.n; }).map(function(p){ var P=cbPers(p.n); return (P&&P.ap)||p.n; }), sn=pend.length-nom.length;
-  var msg='Hola! Para cerrar '+c.n.toLowerCase()+' faltan '+nom.join(', ')+(sn?(nom.length?' y ':'')+sn+' más':'')+(cbIguales(c)?' ('+pesos(c.g[0].toca)+' c/u)':'')+' 🙌';
-  cbHoja(cbCab('Recordar en el grupo','Un solo mensaje para pegar en el grupo de WhatsApp.')+'<div class="cb-msg" id="cbMsg">'+cbH(msg)+'</div>'+
+  var msg='Hola! Para cerrar '+c.n.toLowerCase()+' faltan '+nom.join(', ')+(sn?(nom.length?' y ':'')+sn+' más':'')+(cbIguales(c)?' ('+pesosReal(c.g[0].toca)+' c/u)':'')+' 🙌';
+  cbHoja(cbCab('Recordar en el grupo','Un solo mensaje para pegar en el grupo de WhatsApp.')+cbMsgDiv(msg)+
     '<a class="btn pri cb-w" target="_blank" rel="noopener" href="'+cbH('https://wa.me/?text='+encodeURIComponent(msg))+'">Elegir el grupo en WhatsApp</a>'+
     '<div class="cb-acts" style="margin-top:8px"><button class="btn" data-a="copiar">Copiar texto</button><button class="btn" style="flex:1" data-a="cerrar">Cerrar</button></div>');
 }
@@ -463,7 +465,7 @@ var CBA={
     return cbLote(pasos,'Ya no está asumido'); },
   rec:function(t,x){ var p=cbP(x); if(p&&p.n) shCbRec(p.n); },
   recGrupo:function(){ var c=cbM().porId[CB.sel]; if(c) shCbRecGrupo(c); },
-  copiar:function(t){ var tx=$('cbMsg').textContent; function sel(){ var r=document.createRange(); r.selectNodeContents($('cbMsg')); var s=getSelection(); s.removeAllRanges(); s.addRange(r); }
+  copiar:function(t){ var tx=$('cbMsg').getAttribute('data-t')||$('cbMsg').textContent; function sel(){ var r=document.createRange(); r.selectNodeContents($('cbMsg')); var s=getSelection(); s.removeAllRanges(); s.addRange(r); }
     try{ navigator.clipboard.writeText(tx).then(function(){ t.textContent='Copiado ✓'; },sel); }catch(e){ sel(); } },
   editp:function(t,x){ var c=x?cbP(x).c:cbM().porId[CB.sel]; if(c) shCbEditP(c,x?cbP(x):null); },
   okp:function(t,x){ var p=x?cbP(x):null, c=p?p.c:cbM().porId[CB.sel], nm=String($('cbPnom').value||'').replace(/\s+/g,' ').trim(), tc=cbMonto($('cbPtoca').value);

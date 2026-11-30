@@ -1,7 +1,7 @@
 /* Pestaña Movimientos: resumen, lista por día, calendario y gráfico de línea mensual. */
 /* ---------- Movimientos ---------- */
 function dDetalle(){
-  var q=$('q').value.trim().toLowerCase(), cta=$('cta').value, fte=$('fte').value, fcat=$('fcat').value, vtr=$('vtr').checked, glob=busquedaGlobal();
+  var q=sinT($('q').value.trim()), qn=/^\$?\s*\d[\d.,]*$/.test(q)?q.replace(/\D/g,''):'', cta=$('cta').value, fte=$('fte').value, fcat=$('fcat').value, vtr=$('vtr').checked, glob=busquedaGlobal();
   var base=glob?ALL:ALL.filter(function(o){ return o.k===clave; });
   var filas=base.filter(function(o){
     if(tipoDet!=='todo' && o.tipo!==tipoDet) return false;
@@ -9,7 +9,8 @@ function dDetalle(){
     if(fte && fuenteDe(o)!==fte) return false;
     if(fcat && o.cat!==fcat) return false;
     if(!vtr && o.tipo==='T') return false;
-    if(q){ var s=(o.cat+' '+o.sub+' '+o.nota+' '+o.m.desc+' '+o.cuenta+' '+(o.destino||'')).toLowerCase(); if(s.indexOf(q)<0) return false; }
+    if(q){ var s=sinT(o.cat+' '+o.sub+' '+o.nota+' '+o.m.desc+' '+o.cuenta+' '+(o.destino||''));  /* sin tildes; «5990» o «5.990» encuentra ese monto */
+      if(s.indexOf(q)<0 && !(qn && (String(Math.round(Math.abs(o.monto)))===qn || String(Math.round(Math.abs(o.m.importe||0)))===qn))) return false; }
     return true; });
   var t=totales(filas);
   $('resumen').innerHTML='';

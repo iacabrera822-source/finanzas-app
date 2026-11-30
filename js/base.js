@@ -31,7 +31,8 @@ function pct(a,b){ return b?Math.round(a/b*100)+'%':'—'; }
 function cifra(v){ return PRIV?OCU:fmtD.format(v); }
 function ocTxt(t){ return PRIV?String(t).replace(/(US|COL)?\$\s?\d[\d.,]*/g,function(x){ return x.replace(/\d[\d.,]*/,OCU); }):t; }
 var COLS_MONTO={'CLP':1,'Importe':1,'Tipo de cambio':1};
-function pesos(n){ if(PRIV) return '$'+OCU; return (n<0?'-':'')+'$'+fmt.format(Math.abs(Math.round(n))); }
+function pesosReal(n){ return (n<0?'-':'')+'$'+fmt.format(Math.abs(Math.round(n))); }  /* siempre la cifra: para textos que se envían (WhatsApp, copiar) */
+function pesos(n){ return PRIV?'$'+OCU:pesosReal(n); }
 function corto(n){ if(PRIV) return '$'+OCU; var a=Math.abs(n), s=n<0?'-':''; if(a>=1e6) return s+'$'+(a/1e6).toFixed(a>=1e7?0:1).replace('.',',')+'M'; if(a>=1e3) return s+'$'+Math.round(a/1e3)+'k'; return s+'$'+Math.round(a); }
 function esFin(s){ return /fintual/i.test(s||''); }
 function simb(m){ return m==='USD'?'US$ ':m==='EUR'?'€ ':m==='COP'?'COL$ ':'$ '; }

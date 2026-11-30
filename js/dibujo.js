@@ -82,7 +82,7 @@ function totDiaStd(l){
   var g=0, ii=0, r=[];
   l.forEach(function(o){ if(o.pend) return; if(o.tipo==='G') g+=o.monto; else if(o.tipo==='I') ii+=o.monto; });
   if(ii) r.push(['i','Ingresos '+pesos(ii)]);
-  if(g||!ii) r.push(['g','Gastos '+pesos(g)]);
+  if(g) r.push(['g','Gastos '+pesos(g)]);  /* día con solo traspasos o filas sin monto: sin «Gastos $0» */
   return r;
 }
 function pintarDias(host,lst,conAnio,limite,opt){
@@ -122,7 +122,7 @@ function chips(s,o,conCuenta){
 }
 function titulo(o){ return o.tipo==='T'?('Traspaso: '+o.origen+' → '+o.destino):(o.cat+(o.sub?' · '+o.sub:'')); }
 function montoTxt(o){
-  if(o.pend) return {t:simb(o.m.moneda)+cifra(Math.abs(o.m.importe||0)), c:'t'};
+  if(o.pend) return o.m.importe?{t:simb(o.m.moneda)+cifra(Math.abs(o.m.importe)), c:'t'}:{t:'Sin monto', c:'sm'};
   if(o.tipo==='G') return {t:(o.monto<0?'+':'-')+pesos(Math.abs(o.monto)), c:o.monto<0?'neg':'g'};
   if(o.tipo==='I') return {t:(o.monto<0?'-':'+')+pesos(Math.abs(o.monto)), c:'i'};
   return {t:pesos(Math.abs(o.monto)), c:'t'};
