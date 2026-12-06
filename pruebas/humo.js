@@ -78,6 +78,12 @@ function servidor() {
   var gasto = await page.$('#dias .rowc:not(.compra) .amt.g');
   if (gasto) { await gasto.click(); if (await clicPrimera('#fondo .acc button:nth-child(2):not([disabled])')) await anotar('dividir', '#fondo'); await cerrarFicha(); }
   await page.click('#prev'); await anotar('movimientos-mes-anterior', '#vdet'); await page.click('#next');
+  /* Filtro (embudo): mes, resumen y pestañas Ingresos / Gastos / Cuenta */
+  if (await clicPrimera('#bFil')) {
+    await anotar('filtro-movimientos', '#fondo');
+    if (await clicPrimera('#fondo .fil > .seg button:nth-child(3)')) await anotar('filtro-cuenta', '#fondo');
+    await cerrarFicha();
+  }
   await page.click('#fab'); await anotar('nuevo-movimiento', '#fondo'); await cerrarFicha();
 
   await page.click('#bnav button[data-v="est"]'); await anotar('estadisticas', '#vest');

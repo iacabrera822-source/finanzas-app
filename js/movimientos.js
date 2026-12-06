@@ -2,13 +2,10 @@
 /* ---------- Movimientos ---------- */
 var buscaAb=false, filtroAv=false;   /* 🔍 abierto · filtro «solo sin monto / sin pesos» (aviso amarillo) */
 function dDetalle(){
-  var q=sinT($('q').value.trim()), qn=/^\$?\s*\d[\d.,]*$/.test(q)?q.replace(/\D/g,''):'', cta=$('cta').value, fte=$('fte').value, fcat=$('fcat').value, vtr=$('vtr').checked, glob=busquedaGlobal();
+  var q=sinT($('q').value.trim()), qn=/^\$?\s*\d[\d.,]*$/.test(q)?q.replace(/\D/g,''):'', glob=busquedaGlobal();
   var base=glob?ALL:ALL.filter(function(o){ return o.k===clave; });
   function pasa(o){
-    if(cta && o.cuenta!==cta && o.destino!==cta) return false;
-    if(fte && fuenteDe(o)!==fte) return false;
-    if(fcat && o.cat!==fcat) return false;
-    if(!vtr && o.tipo==='T') return false;
+    if(!filPasa(o)) return false;    /* filtro del embudo (filAbrir) */
     if(q){ var s=sinT(o.cat+' '+o.sub+' '+o.nota+' '+o.m.desc+' '+o.cuenta+' '+(o.destino||'')+' '+(o.via||''));  /* sin tildes; «5990» o «5.990» encuentra ese monto */
       if(s.indexOf(q)<0 && !(qn && (String(Math.round(Math.abs(o.monto)))===qn || String(Math.round(Math.abs(o.m.importe||0)))===qn))) return false; }
     return true; }
@@ -34,6 +31,11 @@ function dDetalle(){
     ba.title='No suman a los totales. Toca para '+(filtroAv?'ver todos los movimientos':'ver solo esos');
     ba.addEventListener('click',function(){ filtroAv=!filtroAv; dibujar(); }); A.appendChild(ba);
   }
+  if(filActivo()){
+    var fc=el('div','filchip'), fb=el('button','avl on','Filtro: '+filTexto()); fb.type='button'; fb.addEventListener('click',filAbrir);
+    var fx=el('button','avl on','✕'); fx.type='button'; fx.setAttribute('aria-label','Quitar el filtro'); fx.addEventListener('click',function(){ filLimpiar(); dibujar(); });
+    fc.appendChild(fb); fc.appendChild(fx); A.appendChild(fc);
+  }
   if(mcIn||mcFuera) A.appendChild(el('div','note','Totales por mes contable'+(mcIn?': suman '+mcIn+' de otro mes':'')+(mcFuera?(mcIn?' y':':')+' no suman '+mcFuera+' que cuentan en otro':'')+'.'));
   if(A.dataset.extra) A.appendChild(el('div','note',A.dataset.extra));
   var sc=$('schart'); sc.innerHTML='';
@@ -45,8 +47,143 @@ function dDetalle(){
   pintarDias($('dias'),filas,glob,glob?LIM:0,{compras:filaCompra, vacio:function(){ return hayFiltros()?vacio('No hay movimientos con estos filtros.','Quitar filtros',quitarFiltros):vacio('No hay movimientos este mes.'); }});
 }
 /* Filtros de la pestaña Movimientos (búsqueda, tipo, cuenta, categoría, origen, traspasos, «sin monto / sin pesos») */
-function hayFiltros(){ return !!($('q').value.trim() || tipoDet!=='todo' || filtroAv || $('cta').value || $('fte').value || $('fcat').value || !$('vtr').checked); }
-function quitarFiltros(){ $('q').value=''; $('cta').value=''; $('fte').value=''; $('fcat').value=''; $('vtr').checked=true; tipoDet='todo'; filtroAv=false; dibujar(); }
+function hayFiltros(){ return !!($('q').value.trim() || tipoDet!=='todo' || filtroAv || filActivo()); }
+function quitarFiltros(){ $('q').value=''; filLimpiar(); tipoDet='todo'; filtroAv=false; dibujar(); }
+
+/* ---------- Filtro de Movimientos (como Registro Contable) ----------
+   Embudo del encabezado → hoja con el mes (‹ dic 2026 ›), resumen de lo filtrado (ingresos, gastos, balance; el anillo = % del total del mes)
+   y tres pestañas: Ingresos y Gastos (casillas por categoría y «Todas»; cada categoría se despliega en sus subcategorías) y Cuenta (casillas
+   por cuenta agrupadas como en Cuentas, y si mirar lo que entra, lo que sale o ambos). Abajo: traspasos y origen. Al cerrar, la lista y los
+   totales de Movimientos muestran solo lo filtrado; el filtro se mantiene al cambiar de mes hasta quitarlo (✕ o «Limpiar»).
+   FIL.I / FIL.G: null = todas · {cat:true | {sub:true}} = solo esas. FIL.ctas: null = todas · {cuenta:true}. */
+var FIL, FILV={tab:'G', abiertas:{}}, SINSUB='Sin subcategoría';
+function filLimpiar(){ FIL={I:null, G:null, ctas:null, dir:'ambas', fte:'', vtr:true}; }
+filLimpiar();
+function filActivo(){ return !!(FIL.I||FIL.G||FIL.ctas||FIL.fte||!FIL.vtr); }
+function filPasa(o){
+  if(FIL.fte && fuenteDe(o)!==FIL.fte) return false;
+  if(o.tipo==='T'){ if(!FIL.vtr || FIL.I || FIL.G) return false; }        /* un traspaso no es ingreso ni gasto: sale si se filtran categorías */
+  else { var s=FIL[o.tipo]; if(s){ var v=s[o.cat]; if(!v || (v!==true && !v[o.sub||SINSUB])) return false; } }
+  if(FIL.ctas){ var S=FIL.ctas, m=o.m, t=m.tipoRaw, sale=t!=='I' && !!S[m.cuenta], entra=t==='I'?!!S[m.cuenta]:(t==='T' && !!S[m.cat]);
+    if(FIL.dir==='sale'?!sale:FIL.dir==='entra'?!entra:!(sale||entra)) return false; }
+  return true;
+}
+function filNombres(o,n){ var k=Object.keys(o); return k.length?k.slice(0,n).join(', ')+(k.length>n?' +'+(k.length-n):''):'ninguna'; }
+function filTexto(){
+  var p=[];
+  if(FIL.G) p.push('gastos '+filNombres(FIL.G,2)); if(FIL.I) p.push('ingresos '+filNombres(FIL.I,2));
+  if(FIL.ctas) p.push(filNombres(FIL.ctas,2)+(FIL.dir==='sale'?' (lo que sale)':FIL.dir==='entra'?' (lo que entra)':''));
+  if(!FIL.vtr) p.push('sin traspasos'); if(FIL.fte) p.push('origen '+FIL.fte);
+  return p.join(' · ');
+}
+/* Categorías de un tipo en los últimos 12 meses (y las del mes a la vista); monto = el del mes, por mes contable como los totales */
+function filCats(t){
+  var desde=sumarMeses(clave,-12), C={};
+  ALL.forEach(function(o){ if(o.tipo!==t || (o.k<desde && o.mc!==clave)) return; var c=C[o.cat]=C[o.cat]||{n:o.cat, m:0, subs:{}}, sb=o.sub||SINSUB;
+    if(!(sb in c.subs)) c.subs[sb]=0; if(o.mc===clave && !o.pend){ c.m+=o.monto; c.subs[sb]+=o.monto; } });
+  return Object.keys(C).map(function(k){ return C[k]; }).sort(function(a,b){ return (b.m-a.m)||a.n.localeCompare(b.n); });
+}
+function filCtas(){
+  var vis={}, G=GRUPOS.map(function(g){ return {k:g[0], t:g[1], l:[]}; }), otras={k:'', t:'Otras', l:[]}, desde=sumarMeses(clave,-12);
+  SAL.forEach(function(a){ vis[a.n]=1; (G.filter(function(x){ return x.k===a.t; })[0]||otras).l.push(a.n); });
+  ALL.forEach(function(o){ if(o.k<desde) return; [o.m.cuenta, o.m.tipoRaw==='T'?o.m.cat:''].forEach(function(n){ if(n && !vis[n]){ vis[n]=1; otras.l.push(n); } }); });
+  otras.l.sort(); return G.concat([otras]).filter(function(g){ return g.l.length; });
+}
+/* Casillas: «Todas» = null; al quitar una se materializa la lista; si vuelven a estar todas, null otra vez */
+function filTodas(o,todas){ return todas.length && todas.every(function(k){ return o[k]===true; }) && Object.keys(o).length===todas.length; }
+function filTogCat(t,cats,c){
+  var n=cats.map(function(x){ return x.n; }), s=FIL[t]; if(!s){ s={}; n.forEach(function(k){ s[k]=true; }); }
+  if(s[c]) delete s[c]; else s[c]=true; FIL[t]=filTodas(s,n)?null:s;
+}
+function filTogSub(t,cats,c,sb){
+  var n=cats.map(function(x){ return x.n; }), subs=Object.keys(cats.filter(function(x){ return x.n===c; })[0].subs), s=FIL[t];
+  if(!s){ s={}; n.forEach(function(k){ s[k]=true; }); }
+  var v=s[c]; if(v===true){ v={}; subs.forEach(function(x){ v[x]=true; }); } else if(!v) v={};
+  if(v[sb]) delete v[sb]; else v[sb]=true;
+  if(!Object.keys(v).length) delete s[c]; else s[c]=subs.every(function(x){ return v[x]; })?true:v;
+  FIL[t]=filTodas(s,n)?null:s;
+}
+function filCasilla(txt,est,fn,cls,monto){
+  var r=el('label','fchk'+(cls?' '+cls:'')), i=document.createElement('input'); i.type='checkbox';
+  i.checked=est===true||est==='si'; i.indeterminate=est==='parte'; i.addEventListener('change',fn); r.appendChild(i);
+  r.appendChild(el('span','n',txt)); if(monto) r.appendChild(el('span','m',pesos(monto))); return r;
+}
+function anillo(p,color){
+  var r=14, c=2*Math.PI*r, s=sv('svg',{viewBox:'0 0 36 36',width:22,height:22,'aria-hidden':'true'});
+  s.appendChild(sv('circle',{cx:18,cy:18,r:r,fill:'none',stroke:'var(--line)','stroke-width':4}));
+  if(p>0) s.appendChild(sv('circle',{cx:18,cy:18,r:r,fill:'none',stroke:color,'stroke-width':4,'stroke-linecap':'round','stroke-dasharray':(c*Math.min(1,p))+' '+c,transform:'rotate(-90 18 18)'}));
+  return s;
+}
+function filAbrir(){
+  if(CAPAS.length) return;
+  var box=hojaBase('Filtrar movimientos','La lista y los totales de Movimientos muestran solo lo que marques'), cuerpo=el('div','fil'); box.appendChild(cuerpo);
+  var acc=el('div','acc'), bl=el('button','btn','Limpiar'), bv=el('button','btn pri','Ver'); acc.style.gridTemplateColumns='1fr 2fr';
+  bl.addEventListener('click',function(){ filLimpiar(); cambio(); }); bv.addEventListener('click',atras);
+  acc.appendChild(bl); acc.appendChild(bv); box.appendChild(acc); fijarPie(acc);
+  function cambio(){ dibujar(); pintar(); }
+  function pintar(){
+    var y=cuerpo.closest('.ficha'), sc=y?y.scrollTop:0; cuerpo.innerHTML='';
+    if(!busquedaGlobal()){
+      var ks=claves(), i=ks.indexOf(clave), mb=el('div','fil-mes'), bp=el('button','btn mesb','‹'), bn=el('button','btn mesb','›');
+      bp.setAttribute('aria-label','Mes anterior'); bn.setAttribute('aria-label','Mes siguiente'); bp.disabled=!(i<ks.length-1); bn.disabled=!(i>0);
+      bp.addEventListener('click',function(){ mesIr(-1); pintar(); }); bn.addEventListener('click',function(){ mesIr(1); pintar(); });
+      mb.appendChild(bp); mb.appendChild(el('b',null,nombre(clave))); mb.appendChild(bn); cuerpo.appendChild(mb);
+    }
+    var a={I:0,G:0}, f={I:0,G:0}, nl=0;
+    ALL.forEach(function(o){ if(o.k===clave && filPasa(o)) nl++; if(o.mc!==clave || o.pend || (o.tipo!=='I' && o.tipo!=='G')) return; a[o.tipo]+=o.monto; if(filPasa(o)) f[o.tipo]+=o.monto; });
+    var rs=el('div','fil-res');
+    [['Ingresos',f.I,a.I,'var(--ingreso)','i'],['Gastos',f.G,a.G,'var(--gasto)','g']].forEach(function(x){
+      var t=el('div','tile'), pc=x[2]?x[1]/x[2]:0; t.appendChild(anillo(pc,x[3])); t.title=Math.round(pc*100)+'% de los '+x[0].toLowerCase()+' del mes';
+      t.appendChild(el('div','k',x[0])); t.appendChild(el('div','v '+x[4],pesos(x[1]))); rs.appendChild(t); });
+    var tb=el('div','tile'); tb.appendChild(el('div','k','Balance')); tb.appendChild(el('div','v',pesos(f.I-f.G))); rs.appendChild(tb);
+    cuerpo.appendChild(rs);
+    bv.textContent=busquedaGlobal()?'Ver resultados':'Ver '+nl.toLocaleString('es-CL')+' movimiento'+(nl===1?'':'s');
+    var seg=el('div','seg full'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Qué filtrar');
+    [['I','Ingresos'],['G','Gastos'],['C','Cuenta']].forEach(function(x){
+      var on=FILV.tab===x[0], b=el('button',null,x[1]+((x[0]==='C'?FIL.ctas:FIL[x[0]])?' •':'')); b.type='button'; b.setAttribute('aria-pressed',on);
+      b.addEventListener('click',function(){ FILV.tab=x[0]; pintar(); }); seg.appendChild(b); });
+    cuerpo.appendChild(seg);
+    var L=el('div','fil-l'); cuerpo.appendChild(L);
+    if(FILV.tab!=='C'){
+      var t=FILV.tab, cats=filCats(t);
+      if(!cats.length) L.appendChild(el('div','ayuda','No hay '+(t==='I'?'ingresos':'gastos')+' en los últimos 12 meses.'));
+      else L.appendChild(filCasilla('Todas',!FIL[t]?'si':Object.keys(FIL[t]).length?'parte':'no',function(){ FIL[t]=FIL[t]?null:{}; cambio(); },'ftod'));
+      cats.forEach(function(c){
+        var subs=Object.keys(c.subs), ab=!!FILV.abiertas[t+c.n], st=!FIL[t]?'si':!FIL[t][c.n]?'no':FIL[t][c.n]===true?'si':'parte';
+        var r=filCasilla(c.n,st,function(){ filTogCat(t,cats,c.n); cambio(); },null,c.m);
+        if(subs.length>1 || (subs.length===1 && subs[0]!==SINSUB)){
+          var ex=el('button','btn exp',ab?'▴':'▾'); ex.type='button'; ex.setAttribute('aria-expanded',ab); ex.setAttribute('aria-label',(ab?'Ocultar':'Ver')+' subcategorías de '+c.n);
+          ex.addEventListener('click',function(e){ e.preventDefault(); FILV.abiertas[t+c.n]=!ab; pintar(); }); r.appendChild(ex);
+        }
+        L.appendChild(r);
+        if(ab) subs.sort(function(x,y){ return (c.subs[y]-c.subs[x])||(x===SINSUB?1:y===SINSUB?-1:x.localeCompare(y)); }).forEach(function(sb){
+          var v=FIL[t]&&FIL[t][c.n], on=!FIL[t] || v===true || !!(v && v[sb]);
+          L.appendChild(filCasilla(sb,on,function(){ filTogSub(t,cats,c.n,sb); cambio(); },'fsub',c.subs[sb])); });
+      });
+    } else {
+      var dir=el('div','seg full'); dir.setAttribute('role','group'); dir.setAttribute('aria-label','Qué mirar de las cuentas');
+      [['ambas','Entra y sale'],['entra','Lo que entra'],['sale','Lo que sale']].forEach(function(x){
+        var b=el('button',null,x[1]); b.type='button'; b.setAttribute('aria-pressed',FIL.dir===x[0]); b.addEventListener('click',function(){ FIL.dir=x[0]; cambio(); }); dir.appendChild(b); });
+      L.appendChild(dir);
+      var grs=filCtas(), todas=[]; grs.forEach(function(g){ todas=todas.concat(g.l); });
+      function togCtas(lst,on){ var s=FIL.ctas; if(!s){ s={}; todas.forEach(function(k){ s[k]=true; }); } lst.forEach(function(k){ if(on) s[k]=true; else delete s[k]; }); FIL.ctas=filTodas(s,todas)?null:s; cambio(); }
+      L.appendChild(filCasilla('Todas',!FIL.ctas?'si':Object.keys(FIL.ctas).length?'parte':'no',function(){ FIL.ctas=FIL.ctas?null:{}; cambio(); },'ftod'));
+      grs.forEach(function(g){
+        var n=g.l.filter(function(k){ return !FIL.ctas || FIL.ctas[k]; }).length;
+        L.appendChild(filCasilla(g.t,n===g.l.length?'si':n?'parte':'no',function(){ togCtas(g.l,n!==g.l.length); },'fgrp'));
+        g.l.forEach(function(k){ L.appendChild(filCasilla(k,!FIL.ctas || !!FIL.ctas[k],function(){ togCtas([k],!(!FIL.ctas || FIL.ctas[k])); },'fsub')); });
+      });
+    }
+    var mas=el('div','fil-mas'); mas.appendChild(el('div','fil-gt','Más'));
+    mas.appendChild(filCasilla('Incluir traspasos entre tus cuentas'+((FIL.I||FIL.G)?' (no se ven al filtrar categorías)':''),FIL.vtr,function(){ FIL.vtr=!FIL.vtr; cambio(); }));
+    var fs={}; ALL.forEach(function(o){ var k=fuenteDe(o); fs[k]=(fs[k]||0)+1; });
+    var sf=document.createElement('select'); sf.setAttribute('aria-label','Origen'); sf.appendChild(new Option('Cualquier origen',''));
+    Object.keys(fs).sort(function(x,y){ return fs[y]-fs[x]; }).forEach(function(k){ sf.appendChild(new Option(k+' ('+fs[k].toLocaleString('es-CL')+')',k)); });
+    sf.value=FIL.fte; sf.addEventListener('change',function(){ FIL.fte=sf.value; cambio(); }); mas.appendChild(sf); cuerpo.appendChild(mas);
+    if(y) y.scrollTop=sc;
+  }
+  pintar();
+}
 var vistaDet='lista', diaSel=null;
 function calendario(host,filas){
   host.innerHTML='';

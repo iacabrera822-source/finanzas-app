@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=29">
+<link rel="stylesheet" href="app.css?v=30">
 </head>
 <body>
 <div class="wrap">
@@ -20,6 +20,7 @@
       <div class="ti"><h1 id="titulo">Cargando</h1><span id="tSub" hidden></span></div>
       <button class="btn mesb" id="next" aria-label="Siguiente">›</button>
       <button class="btn ico" id="bBus" type="button" aria-expanded="false" aria-controls="filtros" aria-label="Buscar y filtrar" hidden>🔍</button>
+      <button class="btn ico" id="bFil" type="button" aria-label="Filtrar" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg></button>
       <button class="btn ico" id="bCal" type="button" aria-pressed="false" aria-label="Ver calendario" hidden>📅</button>
     </div>
     <div id="estRango" class="erng" hidden>
@@ -30,13 +31,6 @@
     </div>
     <div class="filters" id="filtros" hidden>
       <input type="search" id="q" placeholder="Buscar nota, categoría o comercio" aria-label="Buscar">
-      <button class="btn" id="fBtn" aria-expanded="false" aria-controls="fMas">Filtros</button>
-      <div class="fmas" id="fMas">
-      <select id="cta" aria-label="Filtrar por cuenta"><option value="">Todas las cuentas</option></select>
-      <select id="fcat" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option></select>
-      <select id="fte" aria-label="Filtrar por origen"><option value="">Cualquier origen</option></select>
-      <label><input type="checkbox" id="vtr" checked> Traspasos</label>
-      </div>
       <label id="lglob" hidden><input type="checkbox" id="glob" checked> Buscar en todos los meses</label>
     </div>
   </header>
@@ -109,24 +103,24 @@
 <div class="fondo" id="fondo" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/base.js?v=29"></script>
-<script src="js/conexion.js?v=29"></script>
-<script src="js/dibujo.js?v=29"></script>
-<script src="js/movimientos.js?v=29"></script>
-<script src="js/estadisticas.js?v=29"></script>
-<script src="js/cuentas.js?v=29"></script>
-<script src="js/cuentas-ficha.js?v=29"></script>
-<script src="js/plan-calculo.js?v=29"></script>
-<script src="js/plan-vista.js?v=29"></script>
-<script src="js/escritura.js?v=29"></script>
-<script src="js/plan-formularios.js?v=29"></script>
-<script src="js/movimiento-editar.js?v=29"></script>
-<script src="js/pendientes.js?v=29"></script>
-<script src="js/cobros.js?v=29"></script>
-<script src="js/partes.js?v=29"></script>
-<script src="js/ficha.js?v=29"></script>
-<script src="js/mes-contable.js?v=29"></script>
-<script src="js/navegacion.js?v=29"></script>
-<script src="js/inicio.js?v=29"></script>
+<script src="js/base.js?v=30"></script>
+<script src="js/conexion.js?v=30"></script>
+<script src="js/dibujo.js?v=30"></script>
+<script src="js/movimientos.js?v=30"></script>
+<script src="js/estadisticas.js?v=30"></script>
+<script src="js/cuentas.js?v=30"></script>
+<script src="js/cuentas-ficha.js?v=30"></script>
+<script src="js/plan-calculo.js?v=30"></script>
+<script src="js/plan-vista.js?v=30"></script>
+<script src="js/escritura.js?v=30"></script>
+<script src="js/plan-formularios.js?v=30"></script>
+<script src="js/movimiento-editar.js?v=30"></script>
+<script src="js/pendientes.js?v=30"></script>
+<script src="js/cobros.js?v=30"></script>
+<script src="js/partes.js?v=30"></script>
+<script src="js/ficha.js?v=30"></script>
+<script src="js/mes-contable.js?v=30"></script>
+<script src="js/navegacion.js?v=30"></script>
+<script src="js/inicio.js?v=30"></script>
 </body>
 </html>

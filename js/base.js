@@ -94,18 +94,6 @@ function fuenteDe(o){ var f=o.m.fuente||''; if(!f) return 'Money Manager (antigu
 function cargar(movs, avisos){
   ALL=movs.map(clasificar).sort(function(a,b){ return a.fecha<b.fecha?1:a.fecha>b.fecha?-1:0; });
   _meses=null;
-  var fs={}; ALL.forEach(function(o){ fs[fuenteDe(o)]=(fs[fuenteDe(o)]||0)+1; });
-  var sf=$('fte'), pf=sf.value; sf.length=1;
-  Object.keys(fs).sort(function(a,b){ return fs[b]-fs[a]; }).forEach(function(f){ var op=document.createElement('option'); op.value=f; op.textContent=f+' ('+fs[f].toLocaleString('es-CL')+')'; sf.appendChild(op); });
-  sf.value=pf;
-  var fc={}; ALL.forEach(function(o){ if(o.tipo!=='T') fc[o.cat]=(fc[o.cat]||0)+1; });
-  var sc2=$('fcat'), pc=sc2.value; sc2.length=1;
-  Object.keys(fc).sort(function(a,b){ return a.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/,'').localeCompare(b.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/,'')); }).forEach(function(c){ var op=document.createElement('option'); op.value=c; op.textContent=c; sc2.appendChild(op); });
-  sc2.value=pc;
-  var cs={}; ALL.forEach(function(o){ if(o.cuenta) cs[o.cuenta]=1; });
-  var sel=$('cta'), prev=sel.value; sel.length=1;
-  Object.keys(cs).sort().forEach(function(c){ var op=document.createElement('option'); op.value=c; op.textContent=c; sel.appendChild(op); });
-  sel.value=prev;
   if(!listo){
     var h=(location.hash||'').replace('#','').split('/');
     if(VISTAS.indexOf(h[0])>=0) vista=h[0];

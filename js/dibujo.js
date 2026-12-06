@@ -61,6 +61,9 @@ function pintarBarraMes(){
   $('prev').style.visibility=$('next').style.visibility=BM.fijo?'hidden':'';
   $('prev').disabled=!BM.pv; $('next').disabled=!BM.nx;
   flechasMes(BM.pv?BM.a:'',BM.nx?BM.b:'');
+  /* si no cabe (p. ej. Movimientos con 🔍, filtro y 📅): «Diciembre 2026» → «Dic 2026» */
+  t.removeAttribute('aria-label');
+  if(t.scrollWidth>t.clientWidth+1){ var c=BM.t.replace(/^(\S{3})\S+ (\d{4})$/,'$1 $2'); if(c!==BM.t){ t.textContent=c; t.setAttribute('aria-label',BM.t); } }
 }
 function mesIr(d){ if(!BM || BM.fijo || !(d<0?BM.pv:BM.nx)) return false; BM.mover(d); diaSel=null; dibujar(); window.scrollTo(0,0); return true; }
 function busquedaGlobal(){ return vista==='det' && $('q').value.trim()!=='' && $('glob').checked; }
@@ -74,10 +77,10 @@ function dibujar(){
   BM=null;
   /* 🔍 despliega buscador y filtros; 📅 alterna lista/calendario. Solo en Movimientos. */
   $('filtros').hidden=!det || !buscaAb;
-  $('bBus').hidden=!det; $('bCal').hidden=!det || glob;
-  var nf=($('cta').value?1:0)+($('fte').value?1:0)+($('fcat').value?1:0)+($('vtr').checked?0:1); $('fBtn').textContent=nf?'Filtros ('+nf+')':'Filtros'; $('fBtn').classList.toggle('act',!!nf);
-  $('bBus').setAttribute('aria-expanded',buscaAb); $('bBus').classList.toggle('punto',!buscaAb && !!(nf || $('q').value.trim()));
-  $('bBus').setAttribute('aria-label',buscaAb?'Cerrar buscador':'Buscar y filtrar'+((nf||$('q').value.trim())?' (hay filtros activos)':''));
+  $('bBus').hidden=!det; $('bCal').hidden=!det || glob; $('bFil').hidden=!det;
+  var nf=filActivo(); $('bFil').classList.toggle('punto',nf); $('bFil').setAttribute('aria-label',nf?'Filtrar (hay un filtro puesto)':'Filtrar');
+  $('bBus').setAttribute('aria-expanded',buscaAb); $('bBus').classList.toggle('punto',!buscaAb && !!$('q').value.trim());
+  $('bBus').setAttribute('aria-label',buscaAb?'Cerrar buscador':'Buscar'+($('q').value.trim()?' (hay una búsqueda puesta)':''));
   $('bCal').setAttribute('aria-pressed',vistaDet==='cal'); $('bCal').setAttribute('aria-label',vistaDet==='cal'?'Ver como lista':'Ver calendario');
   $('estRango').hidden=vista!=='est'; $('foot').hidden=vista!=='det';
   $('lglob').hidden=!(vista==='det' && $('q').value.trim()!=='');
