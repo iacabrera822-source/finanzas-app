@@ -2,7 +2,7 @@
    Movimientos, Cuentas y saldos siguen en la fecha real. A mano: «Cuenta en» de la ficha (y un segundo paso: ¿solo este o regla?).
    Reglas: hoja «Plan», Tipo «Regla mes» (mismo formato que bot/src/MesContable.js: Nombre = texto, Categoría, Subcategoría,
    Monto = día, Medio «siguiente» (desde ese día) / «anterior» (hasta ese día), Estado). El bot las aplica a lo nuevo; aquí se
-   crean, editan y borran (Estadísticas › ⚙️ y Plan › Fijos) y se aplican a lo ya registrado desde que existe el bot (no a Money Manager). */
+   crean, editan y borran (Estadísticas › «+ Regla» y Plan › Fijos) y se aplican a lo ya registrado desde que existe el bot (no a Money Manager). */
 var REGLA_MES='Regla mes', MC_MAX=60;
 function mcNorm(s){ return sinT(s).replace(/\s+/g,' ').trim(); }
 function mcNombreMes(K){ return MESES[+K.slice(5,7)-1]+(K.slice(0,4)!==FHOY.slice(0,4)?' '+K.slice(0,4):''); }
@@ -35,7 +35,7 @@ function mesAlEditar(m,v){
   return mesPorReglas({fecha:v[0], cat:v[2], sub:v[3], desc:v[7], nota:v[4]});
 }
 function textoRegla(r){
-  var q=[]; if(r.p['Categoría']) q.push(r.p['Categoría']+(r.p['Subcategoría']?' › '+r.p['Subcategoría']:'')); if(r.p.Nombre) q.push('que diga «'+r.p.Nombre+'»');
+  var q=[]; if(r.p['Categoría']) q.push(r.p['Categoría']+(r.p['Subcategoría']?' › '+r.p['Subcategoría']:'')); if(r.p.Nombre) q.push('solo si dice «'+r.p.Nombre+'»');
   return q.join(' · ')+(r.dir>0?' · desde el día ':' · hasta el día ')+r.dia+' → mes '+(r.dir>0?'siguiente':'anterior');
 }
 /* Ya registrados (desde que existe el bot) que calzan y siguen en su mes; y los que la regla movió */
@@ -76,7 +76,7 @@ function mcElegir(o,K,bt){
       abrirReglaMes(ya?ya.p:null,{o:o, K:K, pre:ya?{dia:dir>0?Math.min(ya.dia,d):Math.max(ya.dia,d)}:{cat:o.m.cat, sub:'', txt:'', dia:d, dir:dir}}); }]]);
   fijarPie(acc);
 }
-/* ---------- Lista de reglas (Estadísticas › ⚙️ y Plan › Fijos) ---------- */
+/* ---------- Lista de reglas (Estadísticas › «+ Regla» y Plan › Fijos) ---------- */
 function btnReglasMes(host){
   var n=reglasMes().length, b=el('button','btn link mcbtn','⚙️ Mes contable'+(n?' · '+n+' regla'+(n>1?'s':''):'')); b.type='button';
   b.setAttribute('aria-label','Mes contable: reglas para que un movimiento cuente en otro mes'); b.addEventListener('click',abrirReglasMes); host.appendChild(b); return b;
@@ -128,8 +128,8 @@ function abrirReglaMes(p,opt){
     if(V.sub && cat.value===V.cat && s.indexOf(V.sub)<0) s.unshift(V.sub);
     opciones(sub,[['','(todas)']].concat(s.map(function(k){ return [k,k]; })),cat.value===V.cat?V.sub:''); sub.disabled=!s.length; }
   pintarSubs();
-  var txt=campo(box,'Que diga (opcional)','text',V.txt,'p. ej. arriendo'); txt.maxLength=40; txt.autocomplete='off';
-  txt.parentNode.appendChild(el('span','ayudac','En la nota o en la descripción del banco.'));
+  var txt=campo(box,'Solo si el texto dice (opcional)','text',V.txt,'vacío = toda la categoría'); txt.maxLength=40; txt.autocomplete='off';
+  txt.parentNode.appendChild(el('span','ayudac','Filtra por la nota o la descripción del banco. No es el nombre de la regla: si lo llenas, solo calzan los que digan eso.'));
   var dw=el('div','creal'); dw.appendChild(el('span',null,'Cuenta en')); box.appendChild(dw);
   var seg=el('div','seg full'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Cuenta en'); dw.appendChild(seg);
   [[1,'Mes siguiente'],[-1,'Mes anterior']].forEach(function(x){ var b=el('button',null,x[1]); b.type='button'; b.dataset.d=x[0]; seg.appendChild(b);

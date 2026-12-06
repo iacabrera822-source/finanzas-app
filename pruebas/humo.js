@@ -55,7 +55,7 @@ function servidor() {
     }, sel);
     await foto(nombre);
     /* el «+» solo donde agregar es natural (regla 1 del plan UX) */
-    var conMas = /^(movimientos.*|modo-privado|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas)$/.test(nombre);
+    var conMas = /^(movimientos.*|modo-privado|estadisticas|estadisticas-ingresos|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas)$/.test(nombre);
     if (!(await page.isVisible('#fondo')) && (await page.isVisible('#fab')) !== conMas) errores.push((conMas ? 'no se ve' : 'sobra') + ' el «+» en ' + nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
@@ -84,11 +84,11 @@ function servidor() {
   if (await clicPrimera('#lista .lrow')) { await anotar('estadisticas-categoria', '#vest'); await page.click('#vBtn'); }
   await page.click('#estSeg button[data-t="I"]'); await anotar('estadisticas-ingresos', '#vest');
   /* Mes contable (grupo 8): ⚙️ con sus reglas, una regla, y la etiqueta «↪» en el detalle de una categoría movida */
-  if (await clicPrimera('#estMc .mcbtn')) {
+  if (await clicPrimera('#fab.on')) {
     await anotar('mes-contable-reglas', '#fondo');
     if (await clicPrimera('#fondo .mcrow')) await anotar('regla-mes', '#fondo');
     await cerrarFicha(); await cerrarFicha();
-  } else errores.push('no está «⚙️ Mes contable» en Estadísticas');
+  } else errores.push('no está «+ Regla» (mes contable) en Estadísticas');
   var bonos = await page.$('#lista .lrow:has-text("Bonos")');
   if (bonos) { await bonos.click(); if (!(await page.$('#dDias .chip.mc'))) errores.push('no se ve la etiqueta «↪» del mes contable en Estadísticas'); await page.click('#vBtn'); }
   else errores.push('no está «Bonos» en Estadísticas › Ingresos (mes contable)');

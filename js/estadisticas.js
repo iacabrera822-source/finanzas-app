@@ -4,7 +4,7 @@ function delRango(){ var S={}; estMeses().forEach(function(k){ S[k]=1; }); retur
 function dEstad(){
   $('estMain').hidden=!!estCat; $('estDet').hidden=!estCat;
   if(estCat){ dEstDet(); return; }
-  var fs=delRango(), em=$('estMc'); em.innerHTML=''; btnReglasMes(em);   /* ⚙️ Mes contable (mes-contable.js) */
+  var fs=delRango();
   var tot={G:0,I:0}, por={G:{},I:{}};
   fs.forEach(function(o){ if(o.tipo==='T') return; tot[o.tipo]+=o.monto; por[o.tipo][o.cat]=(por[o.tipo][o.cat]||0)+o.monto; });
   var bs=$('estSeg').children; bs[0].textContent='Gastos '+pesos(tot.G); bs[1].textContent='Ingresos '+pesos(tot.I);

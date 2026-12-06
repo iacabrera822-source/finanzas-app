@@ -587,7 +587,7 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .chip.mc{border-color:var(--accent);color:var(--accent);font-weight:600}
 .ficha dd .mcseg{display:inline-flex;margin:0 0 4px}
 .ficha dd .mcseg button{min-height:36px;padding:4px 12px}
-.mcpie{padding:10px 0;text-align:center}
+.mcpie{padding:8px 0 0;text-align:right}
 .mcp{font-size:13.5px;margin:10px 0;color:var(--ink)}
 .mcsug{display:flex;flex-direction:column;gap:8px}
 .mcsug .btn{white-space:normal}
