@@ -79,7 +79,7 @@ function abrirPresup(x,M){
   var mon=campo(box,'Tope para '+mesCorto(M),'number',Math.round(x.monto)); mon.parentNode.classList.add('big');
   box.appendChild(el('h2',null,'Gastos de '+mesCorto(M)+' ('+x.movs.length+')'));
   var l=el('div','lcard');
-  x.movs.slice().sort(function(a,b){ return a.fecha<b.fecha?1:-1; }).forEach(function(o){ l.appendChild(fila(o)); });
+  x.movs.slice().sort(function(a,b){ return a.fecha<b.fecha?1:-1; }).forEach(function(o){ l.appendChild(fila(o,{fecha:true})); });
   if(!x.movs.length) l.appendChild(el('div','empty','Todavía no hay gastos en '+nom+' este mes.'));
   box.appendChild(l);
   var ab=el('div','acc-borrar'), q=el('button','btn peligro-borde','Quitar tope'); q.type='button';

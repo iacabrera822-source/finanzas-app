@@ -107,7 +107,9 @@ function vacio(txt,accionTxt,fn){
 function confirmarCambio(titulo,lineas,ok,pie,op){
   op=op||{}; var etq=op.etiqueta||'Confirmar', sobre=CAPAS.length>0;
   var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
-  box.appendChild(el('div','asa')); box.appendChild(el('div','ftit',titulo));
+  box.appendChild(el('div','asa'));
+  var fh=el('div','fh'), xx=el('div','x'), cx=el('button','btn','✕'); xx.appendChild(el('div','ftit',titulo)); cx.setAttribute('aria-label','Cerrar'); cx.addEventListener('click',atras);
+  fh.appendChild(xx); fh.appendChild(cx); box.appendChild(fh);   /* el mismo encabezado de todos los paneles: título y ✕ */
   var ul=el('div','prev'); lineas.forEach(function(l){ ul.appendChild(el('div',null,l)); }); box.appendChild(ul);
   box.appendChild(el('div','pie2',pie||PIE_DESHACER));
   var pa=el('div'), er=el('div','err-acc'); er.setAttribute('role','alert'); er.hidden=true; pa.appendChild(er);
@@ -128,26 +130,34 @@ function cambiarItem(x,cambios,titulo,detalle){
   Object.keys(cambios).forEach(function(k){ despues[PLAN_COLS.indexOf(k)]=cambios[k]; });
   confirmarCambio(titulo,detalle,function(){ return escribirPlan([{id:x.p.ID, antes:antes, despues:despues}],[],titulo); });
 }
-/* Buscador de movimientos para asociar: sin texto muestra este mes y el anterior; con texto, todos los meses */
-function selectorMov(box,filtro,mes,onPick){
-  var mAnt=sumarMeses(mes,-1);
-  box.appendChild(el('div','ffec','Se muestran '+nombre(mes).split(' ')[0]+' y '+nombre(mAnt).split(' ')[0]+'. Escribe para buscar en todos los meses (nota, comercio, categoría, subcategoría, cuenta o monto).'));
-  var q=document.createElement('input'); q.type='search'; q.placeholder='Buscar'; q.style.width='100%'; q.style.marginTop='6px'; box.appendChild(q);
-  var lista=el('div','lcard'); lista.style.marginTop='8px'; box.appendChild(lista);
-  var todos=ALL.filter(function(o){ return o.fecha<=FHOY && filtro(o); });
+/* El buscador de movimientos, el único de la app (regla 6 del plan UX): para elegir un movimiento que ya existe.
+   Sin texto muestra opt.inicial(todos) (por defecto, opt.mes y el anterior); al escribir busca en todos los meses por nota, comercio,
+   categoría, subcategoría, cuenta o monto (con o sin puntos). Las filas son las de siempre, agrupadas por día.
+   opt: filtro(o) o lista (los elegibles), inicial, mes, ayuda, vacio, max, onPick(o), sel() → id elegido, marca(o) → etiqueta, texto */
+function buscadorMov(box,opt){
+  var mes=opt.mes||KHOY, mAnt=sumarMeses(mes,-1);
+  box.appendChild(el('div','ffec',opt.ayuda||('Se muestran '+nombre(mes).split(' ')[0]+' y '+nombre(mAnt).split(' ')[0]+'. Escribe para buscar en todos los meses (nota, comercio, categoría, cuenta o monto).')));
+  var q=document.createElement('input'); q.type='search'; q.className='bmov-q'; q.placeholder='Buscar'; q.autocomplete='off'; q.setAttribute('aria-label','Buscar movimiento'); q.value=opt.texto||''; box.appendChild(q);
+  var lista=el('div','bmov'); box.appendChild(lista);
+  var todos=(opt.lista||ALL).filter(function(o){ return o.fecha<=FHOY && (!opt.filtro || opt.filtro(o)); });
   function pintar(){
-    lista.innerHTML=''; var t=sinT(q.value.trim()), n=0;
-    (t?todos:todos.filter(function(o){ return o.k===mes || o.k===mAnt; })).forEach(function(o){
-      if(t && (textoMov(o)+' '+sinT(o.cat+' '+o.sub+' '+o.cuenta)+' '+Math.abs(Math.round(o.monto))).indexOf(t)<0) return; if(++n>80) return;
-      var r=el('div','row rowc'), tt=el('div','t'); tt.appendChild(el('b',null,ocTxt(o.nota||o.cat)));
-      tt.appendChild(el('div','sub',o.cat+(o.sub?' · '+o.sub:'')+' · '+o.cuenta+' · '+fechaCorta(o.fecha)+(o.k!==mes?' '+o.fecha.slice(0,4):''))); r.appendChild(tt);
-      r.appendChild(el('div','amt'+(o.monto<0?' neg':''),pesos(o.monto))); r.tabIndex=0;
-      r.addEventListener('click',function(){ onPick(o); });
-      lista.appendChild(r);
-    });
-    if(!n) lista.appendChild(el('div','empty','No hay movimientos que calcen.'));
+    var t=sinT(q.value.trim()), tn=t.replace(/[.$\s]/g,''), L;
+    if(!t) L=opt.inicial?opt.inicial(todos):todos.filter(function(o){ return o.k===mes || o.k===mAnt; });
+    else L=todos.filter(function(o){ return (textoMov(o)+' '+sinT(o.cat+' '+o.sub+' '+o.cuenta)).indexOf(t)>=0 || (/^\d+$/.test(tn) && String(Math.abs(Math.round(o.monto))).indexOf(tn)>=0); });
+    L=L.slice(0,opt.max||80);
+    var y=FHOY.slice(0,4), sel=opt.sel?opt.sel():null;
+    pintarDias(lista,L,L.some(function(o){ return o.fecha.slice(0,4)!==y; }),0,{
+      totDia:function(){ return []; },
+      vacio:function(){ return vacio(t?'No hay movimientos que calcen.':(opt.vacio||'No hay movimientos recientes. Escribe para buscar en todos.')); },
+      fila:function(o){
+        var r=fila(o,{clic:opt.onPick}), mk=opt.marca&&opt.marca(o);
+        if(mk){ var s=r.querySelector('.sub'); if(!s){ s=el('div','sub'); r.firstChild.appendChild(s); } s.appendChild(el('span','chip ok',mk)); }
+        if(opt.sel){ r.setAttribute('aria-pressed',o.m.id===sel); if(o.m.id===sel) r.classList.add('sel'); }
+        return r;
+      }});
   }
-  q.addEventListener('input',pintar); pintar();
+  q.addEventListener('input',function(){ if(opt.onTexto) opt.onTexto(q.value); pintar(); }); pintar();
+  return q;
 }
 /* Campo «monto real» (opcional): para cuando lo que costó no es el movimiento completo o no hay movimiento */
 function campoReal(box,valor,ayuda,etq){
@@ -180,12 +190,12 @@ function abrirItem(x,R){
   botones(box,b);
   bloqueEditar(box,x.p,true);
   var as=plegable(box,'Asociar a otro movimiento');
-  selectorMov(as,cobro?R.esMovCobro:R.esMovPunt,x.p.Mes,function(o){
+  buscadorMov(as,{filtro:cobro?R.esMovCobro:R.esMovPunt, mes:x.p.Mes, onPick:function(o){
     var r=leerReal(ir);
     cambiarItem(x,{Estado:'Hecho', Nota:notaCon(x.p.Nota,{mov:claveMov(o), real:r})},x.p.Nombre+': asociado',
       ['Asociar a: '+(o.nota||o.cat)+' ('+pesos(o.monto)+', '+fechaCorta(o.fecha)+')','Estado: '+(x.p.Estado||'—')+' → Hecho',
        'Monto que cuenta: '+pesos(r!=null?r:Math.abs(o.monto))+' (planeado '+pesos(x.monto)+')']);
-  });
+  }});
 }
 /* Fijo: ajuste solo para este mes, guardado como fila Tipo «Fijo» en la hoja Plan */
 function ajusteFijo(x,M,estado,marcas){
@@ -223,9 +233,9 @@ function abrirFijo(x,R){
     if(pendiente) bo.push(['Solo cambiar lo que espero',function(){ var r=leerReal(ir); if(r==null){ errorCampo(ir,'Escribe el monto.'); return; } marcarFijo(x,M,'Pendiente',{real:r},x.nombre+': este mes '+pesos(r),this); }]);
     botones(om,bo);
     var as=plegable(box,'Asociar a otro movimiento');
-    selectorMov(as,function(o){ return I?o.tipo==='I':(o.tipo==='G' && o.monto>0); },M,function(o){
+    buscadorMov(as,{filtro:function(o){ return I?o.tipo==='I':(o.tipo==='G' && o.monto>0); }, mes:M, onPick:function(o){
       marcarFijo(x,M,'Hecho',{mov:claveMov(o)},x.nombre+': '+pag+' con '+(o.nota||o.cat)+' ('+fechaCorta(o.fecha)+')');
-    });
+    }});
   }
   bloqueEditarFijo(plegable(box,'Editar fijo'),x);
   var ab=el('div','acc-borrar'), pz=el('button','btn',si(x.f.Activo)?'Pausar este fijo':'Reanudar este fijo'); pz.type='button';

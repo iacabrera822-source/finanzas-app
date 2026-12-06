@@ -63,7 +63,6 @@ function dibujar(){
   $('bBus').setAttribute('aria-expanded',buscaAb); $('bBus').classList.toggle('punto',!buscaAb && !!(nf || $('q').value.trim()));
   $('bBus').setAttribute('aria-label',buscaAb?'Cerrar buscador':'Buscar y filtrar'+((nf||$('q').value.trim())?' (hay filtros activos)':''));
   $('bCal').setAttribute('aria-pressed',vistaDet==='cal'); $('bCal').setAttribute('aria-label',vistaDet==='cal'?'Ver como lista':'Ver calendario');
-  var fab=$('fab'); fab.classList.toggle('on',det||vista==='pen'); fab.classList.remove('ext'); fab.textContent='+'; fab.setAttribute('aria-label','Agregar movimiento');  /* en Plan, dPre pone la acción de su pestaña */
   $('estRango').hidden=vista!=='est'; $('foot').hidden=vista!=='det';
   $('lglob').hidden=!(vista==='det' && $('q').value.trim()!=='');
   try{ history.replaceState(history.state,'','#'+vista+'/'+clave); }catch(e){}
@@ -84,7 +83,23 @@ function dibujar(){
     flechasMes(ks[i+1]?etqMes(ks[i+1],clave):'',i>0?etqMes(ks[i-1],clave):'');
   }
   if(vista==='det') dDetalle(); else if(vista==='est') dEstad(); else if(vista==='cue') dCuentas(); else if(vista==='pen') dPend(); else if(vista==='pre') dPre();
-  pintarVolver();
+  pintarFab(); pintarVolver();
+}
+
+/* El «+» (regla 1 del plan UX): está siempre, en el mismo lugar. El redondo agrega un movimiento, ya completado según dónde estás
+   (dentro de una cuenta, con esa cuenta). Si en esa pantalla agrega otra cosa, lo dice: «+ Cobro», «+ Tope», «+ Fijo»… */
+var FAB_ACC=null;
+function pintarFab(){
+  var f=$('fab'), a=null;
+  if(vista==='pre') a=PRE_FAB;
+  else if(vista==='pen' && CB.tab==='deb') a={t:'+ Cobro', fn:shCbPickGasto};
+  FAB_ACC=a; f.classList.add('on'); f.classList.toggle('ext',!!a); f.textContent=a?a.t:'+';
+  f.setAttribute('aria-label',a?a.t.replace(/^\+ (.)/,function(x,c){ return 'Agregar '+c.toLowerCase(); }):'Agregar movimiento'+(vista==='cue' && CU.sel?' en '+CU.sel:''));
+}
+function fabClic(){
+  if(FAB_ACC){ FAB_ACC.fn(); return; }
+  if(vista==='cue' && CU.sel){ abrirMov({m:{tipoRaw:'G', cuenta:CU.sel, cat:'', sub:'', nota:'', clp:null, moneda:'CLP', desc:''}, dstDef:CU.sel},'prefill'); return; }
+  abrirMov(null,'nuevo');
 }
 
 /* Filas sin pesos: «sin monto» (no hay cifra) o «sin pesos» (hay importe en otra moneda, falta el CLP). No suman a los totales. */
@@ -126,22 +141,17 @@ function pintarDias(host,lst,conAnio,limite,opt){
     host.appendChild(b);
   }
 }
-function tocable(r,o){
+function tocable(r,o,fn){
+  var ir=function(){ if(fn) fn(o); else ficha(o); };
   r.classList.add('rowc'); r.tabIndex=0; r.setAttribute('role','button');
-  r.addEventListener('click',function(){ ficha(o); });
-  r.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); ficha(o); } });
+  r.addEventListener('click',ir);
+  r.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); ir(); } });
   return r;
 }
 /* Etiquetas de una fila: una sola «Por revisar» (pendiente de confirmar o marcada Revisar) y «Sin monto» / «Sin pesos» */
 function etiquetas(s,o){
   if(o.pendEst||o.rev) s.appendChild(el('span','chip rev','Por revisar'));
   if(sinPesos(o)) s.appendChild(el('span','chip rev','Sin pesos')); else if(sinMonto(o)) s.appendChild(el('span','chip rev','Sin monto'));
-}
-/* chips: cuenta (opcional) + etiquetas + nota. Lo usa la fila de Cuentas (filaCta). */
-function chips(s,o,conCuenta){
-  if(conCuenta) s.appendChild(el('span','chip',o.cuenta));
-  etiquetas(s,o);
-  if(o.nota) s.appendChild(document.createTextNode(ocTxt(o.nota)));
 }
 function catSub(o){ return o.cat+(o.sub?' · '+o.sub:''); }
 /* titulo(o): qué es, sin la nota (confirmaciones, avisos, Pendientes). En las filas y la ficha manda la nota: tituloNota(o). */
@@ -158,12 +168,22 @@ function montoTxt(o){
   if(o.tipo==='I') return {t:(o.monto<0?'-':'+')+pesos(Math.abs(o.monto)), c:'i'};
   return {t:pesos(Math.abs(o.monto)), c:'t'};
 }
-/* Fila de movimiento: título = Nota (o Cat · Sub), 2.ª línea = Cat · Sub o «Origen → Destino» + etiquetas. Sin la cuenta (salvo traspasos). */
-function fila(o){
+/* La fila de movimiento, la misma en todas las listas (regla 6 del plan UX): título = Nota en una sola línea cortada con «…»
+   (se lee completa al tocarla: ficha); 2.ª línea = Cat · Sub o «Origen → Destino» + etiquetas. Sin la cuenta (salvo traspasos).
+   opt.fecha: lista sin encabezados por día → la fecha va al inicio de la 2.ª línea. opt.monto {t,c,small}: el monto visto desde
+   otro lado (en una cuenta, lo que entró o salió de ella y el saldo). opt.clic(o): qué hace al tocarla (por defecto, la ficha). */
+function fila(o,opt){
+  opt=opt||{};
   var r=el('div','row'+(o.tipo==='T'?' tr':'')), t=el('div','t');
   t.appendChild(el('b',null,tituloNota(o)));
-  var s=el('div','sub'), ls=lineaSub(o); if(ls) s.appendChild(el('span','ls',ls)); etiquetas(s,o);
+  var s=el('div','sub'), ls=lineaSub(o);
+  if(opt.fecha) ls=fechaCorta(o.fecha)+(o.fecha.slice(0,4)!==FHOY.slice(0,4)?' '+o.fecha.slice(0,4):'')+(ls?' · '+ls:'');
+  if(ls) s.appendChild(el('span','ls',ls)); etiquetas(s,o);
   if(s.firstChild) t.appendChild(s); r.appendChild(t);
-  var mt=montoTxt(o); r.appendChild(el('div','amt '+mt.c,sinMonto(o)?'—':mt.t));
-  return tocable(r,o);
+  var mt=opt.monto||montoTxt(o), a=el('div','amt '+mt.c,!opt.monto && sinMonto(o)?'—':mt.t);
+  if(mt.small) a.appendChild(el('small',null,mt.small));
+  r.appendChild(a);
+  return tocable(r,o,opt.clic);
 }
+/* La misma fila como texto, para las vistas de «Me deben» (se arman como HTML): al tocarla abre la ficha (data-a="mov", cobros.js) */
+function filaHTML(o,opt){ var r=fila(o,opt); r.dataset.a='mov'; r.dataset.x=o.m.id||''; return r.outerHTML; }

@@ -55,7 +55,7 @@ function abrirDeudor(x){
   var box=hojaBase(x.n,Math.round(x.s)===0?'Al día':x.s>0?'Te debe '+pesos(x.s):'Le debes '+pesos(-x.s));
   if(x.s>0){ var b=el('button','btn pri','Registrar pago recibido'); b.style.cssText='width:100%;margin:8px 0;padding:10px';
     b.addEventListener('click',function(){ pagoRecibido(x.n==='(sin nombre)'?'':x.n,Math.round(x.s)); }); box.appendChild(b); }
-  var l=el('div','lcard'); x.l.slice().reverse().slice(0,40).forEach(function(y){ var o=y.o; var r=filaLinea(ocTxt(o.nota||'(sin nota)'),y.v,y.v<0?'i':'',fechaCorta(o.fecha)+' · '+(y.v>0?'pagaste tú desde '+o.cuenta:'te pagó a '+o.m.cat),y.v<0?'-':'+'); l.appendChild(r); });
+  var l=el('div','lcard'); x.l.slice().reverse().slice(0,40).forEach(function(y){ l.appendChild(fila(y.o,{fecha:true, monto:{t:(y.v<0?'-':'+')+pesos(Math.abs(y.v)), c:y.v<0?'i':'t'}})); });
   box.appendChild(l);
 }
 /* ---------- Historial de cambios (hoja «Cambios») ---------- */

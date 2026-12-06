@@ -56,7 +56,7 @@ function difMov(antes,despues,T){
 function abrirMov(o,modo){
   modo=modo||'nuevo'; var m=o?o.m:null, ed=modo==='editar';
   var box=hojaBase(ed?'Editar movimiento':modo==='copiar'?'Copiar movimiento':(o&&o.titulo)||'Nuevo movimiento', (o&&o.ayuda)?o.ayuda:ed?'Los cambios quedan respaldados y puedes deshacerlos.':'Se agrega a tus movimientos como confirmado.');
-  var T=m?m.tipoRaw:'G', porOtros=false;
+  var T=m?m.tipoRaw:'G', porOtros=false, dstDef=o&&o.dstDef, ctaUser=false;  /* dstDef: «+» dentro de una cuenta (si es traspaso, esa cuenta es el destino) */
   var seg=el('div','seg mseg'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Tipo');
   [['G','Gasto'],['I','Ingreso'],['T','Traspaso']].forEach(function(x){ var b=el('button',null,x[1]); b.dataset.t=x[0]; b.type='button'; seg.appendChild(b); });
   box.appendChild(seg);
@@ -104,8 +104,10 @@ function abrirMov(o,modo){
     mas.hidden=tr;
     ctaW.firstChild.textContent=tr?'Desde la cuenta':'Cuenta';
     dst.parentNode.hidden=!tr; cat.parentNode.hidden=tr; sub.parentNode.hidden=tr;
-    if(tr) selConOtra(dst,cuentas,keep&&m&&m.tipoRaw==='T'?m.cat:'','(elige la cuenta)');
-    else { CAT=catalogo(T); var cv=keep&&m&&m.tipoRaw===T?m.cat:''; selConOtra(cat,ordenar(CAT,function(x){return x.n;}),cv,'(elige la categoría)'); pintarSubs(keep&&m&&m.tipoRaw===T?m.sub:''); }
+    if(tr){ selConOtra(dst,cuentas,keep&&m&&m.tipoRaw==='T'?m.cat:(dstDef||''),'(elige la cuenta)');
+      if(dstDef && !ctaUser && cta.value===dstDef) selConOtra(cta,cuentas,cuentas.filter(function(n){ return n!==dstDef; })[0]||''); }
+    else { CAT=catalogo(T); var cv=keep&&m&&m.tipoRaw===T?m.cat:''; selConOtra(cat,ordenar(CAT,function(x){return x.n;}),cv,'(elige la categoría)'); pintarSubs(keep&&m&&m.tipoRaw===T?m.sub:'');
+      if(dstDef){ dst.value=''; if(!ctaUser && cta.value!==dstDef) selConOtra(cta,cuentas,dstDef); } }
     verDeb();
   }
   function esDeb(){ return T==='T' && (val(cta)===CTA_DEB || val(dst)===CTA_DEB); }
@@ -133,7 +135,7 @@ function abrirMov(o,modo){
   seg.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; T=b.dataset.t; porOtros=false; pintarTipo(false); });
   cat.addEventListener('change',function(){ tocado.cat=true; otra(cat,'Nombre de la categoría nueva'); pintarSubs(''); otra(sub,''); });
   sub.addEventListener('change',function(){ otra(sub,'Nombre de la subcategoría nueva'); });
-  cta.addEventListener('change',function(){ tocado.cta=true; otra(cta,'Nombre de la cuenta'); verDeb(); });
+  cta.addEventListener('change',function(){ tocado.cta=true; ctaUser=true; otra(cta,'Nombre de la cuenta'); verDeb(); });
   dst.addEventListener('change',function(){ otra(dst,'Nombre de la cuenta'); verDeb(); });
   /* Autocompletar por nota: lo de la última vez con esa nota (sin pisar lo que ya elegiste) */
   function aplicar(p,avisar){
@@ -290,4 +292,4 @@ function borrarMov(o){
     function(){ return guardarMov('borrar',{id:m.id,antes:m.raw},titulo(o)+' borrado'); },
     null,{etiqueta:'Borrar', peligro:true, hecho:'Borrado: '+titulo(o)});
 }
-$('fab').addEventListener('click',function(){ if(vista==='pre'){ if(PRE_FAB) PRE_FAB.fn(); return; } if(vista==='pen' && CB.tab==='deb'){ shCbPickGasto(); return; } abrirMov(null,'nuevo'); });
+$('fab').addEventListener('click',fabClic);

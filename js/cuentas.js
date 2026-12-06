@@ -202,17 +202,9 @@ function dCueDet(){
     host.appendChild(card);
   }
 }
+/* En una cuenta: la misma fila de siempre, con lo que entró o salió de esta cuenta y el saldo después */
 function filaCta(o,x,acc,mon){
-  var m=o.m, r=el('div','row'+(m.tipoRaw==='T'?' tr':'')), t=el('div','t'), tit;
-  if(m.tipoRaw==='T') tit=m.cuenta===acc?('Traspaso a '+(m.cat||'cuenta sin identificar')):('Traspaso desde '+m.cuenta);
-  else tit=o.cat+(o.sub?' · '+o.sub:'');
-  t.appendChild(el('b',null,tit));
-  var s=el('div','sub'); chips(s,o,false); t.appendChild(s); r.appendChild(t);
-  var a;
-  if(x.v==null) a=el('div','amt t',simb(m.moneda)+cifra(Math.abs(m.importe||0)));
-  else a=el('div','amt '+(x.v<0?'g':'i'),(x.v<0?'-':'+')+enMon(Math.abs(x.v),mon));
-  if(x.saldo!=null) a.appendChild(el('small',null,'saldo '+enMon(x.saldo,mon)));
-  else if(o.fecha>FHOY) a.appendChild(el('small',null,'futuro'));
-  r.appendChild(a);
-  return tocable(r,o);
+  var m=o.m, mt=x.v==null?{t:simb(m.moneda)+cifra(Math.abs(m.importe||0)), c:'t'}:{t:(x.v<0?'-':'+')+enMon(Math.abs(x.v),mon), c:x.v<0?'g':'i'};
+  mt.small=x.saldo!=null?'saldo '+enMon(x.saldo,mon):o.fecha>FHOY?'futuro':'';
+  return fila(o,{monto:mt});
 }

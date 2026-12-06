@@ -319,8 +319,9 @@ section[hidden],article[hidden]{display:none!important}
 .cb-bar{height:6px;background:var(--line);border-radius:3px;margin:10px 0 8px;overflow:hidden}
 .cb-bar i{display:block;height:100%;background:var(--ingreso);border-radius:3px}
 .cb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.cb-chip{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:3px 9px;font-size:13px;cursor:pointer}
-.cb-chip.on{background:var(--accent);color:var(--card);border-color:var(--accent)}
+/* Paneles iguales (plan UX, grupo 1): opciones, campos y botones de «Me deben» con el mismo aspecto que el resto (.seg, .creal, .acc) */
+.cb-chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;font-size:14px;min-height:44px;cursor:pointer}
+.cb-chip.on{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
 .cb-sec{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 2px 8px}
 .cb-w{width:100%;display:block;margin-bottom:10px;padding:9px 12px;text-align:center;text-decoration:none}
 a.btn{color:inherit;text-decoration:none}
@@ -342,20 +343,20 @@ a.btn.pri{color:var(--on-accent)}
 .cb-sug{background:var(--accent-soft);border-radius:9px;padding:8px 10px;margin:8px 0;font-size:14px}
 .cb-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--ingreso) 15%,var(--card));color:var(--ingreso);margin-left:4px;white-space:nowrap}
 .cb-acts{display:flex;gap:10px;flex-wrap:wrap}
-.cb-acts .btn{padding:8px 12px;min-height:44px}
+.cb-acts .btn{flex:1 1 0;padding:8px 4px;font-size:13.5px;min-height:44px}
 .cb-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .cb-top b{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cb-shh{display:flex;align-items:flex-start;gap:8px}
+.cb-shh{display:flex;align-items:flex-start;gap:10px}
 .cb-shh .t{flex:1;min-width:0}
-.cb-fld{display:block;margin:10px 0}
-.cb-fld>span{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
-.cb-fld input,.cb-fld select,.cb-inl input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.cb-fld{display:flex;flex-direction:column;gap:4px;margin:10px 0 4px}
+.cb-fld>span{font-size:13px;color:var(--muted)}
+.cb-fld input,.cb-fld select,.cb-inl input{width:100%;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .cb-inl{display:flex;gap:8px;align-items:center}
 .cb-inl input{flex:1;min-width:0;width:auto}
 .cb-chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0;cursor:pointer}
 .cb-acl{display:flex;flex-direction:column;gap:4px;margin-top:6px}
 .cb-acl:empty{display:none}
-.cb-aci{text-align:left;border:1px solid var(--line);background:var(--accent-soft);border-radius:9px;padding:7px 9px;font-size:14px;cursor:pointer}
+.cb-aci{text-align:left;border:1px solid var(--line);background:var(--accent-soft);border-radius:8px;padding:7px 9px;font-size:14px;cursor:pointer}
 .cb-aci small{display:block;color:var(--muted);font-size:11.5px}
 .cb-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px;margin:6px 0;cursor:pointer}
 .cb-opt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
@@ -395,7 +396,7 @@ header.top{padding:8px 0}
 .avl.on{border-color:var(--warn);font-weight:600}
 .tot .neg{color:var(--ingreso)}
 .row .sub .ls{margin-right:6px}
-#vdet,#vpen,#vpre{padding-bottom:64px}   /* el «+» flotante no tapa el último monto */
+#vdet,#vpen,#vpre,#vest,#vcue{padding-bottom:64px}   /* el «+» flotante no tapa el último monto */
 /* Ficha del movimiento (tanda 3) */
 .ficha .fsub{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
 .ficha .fet{margin-top:4px}
@@ -503,5 +504,12 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .cb-ptn{display:block}
 .cb-opt .cb-go{margin-left:2px}
 .cb-opt .cb-num{flex:none}
-.cb-busca{width:100%;margin:8px 0 4px}
+/* Buscador único de movimientos (buscadorMov) y la fila de siempre dentro de una tarjeta de «Me deben» */
+.bmov-q{width:100%;margin-top:6px}
+.bmov{margin-top:8px}
+.bmov .day{margin-bottom:8px}
+.row.sel{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.cb-card.cb-conmov{padding:0;overflow:hidden}
+.cb-conmov>.row{border-top:0}
+.cb-conmov>.cb-sug,.cb-conmov>.cb-acts,.cb-conmov>.cb-mut{margin:0 12px 12px}
 .cb-prow.cb-tap{min-height:48px}

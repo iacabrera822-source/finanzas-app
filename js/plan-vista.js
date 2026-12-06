@@ -15,9 +15,9 @@ function lineaDet(host,etq,val,cls,sub,signo,items){
   s.appendChild(r); d.appendChild(s);
   var box=el('div','pldet');
   items.forEach(function(it){
+    if(it.mov){ box.appendChild(fila(it.mov,{fecha:true})); return; }   /* un movimiento: la fila de siempre */
     var q=el('div','pli'), a=el('span',null,it.t); if(it.s) a.appendChild(el('small',null,it.s)); q.appendChild(a);
     q.appendChild(el('span','n',it.txt!=null?it.txt:pesos(it.n)));
-    if(it.mov){ q.classList.add('rowc'); q.tabIndex=0; q.addEventListener('click',function(){ ficha(it.mov); }); }
     if(it.fn){ q.classList.add('rowc'); q.tabIndex=0; q.addEventListener('click',it.fn); }
     box.appendChild(q);
   });
@@ -40,7 +40,7 @@ function barra(p,over,marca){
 }
 function chipE(txt,cls){ return el('span','chip'+(cls?' '+cls:''),txt); }
 function caja(host,titulo,ayuda){ var c=el('article','grp'), h=el('h3'); h.appendChild(el('span',null,titulo)); c.appendChild(h); if(ayuda) c.appendChild(el('div','ayuda',ayuda)); host.appendChild(c); return {c:c,h:h}; }
-function itemsMov(l){ return l.map(function(o){ return {t:o.nota||o.cat, s:o.cuenta+' · '+fechaCorta(o.fecha), n:o.monto, mov:o}; }); }
+function itemsMov(l){ return l.map(function(o){ return {mov:o}; }); }
 function plegable(host,titulo,cls){ var d=el('details','masop'+(cls?' '+cls:'')); d.appendChild(el('summary',null,titulo)); host.appendChild(d); return d; }
 function mesCorto(M){ return nombre(M).split(' ')[0]; }
 function irCuenta(n){ navSaltar('cue',function(){ CU.sel=n; CU.modo='m'; CU.per=null; CU.anio=null; }); }
@@ -52,7 +52,7 @@ function atrasado(x,M){ return M===KHOY && x.dia && x.dia<+FHOY.slice(8) && (x.e
 var PRE_TABS=[['res','Resumen'],['top','Topes'],['fij','Fijos'],['pla','Planeados'],['met','Metas']], preTab='res', PRE_FAB=null;
 function dPre(){
   var host=$('preCont'); host.innerHTML=''; PRE_FAB=null;
-  if(!AUXD.Fijos && !AUXD.Plan){ host.appendChild(el('div','note','Todavía no puedo leer tu plan (fijos, topes y metas). Revisa la conexión arriba.')); pintarFabPre(); return; }
+  if(!AUXD.Fijos && !AUXD.Plan){ host.appendChild(el('div','note','Todavía no puedo leer tu plan (fijos, topes y metas). Revisa la conexión arriba.')); pintarFab(); return; }
   if(!PM.mes) PM.mes=KHOY;
   var R=planMes(PM.mes), M=PM.mes;
 
@@ -71,13 +71,7 @@ function dPre(){
   host.appendChild(bar);
   var sec=el('div','psec'); host.appendChild(sec);
   ({res:pResumen, top:pTopes, fij:pFijos, pla:pPlaneados, met:pMetas})[preTab](sec,R,M);
-  pintarFabPre();
-}
-/* Botón flotante con la acción de la pestaña interna («+ Tope», «+ Fijo»…). En Resumen no hay. */
-function pintarFabPre(){
-  var f=$('fab'); if(vista!=='pre') return;
-  f.classList.toggle('on',!!PRE_FAB); f.classList.toggle('ext',!!PRE_FAB);
-  if(PRE_FAB){ f.textContent=PRE_FAB.t; f.setAttribute('aria-label',PRE_FAB.t.replace(/^\+ /,'Agregar ')); }
+  pintarFab();
 }
 /* «Faltan tus topes de dic: [Copiar 2 de nov]»: copia solo los que faltan */
 function avisoTopes(host,M){

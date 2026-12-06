@@ -54,6 +54,7 @@ function servidor() {
       return (t ? '[' + t.textContent + '] ' : '') + (e ? e.innerText : '(no existe ' + s + ')');
     }, sel);
     await foto(nombre);
+    if (!(await page.isVisible('#fondo')) && !(await page.isVisible('#fab'))) errores.push('no se ve el «+» en ' + nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
   async function cerrarFicha() { for (var k = 0; k < 5 && await page.isVisible('#fondo'); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }  /* las hojas se apilan: Escape cierra una por vez */
@@ -95,10 +96,9 @@ function servidor() {
     if (await clicPrimera('#cbHost [data-a="pedit"]')) { await anotar('persona-ficha', '#fondo'); await cerrarFicha(); }
     await page.click('#vBtn');
   }
-  if (await clicPrimera('#cbHost [data-a="nuevo"]')) {
-    if (await clicPrimera('#fondo [data-a="pickG"]')) await anotar('nuevo-cobro', '#fondo');
-    await cerrarFicha();
-  }
+  await page.click('#fab');   /* en Me deben, «+ Cobro»: primero se elige el gasto con el buscador de movimientos */
+  if (await clicPrimera('#fondo .bmov .rowc')) await anotar('nuevo-cobro', '#fondo');
+  await cerrarFicha();
   await page.click('#penSeg button[data-t="rev"]');
 
   await page.click('#bnav button[data-v="det"]'); await page.click('#ojo'); await anotar('modo-privado', '#vdet'); await page.click('#ojo');
