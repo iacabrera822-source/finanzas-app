@@ -14,7 +14,7 @@ function ahoraTxt(){ var d=new Date(); return FHOY+' '+('0'+d.getHours()).slice(
 function nuevoCambio(){ return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
 function refrescarHoja(h){
   return MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'})
-    .then(function(res){ var v=valoresDe(res); if(v){ AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); dibujar(); } });
+    .then(function(res){ var v=valoresDe(res); anotarFirma(h+'!A1:Z',res); if(v){ AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); dibujar(); } });
 }
 /* ops: [{id, antes:[n], despues:[n]}] filas existentes (se verifica que no hayan cambiado); nuevas: [[n]] filas nuevas */
 function escribirHoja(h,ops,nuevas,descripcion){

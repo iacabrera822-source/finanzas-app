@@ -601,3 +601,5 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .mcrow b{display:block;font-weight:600;white-space:normal}
 .mcrow small{display:block;color:var(--muted);font-size:12px}
 .mcprev .ayudac{margin-top:3px}
+/* bajar la pantalla no recarga la app (se actualiza sola y con el botón «Actualizar» de arriba) */
+html,body{overscroll-behavior-y:none}

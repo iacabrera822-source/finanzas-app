@@ -110,11 +110,16 @@ function responder(peticion) {
   var w = peticion && peticion.web;
   if (!w) return { error: 'peticion' };
   if (w.tool === 'panel' && w.input && w.input.accion === 'bot') return { payload: { avisos: ['Lider BCI', 'Lider BCI Dolares'], estados: ['Lider BCI'] } };   /* solo lectura */
+  if (w.tool === 'firmas') {   /* solo lectura: la firma de cada rango (la app relee solo lo que cambió) */
+    var f = {}; ((w.input && w.input.rangos) || []).forEach(function (rg) { var x = valores(rg); f[rg] = x ? firma(x) : ''; });
+    return { payload: { firmas: f } };
+  }
   if (w.tool !== 'get_values') return { escritura: true, payload: {} };
-  var rango = (w.input && w.input.range) || '', hoja = rango.split('!')[0];
-  var v = hoja === 'Movimientos' ? movimientos() : aux(hoja);
-  if (!v) return { error: 'hoja', mensaje: 'Hoja desconocida: ' + hoja };
-  return { payload: { values: v } };
+  var rango = (w.input && w.input.range) || '', v = valores(rango);
+  if (!v) return { error: 'hoja', mensaje: 'Hoja desconocida: ' + rango.split('!')[0] };
+  return { payload: { values: v, firma: firma(v) } };
 }
+function valores(rango) { var hoja = String(rango).split('!')[0]; return hoja === 'Movimientos' ? movimientos() : aux(hoja); }
+function firma(v) { var s = JSON.stringify(v), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
 
 module.exports = { responder: responder };

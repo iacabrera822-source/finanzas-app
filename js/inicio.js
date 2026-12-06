@@ -25,8 +25,9 @@ $('penSeg').addEventListener('click',function(e){ var b=e.target.closest('button
 $('cbHost').addEventListener('click',cbClic);
 $('cbHost').addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ') && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click(); } });
 
-/* Al volver a la app (o al volver la conexión) se actualiza sola, sin perder pantalla ni scroll */
-document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && MCP && listo && ULT_LECTURA && Date.now()-ULT_LECTURA>5*60*1000) actualizar(); });
+/* Se mantiene al día sola: cada ~30 s con la app a la vista, y al volver a ella, revisa si algo cambió en la planilla (sondear, conexion.js) */
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') sondear(Date.now()-ULT_SONDEO>10000); });
+setInterval(sondear,5000);
 window.addEventListener('online',function(){ if(MCP) actualizar(); });
 window.addEventListener('offline',function(){ if(listo) estado('warn',SIN_RED,BTN_REI); });
 $('eMsg').addEventListener('click',function(){ $('estado').classList.toggle('abierto'); });   /* tocar el mensaje lo muestra completo */

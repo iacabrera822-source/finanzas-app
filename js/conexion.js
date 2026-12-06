@@ -27,7 +27,7 @@ function recibir(res){
   var movs=[], malas=0;
   for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m) movs.push(m); else malas++; }
   cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
-  ULT_LECTURA=Date.now();
+  ULT_LECTURA=Date.now(); anotarFirma(INPUT.range,res);
   estado('on','Actualizado '+hora(ULT_LECTURA)+' · '+movs.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);
 }
 
@@ -44,7 +44,33 @@ function fallo(err){
 function actualizar(){
   if(!MCP){ location.reload(); return; }
   estado('warn','Actualizando…',null);
-  MCP.callTool(SRV,TOOL,INPUT).then(recibir,fallo);
+  LEYENDO++; MCP.callTool(SRV,TOOL,INPUT).then(function(r){ LEYENDO--; recibir(r); },function(e){ LEYENDO--; fallo(e); });
+}
+
+/* ---------- Al día sola (casi en tiempo real) ----------
+   Cada ~30 s con la app a la vista (y al volver a ella) pide solo la «firma» de cada hoja que muestra (bot/src/PanelWeb.js, panelWebFirmas_):
+   si una cambió, relee esa hoja en silencio y redibuja sin perder pantalla ni scroll. Sin cambios no baja nada. */
+var FIRMA={}, LEYENDO=0, SONDEO_MS=30000, ULT_SONDEO=0, SONDEANDO=false;
+function anotarFirma(rg,res){ var p=res&&res.payload; if(p && typeof p==='object' && p.firma) FIRMA[rg]=p.firma; }
+function rangosVigilados(){ return [INPUT.range,'Config!A1:D20'].concat(HOJAS_AUX.map(function(h){ return h+'!A1:Z'; })); }
+function sondear(forzar){
+  if(!MCP || !listo || SONDEANDO || LEYENDO || document.visibilityState==='hidden' || navigator.onLine===false) return;
+  if(!forzar && Date.now()-Math.max(ULT_SONDEO,ULT_LECTURA)<SONDEO_MS-2000) return;
+  SONDEANDO=true; ULT_SONDEO=Date.now();
+  MCP.callTool(SRV,'firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:rangosVigilados()}).then(function(r){
+    SONDEANDO=false; var f=(r&&r.payload&&r.payload.firmas)||{};
+    Object.keys(f).forEach(function(rg){ if(!f[rg]) return; if(!FIRMA[rg]){ FIRMA[rg]=f[rg]; return; } if(f[rg]!==FIRMA[rg]) releer(rg); });
+  },function(){ SONDEANDO=false; });   /* sin red o servidor antiguo: sigue con lo que tiene */
+}
+function releer(rg){
+  LEYENDO++;
+  MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:rg}).then(function(r){
+    LEYENDO--;
+    if(rg===INPUT.range){ recibir(r); return; }
+    var v=valoresDe(r); if(!v) return; anotarFirma(rg,r);
+    var h=rg.split('!')[0]; if(h==='Config') AUXD.Config=v; else { AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); }
+    if(listo) dibujar();
+  },function(){ LEYENDO--; });
 }
 
 function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Reintentar» arriba o vuelve a abrir la app.'; }
@@ -57,7 +83,7 @@ function guardarToken(t){ try{ if(t) localStorage.setItem(TOKEN_KEY,t); else loc
 var ESPERA_LEER=25000, ESPERA_ESCRIBIR=90000;
 function enchufeToken(tok){
   function run(tool,input){
-    var ctl=window.AbortController?new AbortController():null, ms=tool==='get_values'?ESPERA_LEER:ESPERA_ESCRIBIR, venc=false;
+    var ctl=window.AbortController?new AbortController():null, ms=(tool==='get_values'||tool==='firmas')?ESPERA_LEER:ESPERA_ESCRIBIR, venc=false;
     var tm=ctl?setTimeout(function(){ venc=true; ctl.abort(); },ms):null;
     return fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token:tok, web:{tool:tool, input:input}}), signal:ctl?ctl.signal:undefined})
       .then(function(r){ if(!r.ok) throw {code:'server_unavailable', message:'HTTP '+r.status}; return r.json(); },function(e){
@@ -73,7 +99,7 @@ function enchufeToken(tok){
   return {
     callTool:function(srv,tool,input){ return run(tool,input); },
     watchTool:function(srv,tool,input,handler){
-      run(tool,input).then(function(r){ handler({type:'data',result:r}); },function(e){ handler({type:'error',error:e}); });
+      LEYENDO++; run(tool,input).then(function(r){ LEYENDO--; if(input && input.range) anotarFirma(input.range,r); handler({type:'data',result:r}); },function(e){ LEYENDO--; handler({type:'error',error:e}); });
       return {unsubscribe:function(){}};
     }
   };
