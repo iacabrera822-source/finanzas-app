@@ -93,10 +93,11 @@ function notaCon(nota,marcas){
   return [base].concat(extra).filter(Boolean).join(' · ');
 }
 
-/* Saldo de una cuenta al cierre de un día (desde el saldo de hoy, deshaciendo lo posterior) */
+/* Saldo de una cuenta al cierre de un día (desde el saldo de hoy, deshaciendo lo posterior; antes de la fecha del saldo inicial
+   sigue deshaciendo el historial, así los meses anteriores no quedan planos) */
 function saldoAl(a,f){
   var s=a.s;
-  ALL.forEach(function(o){ if(o.fecha>f && o.fecha>a.f0 && o.fecha<=FHOY && (o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))){ var e=efecto(o,a.n,a.m); if(e!=null) s-=e; } });
+  ALL.forEach(function(o){ if(o.fecha>f && o.fecha<=FHOY && (o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))){ var e=efecto(o,a.n,a.m); if(e!=null) s-=e; } });
   return s;
 }
 function finDeMes(M){ var y=+M.slice(0,4), m=+M.slice(5,7); return M+'-'+('0'+dim(y,m)).slice(-2); }
@@ -120,7 +121,7 @@ function curvasMeses(desde,hasta,fijos){
     if((a.t!=='cuenta' && a.t!=='tarjeta') || !enTotal(a)) return;     /* qué suma: la misma regla que cierreMes y «Hoy tienes» */
     ix[a.n]=cs.length; cs.push({a:a, tc:a.t==='tarjeta', s:a.s});
   });
-  function suma(f,n,o){ var i=ix[n]; if(i==null || f<=cs[i].a.f0) return; var e=efecto(o,n,cs[i].a.m); if(e!=null) (ef[f]=ef[f]||[]).push([i,e]); }
+  function suma(f,n,o){ var i=ix[n]; if(i==null) return; var e=efecto(o,n,cs[i].a.m); if(e!=null) (ef[f]=ef[f]||[]).push([i,e]); }
   ALL.forEach(function(o){ if(o.fecha<=ini || o.fecha>FHOY) return; suma(o.fecha,o.m.cuenta,o); if(o.m.tipoRaw==='T' && o.m.cat!==o.m.cuenta) suma(o.fecha,o.m.cat,o); });
   for(var K=desde; K<=hasta; K=sumarMeses(K,1)){
     var y=+K.slice(0,4), m=+K.slice(5,7); out[K]=new Array(dim(y,m)); for(var j=0;j<out[K].length;j++) out[K][j]=null;
