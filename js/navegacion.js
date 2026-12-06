@@ -13,7 +13,7 @@
                           p. ej. «Pagué por otros» tras recargar: así atrás también la cierra. reservaSoltar() la devuelve si al final no se abre.
      atras()              un paso atrás (= botón atrás del celular). Lo usan «‹ Volver», ✕, fondo oscuro, Escape y Cancelar.
      navTab(v)            toque en la barra inferior: siempre a la pantalla principal de esa pestaña (mes actual, arriba).
-   Historial: cada paso (hoja, sub-pantalla o pestaña distinta de Movimientos) tiene una entrada {app:1}. HN = entradas
+   Historial: cada paso (hoja, sub-pantalla, pestaña distinta de Movimientos, Plan fuera de Resumen o Pendientes en Me deben) tiene una entrada {app:1}. HN = entradas
    nuestras sobre la base. Nunca se agrega una entrada sin un toque del usuario (Chrome se las salta al ir atrás): si algo se
    abre solo (p. ej. tras guardar), su entrada queda debiéndose y se agrega en el siguiente toque (navSync en la captura). */
 var PILA={det:[],est:[],pre:[],cue:[],pen:[]}, CAPAS=[], SCROLL={}, HN=0, IGN=0, COLA=[], EN_POP=false, PEND_BACK=0, tIGN=null;
@@ -38,7 +38,10 @@ window.addEventListener('popstate',function(e){
 });
 function atras(){ if(HN-PEND_BACK>0){ PEND_BACK++; histHacer(function(){ history.back(); }); } else deshacerPaso(null); }
 /* Pasos sobre la base que corresponden a la pestaña v (sin hojas) */
-function pasosDe(v){ var P=PILA[v]; if(P.length && P[0].salto) return P[0].base+P.length; return P.length+(v!=='det'?1:0); }
+function pasosDe(v){ var P=PILA[v]; if(P.length && P[0].salto) return P[0].base+P.length; return P.length+(v!=='det'?1:0)+(tabOtra(v)?1:0); }
+/* Plan en Topes/Fijos/… o Pendientes en «Me deben» (como base de la pestaña, no tras un salto): un paso más; atrás lleva a Resumen / Por revisar */
+function tabOtra(v){ var P=PILA[v]; if(P.length && P[0].salto) return false;
+  if(v==='pre') return preTab!=='res'; if(v==='pen') return (P.length?P[0].foto.tab:CB.tab)!=='rev'; return false; }
 /* Deja el historial con una entrada por paso abierto: agrega las que faltan (si hay toque) o retrocede las que sobran */
 function navSync(soloAgregar){
   var d=CAPAS.length+RESERVA+pasosDe(vista)-HN;
@@ -102,18 +105,20 @@ function deshacerPaso(st){
     fotoPoner(vista,x.foto); dibujar(); scrollA(x.y); return;
   }
   if(enSub(vista)){ var y=vista==='det'?window.scrollY:0; raiz(vista); dibujar(); scrollA(y); return; }
+  if(tabOtra(vista)){ if(vista==='pre') preTab='res'; else { CB.tab='rev'; CB.v='lista'; } dibujar(); scrollA(0); return; }
   if(vista!=='det'){ SCROLL[vista]=window.scrollY; vista='det'; dibujar(); scrollA(SCROLL.det); return; }
   if(st && st.app) history.back();          /* entradas viejas de antes de recargar: seguir hacia atrás */
 }
 /* Barra inferior: siempre lleva a la pantalla principal de esa pestaña, venga de la misma o de otra (no recuerda dónde se dejó).
-   Cierra lo abierto (un formulario a medio llenar queda como borrador). Si ya estaba ahí, solo sube al principio. */
-function firmaNav(){ return JSON.stringify([vista,clave,E.anc,PM.mes,CU.sel,CB.v,buscaAb,$('q').value,tipoDet,filtroAv,estCat,HN]); }
+   Cierra lo abierto (un formulario a medio llenar queda como borrador). Si ya estaba ahí, vuelve a Resumen / Por revisar y sube al principio. */
+function firmaNav(){ return JSON.stringify([vista,clave,E.anc,PM.mes,CU.sel,CB.tab,CB.v,preTab,buscaAb,$('q').value,tipoDet,filtroAv,estCat,HN]); }
 function navTab(v){
   var rec=null;
   while(CAPAS.length){ var c=CAPAS[CAPAS.length-1]; if(!rec && c.borrador) rec=c.borrador(); capaCerrar(true); }
   if(RESERVA){ RESERVA=0; TRAS_CARGA=null; }
   var antes=v===vista?firmaNav():'';
   if(v!==vista){ SCROLL[vista]=window.scrollY; if(vista==='det'){ PILA.det=[]; raiz('det'); } else inicioDe(vista); }   /* Movimientos queda como estaba: atrás vuelve ahí */
+  if(v===vista){ if(v==='pre') preTab='res'; if(v==='pen') CB.tab='rev'; }   /* ya estaba en la pestaña: a Resumen / Por revisar (desde otra, recuerda la sub-pestaña) */
   inicioDe(v); vista=v; dibujar(); navSync(); scrollA(0,antes===firmaNav());
   if(rec) aviso('Borrador guardado',{boton:'Recuperar', fn:rec, ms:10000});
 }

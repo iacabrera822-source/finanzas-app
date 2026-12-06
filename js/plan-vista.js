@@ -51,7 +51,7 @@ function itemsMov(l){ return l.map(function(o){ return {mov:o}; }); }
 function plegable(host,titulo,cls){ var d=el('details','masop'+(cls?' '+cls:'')); d.appendChild(el('summary',null,titulo)); host.appendChild(d); return d; }
 function mesCorto(M){ return nombre(M).split(' ')[0]; }
 function irCuenta(n){ navSaltar('cue',function(){ CU.sel=n; CU.modo='m'; CU.per=null; CU.anio=null; }); }
-function irPreTab(t){ preTab=t; dibujar(); scrollA(0); }
+function irPreTab(t){ preTab=t; dibujar(); navSync(); scrollA(0); }
 function diaFijo(x,M){ return x.dia?(x.dia+' '+MESC[+M.slice(5,7)-1]):''; }
 function atrasado(x,M){ return M===KHOY && x.dia && x.dia<+FHOY.slice(8) && (x.estado==='pendiente'); }
 
