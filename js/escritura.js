@@ -59,23 +59,38 @@ function deshacerUltimo(){
 }
 /* ---------- Piezas comunes de interfaz (las usan todas las pestañas) ----------
    aviso(txt[,tipo]): aviso abajo, sobre la barra inferior.
-     tipo true|'deshacer' → con botón «Deshacer» (25 s) · 'error' → no se cierra solo, botón «Cerrar» · sin tipo → informativo (5 s)
+     tipo true|'deshacer' → con botón «Deshacer» (3,5 s; mientras el dedo está encima no corre) · 'error' → no se cierra solo, botón «Cerrar» · sin tipo → informativo (4 s)
+     Todos (menos el error) llevan ✕ y se quitan deslizándolos hacia un lado o hacia abajo (avisoGesto).
      · {boton:'Recuperar', fn, ms:10000} → informativo con un botón propio (p. ej. borrador guardado).
      Un informativo o un error NO borra un «Deshacer» vigente: se apilan (arriba el mensaje, abajo el Deshacer). */
 var AV={msg:null, undo:null}, PIE_DESHACER='Podrás deshacerlo por unos segundos.';
 function aviso(txt,tipo){
-  var t=$('toast'), des=tipo===true||tipo==='deshacer', err=tipo==='error', obj=(tipo&&typeof tipo==='object')?tipo:null, c=el('div','tcard'+(err?' error':''));
+  var t=$('toast'), des=tipo===true||tipo==='deshacer', err=tipo==='error', obj=(tipo&&typeof tipo==='object')?tipo:null, c=el('div','tcard'+(err?' error':'')), k=des?'undo':'msg';
   c.appendChild(el('span',null,txt)); if(err) c.setAttribute('role','alert');
   if(des){
     var b=el('button','btn','Deshacer'); b.type='button'; b.addEventListener('click',function(){ quitarAviso('undo'); deshacerUltimo(); }); c.appendChild(b);
-    quitarAviso('msg'); quitarAviso('undo'); AV.undo={c:c, t:setTimeout(function(){ quitarAviso('undo'); },25000)}; t.appendChild(c);
+    quitarAviso('msg'); quitarAviso('undo'); AV.undo={c:c, ms:3500}; t.appendChild(c);
   } else {
     quitarAviso('msg');
     if(err){ var x=el('button','btn','Cerrar'); x.type='button'; x.addEventListener('click',function(){ quitarAviso('msg'); }); c.appendChild(x); }
     if(obj){ var rb=el('button','btn',obj.boton); rb.type='button'; rb.addEventListener('click',function(){ quitarAviso('msg'); obj.fn(); }); c.appendChild(rb); }
-    AV.msg={c:c, t:err?null:setTimeout(function(){ quitarAviso('msg'); },(obj&&obj.ms)||5000)}; t.insertBefore(c,AV.undo?AV.undo.c:null);
+    AV.msg={c:c, ms:err?0:((obj&&obj.ms)||4000)}; t.insertBefore(c,AV.undo?AV.undo.c:null);
   }
+  if(!err){ var cx=el('button','tx','✕'); cx.type='button'; cx.setAttribute('aria-label','Cerrar aviso'); cx.addEventListener('click',function(){ quitarAviso(k); }); c.appendChild(cx); }
+  avisoReloj(k,true); avisoGesto(c,k);
   ajustarToast();
+}
+/* Reloj del aviso: se detiene mientras el dedo está encima y vuelve a partir al soltar */
+function avisoReloj(k,on){ var a=AV[k]; if(!a) return; clearTimeout(a.t); a.t=(on&&a.ms)?setTimeout(function(){ if(AV[k]===a) quitarAviso(k); },a.ms):null; }
+/* Deslizar un aviso hacia un lado o hacia abajo lo quita */
+function avisoGesto(c,k){
+  var x0=0,y0=0,dx=0,dy=0,on=false;
+  c.addEventListener('touchstart',function(e){ if(e.touches.length!==1) return; on=true; x0=e.touches[0].clientX; y0=e.touches[0].clientY; dx=dy=0; c.style.transition='none'; avisoReloj(k,false); },{passive:true});
+  c.addEventListener('touchmove',function(e){ if(!on) return; dx=e.touches[0].clientX-x0; dy=Math.max(0,e.touches[0].clientY-y0); var h=Math.abs(dx)>dy; c.style.transform=h?'translateX('+dx+'px)':'translateY('+dy+'px)'; c.style.opacity=String(1-Math.min(.7,(h?Math.abs(dx):dy*2)/300)); },{passive:true});
+  function fin(){ if(!on) return; on=false; c.style.transition='transform .15s,opacity .15s';
+    if(Math.abs(dx)>70 || dy>35){ c.style.transform=Math.abs(dx)>dy?'translateX('+(dx>0?1:-1)*window.innerWidth+'px)':'translateY(120px)'; c.style.opacity='0'; setTimeout(function(){ if(AV[k]&&AV[k].c===c) quitarAviso(k); },150); }
+    else { c.style.transform=''; c.style.opacity=''; avisoReloj(k,true); } }
+  c.addEventListener('touchend',fin); c.addEventListener('touchcancel',function(){ dx=dy=0; fin(); });
 }
 function quitarAviso(k){ var a=AV[k]; if(!a) return; clearTimeout(a.t); if(a.c.parentNode) a.c.parentNode.removeChild(a.c); AV[k]=null; ajustarToast(); }
 /* El botón «+» (.fab) sube mientras hay aviso, para que ninguno tape al otro (--toast-h en app.css) */
