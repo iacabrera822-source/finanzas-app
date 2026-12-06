@@ -80,6 +80,10 @@ function servidor() {
   for (var i = 0; i < tabs.length; i++) {
     await page.click('#preCont .ptab >> nth=' + i); await anotar('presupuestos-' + tabs[i].toLowerCase(), '#vpre');
   }
+  await page.click('#preCont .ptab >> nth=0');
+  if (await clicPrimera('#vpre .vscmp')) {
+    await clicPrimera('.ficha .vstab tbody tr.rowc'); await anotar('plan-vs-otros-meses', '.ficha'); await cerrarFicha();
+  } else errores.push('no está la línea «vs. otros meses» en Plan › Resumen');
 
   await page.click('#bnav button[data-v="cue"]'); await anotar('cuentas', '#vcue');
   if (await clicPrimera('#grupos .arow')) { await anotar('cuenta-detalle', '#vcue'); await page.click('#vBtn'); }

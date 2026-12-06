@@ -84,6 +84,7 @@ function pResumen(host,R,M){
     var hp=el('section','hero'); hp.appendChild(el('div','k','Cómo cerraste '+nombre(M)));
     hp.appendChild(el('div','big '+(cm.sobra<0?'neg2':'pos'),pesos(cm.sobra)));
     hp.appendChild(el('p',null,'Cuentas '+pesos(cm.cuentas)+(cm.sueldo?' − sueldo adelantado '+pesos(cm.sueldo):'')+' − tarjetas '+pesos(cm.deuda)+'.'));
+    var Dp=datosVs(M,null), an=Dp.meses[0]; hp.appendChild(btnVs(Dp,may1(mesAbr(an.M))+' cerró en '+sg(an.cie)+(Dp.prom!=null?' · promedio 6 meses '+sg(Dp.prom):'')));
     host.appendChild(hp); return;
   }
   if(!R.actual){ host.appendChild(el('div','info','Mes que viene: aquí anotas topes y gastos planeados. «Te sobran» se calcula cuando empiece el mes.')); return; }
@@ -97,7 +98,9 @@ function pResumen(host,R,M){
   /* Hoy tienes = cuentas − tarjetas */
   var itHoy=c.cuentas.map(function(a){ var v=enPesos(a,a.s); return {t:a.n, n:v, txt:(v<0?'−':'')+pesos(Math.abs(v)), fn:function(){ irCuenta(a.n); }}; })
     .concat(R.tarjetas.filter(function(x){ return Math.round(x.deuda); }).map(function(x){ return {t:x.a.n, s:'deuda de tarjeta', n:x.deuda, txt:'−'+pesos(x.deuda), fn:function(){ irCuenta(x.a.n); }}; }));
-  lineaDet(L,'Hoy tienes',R.netoHoy,R.netoHoy<0?'neg2':'','cuentas − tarjetas',R.netoHoy<0?'−':'',itHoy);
+  var dh=lineaDet(L,'Hoy tienes',R.netoHoy,R.netoHoy<0?'neg2':'','cuentas − tarjetas',R.netoHoy<0?'−':'',itHoy);
+  var D=datosVs(M,R), an=D.meses[0];
+  var dhs=(dh.classList.contains('pl')?dh:dh.querySelector('.pl')).firstChild; dhs.classList.add('conVs'); dhs.appendChild(btnVs(D,'El '+an.n+' de '+mesAbr(an.M)+' ibas en '+sg(an.al)+' · cerraste '+mesAbr(an.M)+' en '+sg(an.cie)));
   if(Math.round(c.sueldoProx)) linea(L,'Sueldo de '+sig+' (apartado)',c.sueldoProx,'neg2','ya llegó, pero es para '+sig,'−');
   if(Math.round(R.entra.total)) lineaPartes(L,'Por entrar',R.entra.total,'pos','+',[
     {t:'Ingresos fijos', n:R.entra.ingresos, items:c.ingresos.map(function(x){ return {t:x.nombre, s:x.dia?'~día '+x.dia:'', n:x.monto, fn:function(){ abrirFijo(x,R); }}; })},
@@ -109,15 +112,14 @@ function pResumen(host,R,M){
     rd.addEventListener('click',function(){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='lista'; CB.sel=null; }); }); L.appendChild(rd);
   }
   /* Próximos pagos (3) */
-  var vienen=proximosPagos(R,M);
+  var vienen=proximosPagos(R,M), pp=null;
   if(vienen.length){
-    var pp=el('div','prox'); pp.appendChild(el('div','k','Próximos pagos'));
+    pp=el('section','hero prox'); pp.appendChild(el('div','k','Próximos pagos'));
     vienen.slice(0,3).forEach(function(v){ var r=el('div','pl rowc'); r.tabIndex=0; var a=el('span',null,v.t); a.appendChild(el('small',null,v.f)); r.appendChild(a); r.appendChild(el('span','n',pesos(v.n)));
       r.addEventListener('click',v.fn); pp.appendChild(r); });
     var vt=el('button','btn link','Ver todos ▸'); vt.type='button'; vt.addEventListener('click',function(){ irPreTab('fij'); }); pp.appendChild(vt);
-    hero.appendChild(pp);
   }
-  host.appendChild(hero);
+  host.appendChild(hero); if(pp) host.appendChild(pp);
 
   /* ¿Cómo se calcula? */
   var cc=plegable(host,'¿Cómo se calcula?','pfold');
@@ -147,17 +149,84 @@ function pResumen(host,R,M){
   lineaS(bt.c,'Planeados',suma0(t.punt),'+',t.punt.map(function(x){ return {t:x.p.Nombre, n:x.monto, fn:function(){ abrirItem(x,R); }}; }));
   linea(bt.c,'Deuda estimada',t.nueva,'',null,'').classList.add('tot');
 
-  /* Meses anteriores */
-  var hs=plegable(host,'Meses anteriores','pfold hist2');
-  var ant=R.historia[R.historia.length-1], dif=R.sobra+R.ahorroMes-ant.sobra;
-  hs.appendChild(el('p','desf '+(dif>=0?'pos':'neg2'),(dif>=0?'↑ Mejoras ':'↓ Empeoras ')+pesos(Math.abs(dif))+' respecto de cómo cerraste '+mesCorto(ant.M)+' ('+pesos(ant.sobra)+'), sin contar lo que ahorras este mes'+(R.ahorroMes?' ('+pesos(R.ahorroMes)+')':'')+'.'));
-  var hmax=Math.max.apply(null,R.historia.map(function(h){ return Math.abs(h.sobra); }).concat([Math.abs(R.sobra),1]));
-  R.historia.concat([{M:M, sobra:R.sobra, proy:true}]).forEach(function(h){
-    var r=el('div','cmprow'); r.appendChild(el('span',null,MESC[+h.M.slice(5,7)-1]+' '+h.M.slice(2,4)+(h.proy?' (proyección)':'')));
-    r.appendChild(barra(Math.abs(h.sobra)/hmax*100,h.sobra<0)); r.appendChild(el('span','n '+(h.sobra<0?'neg2':'pos'),pesos(h.sobra))); hs.appendChild(r);
-    if(!h.proy) hs.appendChild(el('small',null,'cuentas '+pesos(h.cuentas)+(h.sueldo?' − sueldo adelantado '+pesos(h.sueldo):'')+' − tarjetas '+pesos(h.deuda)));
-  });
-  hs.appendChild(el('small',null,'Cierre = lo que había en tus cuentas el último día del mes (sin el sueldo que ya llegó para el mes siguiente) menos lo que debías en tarjetas ese día.'));
+}
+/* ---------- Cómo vas vs. otros meses (hoja desde «Hoy tienes» o «Cómo cerraste») ---------- */
+function sg(n){ return (Math.round(n)<0?'−':'')+pesos(Math.abs(n)); }
+function mesAbr(K){ return MESC[+K.slice(5,7)-1]; }
+function may1(t){ return t.charAt(0).toUpperCase()+t.slice(1); }
+function btnVs(D,txt){
+  var b=el('button','vscmp',txt+' ›'); b.type='button';
+  b.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); abrirVs(D); });   /* dentro de un <summary>: no lo abre */
+  return b;
+}
+function ejeTxt(v){ if(!v) return '0'; var a=Math.abs(v), s=v<0?'−':''; return s+(a>=1e6?(Math.round(a/1e5)/10+' M').replace('.',','):Math.round(a/1000)+' mil'); }
+function grafVs(D,sel){
+  var W=360, H=200, Lm=PRIV?8:48, Rm=10, T=14, B=22, todos=[], ns='http://www.w3.org/2000/svg';
+  D.meses.concat([D.yo]).forEach(function(x){ x.v.forEach(function(y){ if(y!=null) todos.push(y); }); });
+  if(D.yo.proy) todos.push(D.yo.cie);
+  var mn=Math.min.apply(null,todos.concat([0])), mx=Math.max.apply(null,todos.concat([0])), pasos=[5e4,1e5,2e5,25e4,5e5,1e6,2e6,25e5,5e6,1e7,2e7], st=pasos[pasos.length-1];
+  for(var i=0;i<pasos.length;i++) if((mx-mn)/pasos[i]<=5){ st=pasos[i]; break; }
+  mn=Math.floor(mn/st)*st; mx=Math.ceil(mx/st)*st; if(mx===mn) mx=mn+st;
+  function X(d){ return Lm+(d-1)/30*(W-Lm-Rm); } function Y(v){ return T+(mx-v)/(mx-mn)*(H-T-B); }
+  function pts(v,hasta){ var p=[]; v.forEach(function(y,d){ if(y!=null && (!hasta || d<hasta)) p.push(X(d+1).toFixed(1)+','+Y(y).toFixed(1)); }); return p.join(' '); }
+  var s='';
+  for(var v=mn; v<=mx+1; v+=st){ s+='<line class="gr" x1="'+Lm+'" x2="'+(W-Rm)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/>'; if(!PRIV) s+='<text x="'+(Lm-4)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+ejeTxt(v)+'</text>'; }
+  [1,10,20,31].forEach(function(d){ s+='<text x="'+X(d)+'" y="'+(H-6)+'" text-anchor="middle">'+d+'</text>'; });
+  if(D.actual) s+='<line class="hoy" x1="'+X(D.N)+'" x2="'+X(D.N)+'" y1="'+T+'" y2="'+(H-B)+'"/><text class="hoyt" x="'+(X(D.N)+3)+'" y="'+(T-3)+'">hoy</text>';
+  D.meses.forEach(function(x,i){ if(sel===i) return; s+='<polyline class="m'+(sel!=null?' ten':'')+'" points="'+pts(x.v)+'"/>'; });
+  if(sel!=null){ var x=D.meses[sel], u=x.v.length;
+    s+='<polyline class="m sel" points="'+pts(x.v)+'"/>';
+    if(x.al!=null) s+='<circle class="sel" cx="'+X(x.n)+'" cy="'+Y(x.al)+'" r="4"/>';
+    s+='<text class="selt" x="'+(X(u)-2)+'" y="'+(Y(x.cie)-7)+'" text-anchor="end">'+mesAbr(x.M)+'</text>'; }
+  var y=D.yo;
+  if(y.proy) s+='<line class="proy" x1="'+X(y.n)+'" y1="'+Y(y.al)+'" x2="'+X(y.v.length)+'" y2="'+Y(y.cie)+'"/>';
+  s+='<polyline class="yo" points="'+pts(y.v,y.n)+'"/><circle class="yo" cx="'+X(y.n)+'" cy="'+Y(y.al)+'" r="4.5"/>';
+  var g=document.createElementNS(ns,'svg'); g.setAttribute('viewBox','0 0 '+W+' '+H); g.setAttribute('class','vsg'); g.setAttribute('role','img');
+  g.setAttribute('aria-label','Recorrido de cada mes: cuentas menos tarjetas, día a día'); g.innerHTML=s; return g;
+}
+function abrirVs(D){
+  var box=hojaBase('Cómo vas vs. otros meses',D.actual?'cuentas − tarjetas, al día '+D.N:'cuentas − tarjetas, al cierre'), y=D.yo, an=D.meses[0], sel=null;
+  function comp(d){ return Math.round(d)>=0 ? el('b','pos',sg(Math.abs(d))+' mejor') : el('b','neg2',sg(Math.abs(d))+' peor'); }
+  var r=el('div','vsres'), p;
+  if(D.actual){
+    p=el('p'); p.append('Hoy ('+D.N+' '+mesAbr(D.M)+') vas en '); p.appendChild(el('span','n'+(y.al<0?' neg2':''),sg(y.al)));
+    p.append(D.apartado>0?' (sin el sueldo de '+mesAbr(sumarMeses(D.M,1))+', que ya llegó).':'.'); r.appendChild(p);
+    if(an.al!=null){ p=el('p'); p.append('El '+an.n+' de '+mesAbr(an.M)+' ibas en '); p.appendChild(el('span','n',sg(an.al))); p.append(': vas '); p.appendChild(comp(y.al-an.al)); p.append('.'); r.appendChild(p); }
+    if(D.prom!=null){ p=el('p'); p.append('Promedio al día '+D.N+' (últimos 6 meses): '); p.appendChild(el('span','n',sg(D.prom))); p.append(' → '); p.appendChild(comp(y.al-D.prom)); p.append('.'); r.appendChild(p); }
+  } else {
+    p=el('p'); p.append('Cerraste '+mesAbr(D.M)+' en '); p.appendChild(el('span','n'+(y.cie<0?' neg2':''),sg(y.cie))); p.append('.'); r.appendChild(p);
+    p=el('p'); p.append(may1(mesAbr(an.M))+' cerró en '); p.appendChild(el('span','n',sg(an.cie))); p.append(': cerraste '); p.appendChild(comp(y.cie-an.cie)); p.append('.'); r.appendChild(p);
+    if(D.prom!=null){ p=el('p'); p.append('Promedio de cierre (6 meses anteriores): '); p.appendChild(el('span','n',sg(D.prom))); p.append(' → '); p.appendChild(comp(y.cie-D.prom)); p.append('.'); r.appendChild(p); }
+  }
+  box.appendChild(r);
+  box.appendChild(el('div','vsk','Recorrido de cada mes (cuentas − tarjetas)'));
+  var gw=el('div','vsgw'); box.appendChild(gw);
+  box.appendChild(el('div','vsley',(D.actual?'Línea gruesa: '+MESES[+D.M.slice(5,7)-1]+' hasta hoy; punteada: hasta el cierre proyectado. ':'Línea gruesa: '+MESES[+D.M.slice(5,7)-1]+'. ')+'Toca un mes en la tabla para resaltarlo.'));
+  var tb=el('table','vstab'), th=el('thead'), hr=el('tr'), body=el('tbody');
+  [ 'Mes', D.actual?'Al día '+D.N:null, 'Cierre' ].forEach(function(t){ if(t) hr.appendChild(el('th',null,t)); });
+  th.appendChild(hr); tb.appendChild(th); tb.appendChild(body); box.appendChild(tb);
+  function celda(tr,v,cls){ var td=el('td',cls||(v!=null&&Math.round(v)<0?'neg2':''),v==null?'—':sg(v)); tr.appendChild(td); return td; }
+  function dif(td,d,etq){ if(d==null) return; td.appendChild(el('br')); td.appendChild(el('span','vsdif '+(Math.round(d)>=0?'pos':'neg2'),etq+' '+(Math.round(d)>=0?'↑ ':'↓ ')+pesos(Math.abs(d)))); }
+  function pintar(){
+    gw.innerHTML=''; gw.appendChild(grafVs(D,sel)); body.innerHTML='';
+    var t0=el('tr','yo'); t0.appendChild(el('td',null,mesAbr(D.M)+(D.actual?' (hoy)':'')));
+    if(D.actual){ celda(t0,y.al); var tc=celda(t0,y.cie,'proy'+(y.cie<0?' neg2':'')); tc.appendChild(el('span','vsdif',' proy.')); }
+    else celda(t0,y.cie);
+    body.appendChild(t0);
+    D.meses.forEach(function(x,i){
+      var tr=el('tr','rowc'+(sel===i?' sel':'')); tr.tabIndex=0; tr.setAttribute('aria-pressed',sel===i?'true':'false');
+      tr.appendChild(el('td',null,mesAbr(x.M)+' '+x.M.slice(2,4)));
+      if(D.actual){ dif(celda(tr,x.al),x.al==null?null:y.al-x.al,'hoy'); celda(tr,x.cie); }
+      else dif(celda(tr,x.cie),y.cie-x.cie,mesAbr(D.M));
+      function tocar(){ sel=sel===i?null:i; pintar(); }
+      tr.addEventListener('click',tocar); tr.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tocar(); } });
+      body.appendChild(tr);
+    });
+  }
+  pintar();
+  box.appendChild(el('div','vspie',(D.actual?'Al día '+D.N+' = cuentas − tarjetas ese día de cada mes (en meses más cortos, su último día). ':'')+
+    'Cierre = lo mismo el último día del mes. '+(D.actual?'En los dos':'Siempre')+' se descuenta el sueldo que ya llegó para el mes siguiente, así se compara parejo. Fintual y el efectivo no cuentan.'+
+    (D.actual?' '+may1(MESES[+D.M.slice(5,7)-1])+': cierre proyectado si gastas tus topes y ahorras lo planeado (el «Te sobran/Te faltarían»).':'')));
 }
 function suma0(l){ return l.reduce(function(s,x){ return s+(x.monto||0); },0); }
 function itemsTopes(l,M){ return l.map(function(x){ return {t:x.p['Categoría']+(x.p['Subcategoría']?' · '+x.p['Subcategoría']:''), s:'gastado '+pesos(x.gastado)+' de '+pesos(x.monto), n:x.monto-x.gastado, fn:function(){ abrirPresup(x,M); }}; }); }

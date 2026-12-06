@@ -164,8 +164,6 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute
 .hero p{margin:6px 0;font-size:14px}
 .hero .desf{font-weight:600}
 .cmp{margin:10px 0 4px;display:grid;gap:8px}
-.cmprow{display:grid;grid-template-columns:minmax(0,1fr) 38% auto;gap:8px;align-items:center;font-size:13px}
-.cmprow .n{font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
 .bar i.over{background:var(--gasto)}
@@ -428,13 +426,35 @@ details.pld.grupo .pldet details.pld>summary .pl{padding-left:30px;border-top:0}
 details.pld.grupo .pldet .pli{padding-left:46px}
 .prox{margin-top:10px} .prox>.k{color:var(--muted);font-size:13px;margin-bottom:2px}
 .prox .pl{padding:8px 0}
+.hero.prox{padding-top:10px;padding-bottom:4px}
+.hero.sobra>.hlin:last-child{border-bottom:0;margin-bottom:-14px}
+/* Cómo vas vs. otros meses */
+.conVs{flex:1;min-width:0}
+.vscmp{display:block;width:100%;margin-top:6px;border:0;border-radius:8px;padding:7px 9px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:13px;line-height:1.35;text-align:left;cursor:pointer}
+.vsres p{margin:4px 0;font-size:15px;line-height:1.4} .vsres .n{font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vsk{color:var(--muted);font-size:13px;margin-top:12px}
+.vsg{width:100%;height:auto;display:block}
+.vsg text{font-family:var(--font-body);font-size:11px;fill:var(--muted)}
+.vsg .gr{stroke:var(--line)}
+.vsg .m{fill:none;stroke:var(--muted);stroke-width:1.2;opacity:.55} .vsg .m.ten{opacity:.2}
+.vsg .m.sel{stroke:var(--warn);stroke-width:2.5;opacity:1} .vsg circle.sel{fill:var(--warn)} .vsg .selt{fill:var(--warn);font-weight:600}
+.vsg .yo{fill:none;stroke:var(--accent);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round} .vsg circle.yo{fill:var(--accent);stroke:none}
+.vsg .proy{stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;opacity:.6}
+.vsg .hoy{stroke:var(--accent);stroke-dasharray:3 3} .vsg .hoyt{fill:var(--accent)}
+.vsley{font-size:12px;color:var(--muted);margin:2px 0 12px}
+.vstab{width:100%;border-collapse:collapse;font-size:14px}
+.vstab th{font-weight:500;color:var(--muted);font-size:12px;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)} .vstab th:first-child{text-align:left}
+.vstab td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vstab td:first-child{text-align:left;font-family:var(--font-body)}
+.vstab tr.yo td{font-weight:700} .vstab td.proy{font-style:italic} .vstab tr.sel td{background:var(--accent-soft)}
+.vsdif{font-size:12px;font-family:var(--font-body);font-weight:400}
+.vspie{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.4}
 .btn.link{border:0;background:transparent;color:var(--accent);font-weight:600;padding:6px 0;min-height:44px}
 .pfold{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 14px;margin:0 0 10px}
 .pfold[open]{padding-bottom:10px}
 .pfold>p{margin:4px 0 8px;font-size:14px}
 .pfold>small{display:block;color:var(--muted);font-size:12px;margin:4px 0}
 .pfold .grp{margin:6px 0}
-.pfold.hist2{display:block} .pfold.hist2 .cmprow{margin:6px 0}
 .enGrp{margin:0;border-top:1px solid var(--line);padding:0 14px}
 .enGrp>p{font-size:13.5px;margin:2px 0 10px;color:var(--muted)}
 .enGrp .pl{margin:0 -14px}

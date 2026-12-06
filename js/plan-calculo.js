@@ -92,7 +92,7 @@ function notaCon(nota,marcas){
 /* Saldo de una cuenta al cierre de un día (desde el saldo de hoy, deshaciendo lo posterior) */
 function saldoAl(a,f){
   var s=a.s;
-  ALL.forEach(function(o){ if(o.fecha>f && o.fecha<=FHOY && (o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))){ var e=efecto(o,a.n,a.m); if(e!=null) s-=e; } });
+  ALL.forEach(function(o){ if(o.fecha>f && o.fecha>a.f0 && o.fecha<=FHOY && (o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))){ var e=efecto(o,a.n,a.m); if(e!=null) s-=e; } });
   return s;
 }
 function finDeMes(M){ var y=+M.slice(0,4), m=+M.slice(5,7); return M+'-'+('0'+dim(y,m)).slice(-2); }
@@ -106,6 +106,43 @@ function cierreMes(M,fijos,USD){
   });
   fijos.forEach(function(x){ if(x.Tipo!=='Ingreso' || !si(x.Activo)) return; var o=buscaFijoTodo(x,sumarMeses(M,1),num(x.Monto)); if(o && o.fecha<=f) sueldo+=o.monto; });
   return {M:M, cuentas:cuentas, deuda:deuda, sueldo:sueldo, sobra:cuentas-sueldo-deuda};
+}
+/* Recorrido diario de «cuentas − tarjetas − sueldo ya llegado para el mes siguiente» (lo mismo que cierreMes, día a día)
+   de los meses desde..hasta. Un solo recorrido de ALL: parte del saldo de hoy y retrocede día a día deshaciendo lo de cada día.
+   Devuelve {'2026-11':[día 1, día 2, … último]} (los días posteriores a hoy quedan en null). */
+function curvasMeses(desde,hasta,fijos){
+  var cs=[], ix={}, ef={}, ini=desde+'-01', out={}, sl={};
+  SAL.forEach(function(a){
+    if((a.t!=='cuenta' && a.t!=='tarjeta') || !enTotal(a)) return;     /* qué suma: la misma regla que cierreMes y «Hoy tienes» */
+    ix[a.n]=cs.length; cs.push({a:a, tc:a.t==='tarjeta', s:a.s});
+  });
+  function suma(f,n,o){ var i=ix[n]; if(i==null || f<=cs[i].a.f0) return; var e=efecto(o,n,cs[i].a.m); if(e!=null) (ef[f]=ef[f]||[]).push([i,e]); }
+  ALL.forEach(function(o){ if(o.fecha<=ini || o.fecha>FHOY) return; suma(o.fecha,o.m.cuenta,o); if(o.m.tipoRaw==='T' && o.m.cat!==o.m.cuenta) suma(o.fecha,o.m.cat,o); });
+  for(var K=desde; K<=hasta; K=sumarMeses(K,1)){
+    var y=+K.slice(0,4), m=+K.slice(5,7); out[K]=new Array(dim(y,m)); for(var j=0;j<out[K].length;j++) out[K][j]=null;
+    sl[K]=[]; fijos.forEach(function(x){ if(x.Tipo!=='Ingreso' || !si(x.Activo)) return; var o=buscaFijoTodo(x,sumarMeses(K,1),num(x.Monto)); if(o) sl[K].push(o); });
+  }
+  var d=new Date(FHOY+'T12:00:00'), f=FHOY;
+  while(f>=ini){
+    var K2=f.slice(0,7);
+    if(out[K2]){
+      var v=0; cs.forEach(function(c){ var p=enPesos(c.a,c.s); if(!c.tc || p<0) v+=p; });
+      sl[K2].forEach(function(o){ if(o.fecha<=f) v-=o.monto; });
+      out[K2][+f.slice(8)-1]=Math.round(v);
+    }
+    (ef[f]||[]).forEach(function(p){ cs[p[0]].s-=p[1]; });
+    d.setDate(d.getDate()-1); f=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+  }
+  return out;
+}
+/* Datos de «Cómo vas vs. otros meses» para el mes M (en curso: al día de hoy y cierre proyectado R.sobra; pasado: su cierre) */
+function datosVs(M,R){
+  var fijos=AUXD.Fijos?tablaObj(AUXD.Fijos):[], actual=M===KHOY, C=curvasMeses(sumarMeses(M,-6),M,fijos);
+  var v=C[M], N=actual?+FHOY.slice(8):v.length, meses=[];
+  for(var k=1;k<=6;k++){ var K=sumarMeses(M,-k), w=C[K], n=Math.min(N,w.length); meses.push({M:K, v:w, n:n, al:w[n-1], cie:w[w.length-1]}); }
+  var yo={M:M, v:v, n:N, al:v[N-1], cie:actual&&R?Math.round(R.sobra):v[v.length-1], proy:actual};
+  var pa=meses.map(function(x){ return x.al; }).filter(function(x){ return x!=null; });
+  return {M:M, N:N, actual:actual, yo:yo, meses:meses, apartado:actual&&R?Math.round(R.netoHoy-yo.al):0, prom:pa.length?Math.round(pa.reduce(function(s,x){ return s+x; },0)/pa.length):null};
 }
 
 function planMes(M){
@@ -247,7 +284,6 @@ function planMes(M){
     x.parecido=c.filter(function(o){ return calzaBuscar(alts,o); })[0]            /* primero por la palabra, después por categoría y monto ±35 % */
       || c.filter(function(o){ return cat && m && o.m.cat===cat && Math.abs(o.monto-m)/m<=0.35; })[0] || null;
   });
-  if(R.actual){ R.historia=[]; for(var k=6;k>=1;k--) R.historia.push(cierreMes(sumarMeses(M,-k),fijos,USD)); }
   return R;
 }
 /* Promedio mensual de gasto por categoría en los 3 meses anteriores a M (sin Inversiones ni traspasos) */
