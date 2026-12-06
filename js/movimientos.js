@@ -4,16 +4,19 @@ var buscaAb=false, filtroAv=false;   /* 🔍 abierto · filtro «solo sin monto 
 function dDetalle(){
   var q=sinT($('q').value.trim()), qn=/^\$?\s*\d[\d.,]*$/.test(q)?q.replace(/\D/g,''):'', cta=$('cta').value, fte=$('fte').value, fcat=$('fcat').value, vtr=$('vtr').checked, glob=busquedaGlobal();
   var base=glob?ALL:ALL.filter(function(o){ return o.k===clave; });
-  var filas=base.filter(function(o){
+  function pasa(o){
     if(cta && o.cuenta!==cta && o.destino!==cta) return false;
     if(fte && fuenteDe(o)!==fte) return false;
     if(fcat && o.cat!==fcat) return false;
     if(!vtr && o.tipo==='T') return false;
     if(q){ var s=sinT(o.cat+' '+o.sub+' '+o.nota+' '+o.m.desc+' '+o.cuenta+' '+(o.destino||'')+' '+(o.via||''));  /* sin tildes; «5990» o «5.990» encuentra ese monto */
       if(s.indexOf(q)<0 && !(qn && (String(Math.round(Math.abs(o.monto)))===qn || String(Math.round(Math.abs(o.m.importe||0)))===qn))) return false; }
-    return true; });
-  /* Totales y aviso sin el filtro de tipo ni el del aviso: tocar «Gastos» no deja «Ingresos $0» */
-  var t=totales(filas);
+    return true; }
+  var filas=base.filter(pasa);
+  /* Totales y aviso sin el filtro de tipo ni el del aviso: tocar «Gastos» no deja «Ingresos $0».
+     Ingresos y gastos del mes van por mes contable (o.mc, igual que Estadísticas y Plan); la lista, en su fecha real. */
+  var t=totales(filas), mcIn=0, mcFuera=0;
+  if(!glob){ var tm=totales(ALL.filter(function(o){ if(o.mc!==clave && o.k!==clave) return false; if(!pasa(o)) return false; if(o.mc!==o.k && !o.pend){ if(o.mc===clave) mcIn++; else mcFuera++; } return o.mc===clave; })); t.I=tm.I; t.G=tm.G; }
   if(!t.sm && !t.sp) filtroAv=false;
   filas=filas.filter(function(o){ return (tipoDet==='todo' || o.tipo===tipoDet) && (!filtroAv || o.pend); });
   var R=$('resumen'); R.innerHTML='';
@@ -31,6 +34,7 @@ function dDetalle(){
     ba.title='No suman a los totales. Toca para '+(filtroAv?'ver todos los movimientos':'ver solo esos');
     ba.addEventListener('click',function(){ filtroAv=!filtroAv; dibujar(); }); A.appendChild(ba);
   }
+  if(mcIn||mcFuera) A.appendChild(el('div','note','Totales por mes contable'+(mcIn?': suman '+mcIn+' de otro mes':'')+(mcFuera?(mcIn?' y':':')+' no suman '+mcFuera+' que cuentan en otro':'')+'.'));
   if(A.dataset.extra) A.appendChild(el('div','note',A.dataset.extra));
   var sc=$('schart'); sc.innerHTML='';
   if(glob && filas.length){
