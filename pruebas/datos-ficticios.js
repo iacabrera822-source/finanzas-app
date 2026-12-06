@@ -42,6 +42,10 @@ function movimientos() {
   mov(3, 'Me deben', 'Linea de crédito BCI', 'Viaje playa', 'Pago de Amigo Uno · Viaje playa', 30000, 'Dinero gastado', { id: 'fc2' });
   mov(1, 'Linea de crédito BCI', '', '', 'Transferencia de AMIGA DOS PRUEBA', 30000, 'Ingreso', { id: 'fc3', estado: 'Pendiente' });
   mov(2, 'Lider BCI', 'Comida', 'Restaurant', 'Pizza con amigos', 24000, 'Gasto', { id: 'fc4' });
+  /* Una compra dividida en 3 categorías (mismo ID base): se ve como una sola fila de $57.630 */
+  mov(4, 'Lider BCI', 'Hogar', 'Cocina', 'Licuadora (1/3 de $57.630)', 30000, 'Gasto', { id: 'fd1', desc: 'COMPRA TIENDA DE PRUEBA' });
+  mov(4, 'Lider BCI', 'Hogar', 'Cocina', 'Sartén (2/3 de $57.630)', 17630, 'Gasto', { id: 'fd1-2', desc: 'COMPRA TIENDA DE PRUEBA' });
+  mov(4, 'Lider BCI', 'Hogar', 'Decoración', 'Adornos (3/3 de $57.630)', 10000, 'Gasto', { id: 'fd1-3', desc: 'COMPRA TIENDA DE PRUEBA' });
   return filas;
 }
 
@@ -85,6 +89,8 @@ function aux(hoja) {
       ['p2', 'parte', 'c1', '', 'Amiga Dos', '30000', '', '', '', '', '', '', ''],
       ['p3', 'parte', 'c1', '', '', '30000', '', '', '', '', '', '', ''],
       ['g1', 'pago', 'c1', 'p1', 'Amigo Uno', '30000', f3, 'fc2', '', '', '', '', 'agregado'],
+      ['c2', 'cobro', 'Venta bicicleta', '', '', '50000', f3, '', 'Otros ingresos', '', '', '', 'Sin pago · ingreso'],
+      ['p4', 'parte', 'c2', '', 'Amiga Dos', '50000', '', '', '', '', '', '', ''],
       ['n1', 'persona', '', '', 'Amigo Uno', '', '', '', '', 'Uno', '', '', ''],
       ['n2', 'persona', '', '', 'Amiga Dos', '', '', '', '', '', '', '', ''],
       ['tope', 'ajuste', '', '', '', '1000', '', '', '', '', '', '', '']];

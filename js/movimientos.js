@@ -38,7 +38,7 @@ function dDetalle(){
     grafico(sc,'Cuánto por mes ('+(tipoG==='G'?'gastos':'ingresos')+')',function(o){ return o.tipo===tipoG; },tipoG==='G'?'var(--gasto)':'var(--ingreso)',filas);
   }
   if(!glob && vistaDet==='cal'){ calendario($('dias'),filas); return; }
-  pintarDias($('dias'),filas,glob,glob?LIM:0,{vacio:function(){ return hayFiltros()?vacio('No hay movimientos con estos filtros.','Quitar filtros',quitarFiltros):vacio('No hay movimientos este mes.'); }});
+  pintarDias($('dias'),filas,glob,glob?LIM:0,{compras:filaCompra, vacio:function(){ return hayFiltros()?vacio('No hay movimientos con estos filtros.','Quitar filtros',quitarFiltros):vacio('No hay movimientos este mes.'); }});
 }
 /* Filtros de la pestaña Movimientos (búsqueda, tipo, cuenta, categoría, origen, traspasos, «sin monto / sin pesos») */
 function hayFiltros(){ return !!($('q').value.trim() || tipoDet!=='todo' || filtroAv || $('cta').value || $('fte').value || $('fcat').value || !$('vtr').checked); }
@@ -59,7 +59,7 @@ function calendario(host,filas){
     g.appendChild(c); })(d); }
   host.appendChild(g);
   var det=el('div'); host.appendChild(det);
-  if(diaSel && D[diaSel]) pintarDias(det,D[diaSel].l,false,0);
+  if(diaSel && D[diaSel]) pintarDias(det,D[diaSel].l,false,0,{compras:filaCompra});
   else det.appendChild(el('p','ayuda',diaSel?'Ese día no tiene movimientos.':'Toca un día para ver sus movimientos. En rojo lo gastado y en verde lo que entró (sin traspasos).'));
 }
 

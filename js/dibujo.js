@@ -103,7 +103,7 @@ var FAB_ACC=null;
 function pintarFab(){
   var f=$('fab'), a=null;
   if(vista==='pre') a=PRE_FAB;
-  else if(vista==='pen' && CB.tab==='deb') a={t:'+ Cobro', fn:shCbPickGasto};
+  else if(vista==='pen' && CB.tab==='deb') a={t:'+ Cobro', fn:shCbNuevoTipo};
   var sin=vista==='est' || (vista==='pre' && !a) || (vista==='pen' && CB.tab!=='deb') || (vista==='cue' && !CU.sel);
   FAB_ACC=a; f.classList.toggle('on',!sin); f.classList.toggle('ext',!!a); f.textContent=a?a.t:'+';
   f.setAttribute('aria-label',a?a.t.replace(/^\+ (.)/,function(x,c){ return 'Agregar '+c.toLowerCase(); }):'Agregar movimiento'+(vista==='cue' && CU.sel?' en '+CU.sel:''));
@@ -123,7 +123,8 @@ function sinMonto(o){ return !!(o.pend && !sinPesos(o)); }
 function totales(lst){ var t={I:0,G:0,T:0,sm:0,sp:0}; lst.forEach(function(o){ if(o.pend){ if(sinPesos(o)) t.sp++; else t.sm++; return; } t[o.tipo]+=o.monto; }); return t; }
 
 /* Lista de movimientos agrupados por día.
-   conAnio: muestra el año en el encabezado. opt.fila: cómo dibujar cada fila. opt.totDia: totales del día. */
+   conAnio: muestra el año en el encabezado. opt.fila: cómo dibujar cada fila. opt.totDia: totales del día.
+   opt.compras(L,en): si 2 o más partes de una compra dividida (partes.js) están en el día, van en UNA fila con el monto del banco. */
 var LIM=60;
 /* Totales del día con el mismo signo que las filas: «Ingresos +$», «Gastos -$»; si los reembolsos superan a los gastos, «Reembolsos +$» */
 function totDiaStd(l){
@@ -147,7 +148,12 @@ function pintarDias(host,lst,conAnio,limite,opt){
     h.appendChild(el('span',null,dt.getDate()+' de '+MESES[dt.getMonth()]+(conAnio?' '+dt.getFullYear():'')+' · '+DIAS[dt.getDay()]));
     var tt=el('span','tot'); mkTot(l).forEach(function(x){ tt.appendChild(el('span',x[0],x[1])); });
     h.appendChild(tt); box.appendChild(h);
-    l.forEach(function(o){ box.appendChild(mkFila(o)); });
+    var hechas={};
+    l.forEach(function(o){
+      var L=opt.compras&&compraDe(o);
+      if(L){ var b=cbBase(o.m.id); if(hechas[b]) return; var en=l.filter(function(y){ return L.indexOf(y)>=0; });
+        if(en.length>1){ hechas[b]=1; box.appendChild(opt.compras(L,en)); return; } }
+      box.appendChild(mkFila(o)); });
     host.appendChild(box);
   });
   if(limite && orden.length>limite){

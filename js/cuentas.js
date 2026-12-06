@@ -20,10 +20,10 @@ function recalcSaldos(){
   var todas=filas.map(function(f){
     var n=f['Cuenta'], mon=f['Moneda']||'CLP', s0=num(f['Saldo inicial'])||0, f0=fecha(f['Fecha saldo inicial'])||'0000-00-00', s=s0, sc=0, nm=0;
     (idx[n]||[]).forEach(function(o){ nm++; if(o.fecha<=f0 || o.fecha>FHOY) return; var e=efecto(o,n,mon); if(e==null) sc++; else s+=e; });
-    var on=num(f['Orden']);
+    var on=num(f['Orden']), ex=n===CTA_DEB && typeof cbSinMov==='function'?cbSinMov():0; s+=ex;   /* cobros sin movimiento (cobros.js) */
     return {n:n, t:GMAP[(f['Grupo']||'').toLowerCase()]||'cuenta', m:mon, s:Math.round(s*100)/100, s0:s0, f0:f0,
       dFac:+f['Día facturación']||0, dPago:+f['Día pago']||0, pago:f['Cuenta de pago']||'', incl:si(f['Incluir en total']),
-      oculta:si(f['Oculta']), orden:on==null?999:on, sinConv:sc, nMov:nm, pareja:f['Tarjeta pareja']||'', d4:f['Últimos 4']||'', fila:f};
+      oculta:si(f['Oculta']), orden:on==null?999:on, extra:ex, sinConv:sc, nMov:nm, pareja:f['Tarjeta pareja']||'', d4:f['Últimos 4']||'', fila:f};
   }).sort(function(a,b){ return a.orden-b.orden; });
   SAL=todas.filter(function(a){ return !a.oculta; });
   SALARCH=todas.filter(function(a){ return a.oculta; });
@@ -78,6 +78,7 @@ function dCuentas(){
       if(a.s===0) v.classList.add('zero'); else if(tj){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else { v.classList.add(a.s>0?'pos':'neg2'); if(ng) v.appendChild(el('small',null,g[0]==='cobrar'?'les debes':'en contra')); }
       if(suma && a.m!=='CLP' && a.s) v.appendChild(el('small',null,'≈ '+pesos(Math.abs(enPesos(a,a.s)))));
       if(a.sinConv) v.appendChild(el('small',null,a.sinConv+' sin convertir'));
+      if(a.extra) v.appendChild(el('small',null,'incluye '+pesos(a.extra)+' de cobros sin movimiento aún'));
       row.appendChild(v); row.appendChild(el('span','go','›'));
       row.addEventListener('click',function(){ if(a.n===CTA_DEB){ irMeDeben(); return; } navEntrar(function(){ CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); });
       box.appendChild(row);
@@ -191,6 +192,8 @@ function dCueDet(){
     var map=new Map(); dl.forEach(function(x){ map.set(x.o,x); });
     pintarDias(dd,dl.map(function(x){return x.o;}),false,0,{
       fila:function(o){ return filaCta(o,map.get(o),acc,mon); },
+      compras:function(L,en){ var v=0, x0=map.get(en[0]); en.forEach(function(o){ v+=map.get(o).v||0; });   /* una compra dividida: lo que salió de esta cuenta y el saldo después */
+        return filaCompra(L,{monto:{t:(v<0?'-':'+')+enMon(Math.abs(v),mon), c:v<0?'g':'i', small:x0.saldo!=null?'saldo '+enMon(x0.saldo,mon):''}}); },
       totDia:function(l){ var t=sumar(l.map(function(o){return map.get(o);})), n=t.e-t.s; return [[n<0?'g':'i',(n<0?'':'+')+enMon(n,mon)]]; }
     });
   } else {

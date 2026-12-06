@@ -104,7 +104,7 @@ function iniciar(m){
     m.watchTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'},function(ev){
       if(ev.type!=='data') return;                 /* si falla, el panel sigue con lo que tenga */
       var v=valoresDe(ev.result); if(!v) return;
-      AUXD[h]=v; if(h==='Cuentas') recalcSaldos(); if(listo) dibujar();
+      AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); if(listo) dibujar();
     });
   });
 }

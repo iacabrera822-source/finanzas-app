@@ -68,6 +68,15 @@ function servidor() {
   if (estilos !== 'fixed') errores.push('los estilos (app.css) no se aplicaron: .bnav tiene position ' + estilos);
   await anotar('movimientos', '#vdet');
   if (await clicPrimera('#dias .rowc')) { await anotar('ficha-movimiento', '#fondo'); await cerrarFicha(); }
+  /* Compra dividida: una sola fila con el monto del banco; al tocarla, sus partes y «Ajustar partes» (panel de partes) */
+  if (await clicPrimera('#dias .row.compra')) {
+    await anotar('compra-dividida', '#fondo');
+    if (await clicPrimera('#fondo [data-a="cpAjustar"]')) await anotar('ajustar-partes', '#fondo');
+    await cerrarFicha();
+  }
+  /* «Dividir» desde la ficha de un gasto: el mismo panel de partes */
+  var gasto = await page.$('#dias .rowc:not(.compra) .amt.g');
+  if (gasto) { await gasto.click(); if (await clicPrimera('#fondo .acc button:nth-child(2):not([disabled])')) await anotar('dividir', '#fondo'); await cerrarFicha(); }
   await page.click('#prev'); await anotar('movimientos-mes-anterior', '#vdet'); await page.click('#next');
   await page.click('#fab'); await anotar('nuevo-movimiento', '#fondo'); await cerrarFicha();
 
@@ -111,6 +120,7 @@ function servidor() {
     await anotar('cobro-detalle', '#vpen');
     if (await clicPrimera('#cbHost [data-a="pagar"]')) { await anotar('cobro-pagar', '#fondo'); await cerrarFicha(); }
     if (await clicPrimera('#cbHost .cb-pt')) { await anotar('cobro-persona', '#fondo'); await cerrarFicha(); }
+    if (await clicPrimera('#cbHost [data-a="cpAjC"]')) { await anotar('cobro-ajustar-partes', '#fondo'); await cerrarFicha(); }
     await page.click('#vBtn');
   }
   if (await clicPrimera('#cbHost [data-a="ajustes"]') && await clicPrimera('#fondo [data-a="pers"]')) {
@@ -118,9 +128,12 @@ function servidor() {
     if (await clicPrimera('#cbHost [data-a="pedit"]')) { await anotar('persona-ficha', '#fondo'); await cerrarFicha(); }
     await page.click('#vBtn');
   }
-  await page.click('#fab');   /* en Me deben, «+ Cobro»: primero se elige el gasto con el buscador de movimientos */
-  if (await clicPrimera('#fondo .bmov .rowc')) await anotar('nuevo-cobro', '#fondo');
+  /* en Me deben, «+ Cobro»: «¿Lo pagaste tú?» → gasto (buscador de movimientos), gasto que aún no llega o cobro sin pago */
+  await page.click('#fab'); await anotar('nuevo-cobro-tipo', '#fondo');
+  if (await clicPrimera('#fondo [data-x="gasto"]') && await clicPrimera('#fondo .bmov .rowc')) await anotar('nuevo-cobro', '#fondo');
   await cerrarFicha();
+  await page.click('#fab'); if (await clicPrimera('#fondo [data-x="espera"]')) await anotar('cobro-gasto-por-llegar', '#fondo'); await cerrarFicha();
+  await page.click('#fab'); if (await clicPrimera('#fondo [data-x="sinpago"]')) await anotar('cobro-sin-pago', '#fondo'); await cerrarFicha();
   await page.click('#penSeg button[data-t="rev"]');
 
   await page.click('#bnav button[data-v="det"]'); await page.click('#ojo'); await anotar('modo-privado', '#vdet'); await page.click('#ojo');

@@ -561,3 +561,21 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .adm-n{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:52px;padding:8px 0 8px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
 .adm-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .ficha .cta-per,.ficha .cta-bot{margin:8px 0 2px}
+/* Compras divididas y panel de partes (plan UX, grupo 5): una fila por compra, «Tu parte» y «Cada uno» lado a lado, montos por persona */
+.cp-tot{font-family:var(--font-num);font-size:28px;font-weight:700;margin:10px 0 0}
+.cp-2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.cp-2>*{min-width:0}
+.cp-2 .cb-fld>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:26px}
+.cp-h{display:block;font-size:12px;color:var(--muted);min-height:16px}
+.cb-sheet input::placeholder{color:var(--muted);opacity:1}
+.cp-u{display:inline-flex} .cp-u button{min-height:26px;padding:1px 10px;font-size:13px}
+.cp-cat+.cp-cat{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+.cp-cath{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;min-height:40px}
+.cp-cath .btn{min-height:36px;padding:4px 10px}
+.cp-lnks{display:flex;gap:16px;flex-wrap:wrap}
+.cp-lnk{border:0;background:none;color:var(--accent);font:inherit;font-size:14px;padding:10px 2px;min-height:44px;cursor:pointer}
+.cp-ajh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin:12px 2px 6px}
+.cp-aj .cb-prow{display:grid;grid-template-columns:1fr 120px;gap:0 10px}
+.cp-aj input{width:100%;font-size:16px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:right}
+.cp-aj .cp-h{grid-column:2;text-align:right}
+.cb-sheet .cb-prow .cb-num{white-space:nowrap}

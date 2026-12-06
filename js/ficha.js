@@ -46,17 +46,20 @@ function ficha(o){
     md.appendChild(hf);
   }
   box.appendChild(md);
-  /* Me deben, por cobro */
+  /* Parte de una compra dividida: lleva a la compra completa (sus partes y «Ajustar partes») */
+  var G=compraDe(o);
+  if(G){ var bg=el('button','btn fanc','🧾 Parte de una compra de '+pesos(Math.abs(cpTotal(G)))+' · ver la compra'); bg.addEventListener('click',function(){ shCompra(G); }); box.appendChild(bg); }
+  /* Me deben, por cobro: «Pagué por otros» y «Dividir» abren el mismo panel de partes (partes.js) */
   if(cbPuedeCobro(o) && !cbM().cobros.some(function(c){ return cbBase(c.mov)===cbBase(m.id); })){ var bo=el('button','btn fanc','🤝 Pagué por otros'); bo.addEventListener('click',function(){ nuevoCobro(o); }); box.appendChild(bo); }
   if(m.tipoRaw==='I' && m.id && o.monto>0 && !cbM().usados[m.id] && cbAbiertas().length){ var bp=el('button','btn fanc','🤝 Es pago de un cobro'); bp.addEventListener('click',function(){ shCbElegir(m.id); }); box.appendChild(bp); }
-  /* Dividir: solo gastos o ingresos en pesos con monto; si no se puede, se dice por qué */
-  var div=(m.tipoRaw!=='T' && !ext && m.clp)?function(){ abrirDividir(o); }:null;
-  if(!div) box.appendChild(el('div','pie2',m.tipoRaw==='T'?'Los traspasos no se dividen.':ext?'Los movimientos en otra moneda no se dividen.':'Un movimiento sin monto no se divide.'));
+  /* Dividir: solo gastos o ingresos en pesos con monto; si no se puede, se dice por qué. Si ya es parte de una compra: sus partes */
+  var div=G?function(){ shCompra(G); }:(m.tipoRaw!=='T' && !ext && m.clp>0)?function(){ abrirPartes({o:o, puerta:'cats'}); }:null;
+  if(!div) box.appendChild(el('div','pie2',m.tipoRaw==='T'?'Los traspasos no se dividen.':ext?'Los movimientos en otra moneda no se dividen.':m.clp<0?'Un reembolso no se divide.':'Un movimiento sin monto no se divide.'));
   /* Borrar: en su propia fila, con estilo de peligro, lejos del pulgar */
   var ab=el('div','acc-borrar'), bb=el('button','btn peligro-borde','Borrar'); bb.addEventListener('click',function(){ borrarMov(o); }); ab.appendChild(bb); box.appendChild(ab);
   /* Editar · Dividir · Copiar en el pie fijo (al alcance del pulgar) */
   var acc=el('div','acc');
-  [['Editar',function(){ abrirMov(o,'editar'); }],['Dividir',div],['Copiar',function(){ abrirMov(o,'copiar'); }]].forEach(function(y){
+  [['Editar',function(){ abrirMov(o,'editar'); }],[G?'Partes':'Dividir',div],['Copiar',function(){ abrirMov(o,'copiar'); }]].forEach(function(y){
     var b=el('button','btn',y[0]); b.disabled=!y[1]; if(y[1]) b.addEventListener('click',y[1]); acc.appendChild(b); });
   box.appendChild(acc); fijarPie(acc);
   capaAbrir(box);
