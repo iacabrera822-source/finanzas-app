@@ -56,14 +56,9 @@ function dPre(){
   if(!PM.mes) PM.mes=KHOY;
   var R=planMes(PM.mes), M=PM.mes;
 
-  var nav=el('div','cnav'), pv=el('button','btn','←'), nx=el('button','btn','→'), ti=el('div','ti');
-  pv.setAttribute('aria-label','Mes anterior'); nx.setAttribute('aria-label','Mes siguiente');
-  var tb=el('b',null,nombre(M)); tb.style.textTransform='capitalize'; ti.appendChild(tb);
-  ti.appendChild(el('span',null,M===KHOY?'mes en curso':M<KHOY?'mes pasado: cómo resultó':'mes que viene: solo plan'));
-  nx.disabled=M>=sumarMeses(KHOY,1);
-  pv.addEventListener('click',function(){ PM.mes=sumarMeses(M,-1); dibujar(); });
-  nx.addEventListener('click',function(){ PM.mes=sumarMeses(M,1); dibujar(); });
-  nav.appendChild(pv); nav.appendChild(ti); nav.appendChild(nx); host.appendChild(nav);
+  barraMes({t:nombre(M), cap:true, sub:M===KHOY?'mes en curso':M<KHOY?'mes pasado: cómo resultó':'mes que viene: solo plan',
+    pv:M>(mesesData()[0]||KHOY), nx:M<sumarMeses(KHOY,1), a:etqMes(sumarMeses(M,-1),M), b:etqMes(sumarMeses(M,1),M),
+    mover:function(d){ PM.mes=sumarMeses(PM.mes,d); }});
 
   var bar=el('div','ptabs'); bar.setAttribute('role','tablist');
   PRE_TABS.forEach(function(x){ var b=el('button','ptab',x[1]); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',preTab===x[0]);

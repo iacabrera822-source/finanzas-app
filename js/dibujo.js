@@ -45,8 +45,24 @@ function pintarRango(){
 /* ---------- Dibujo general ---------- */
 function ajustarClave(){ var ks=claves(); if(ks.indexOf(clave)<0) clave=ks.filter(function(k){return k<=KHOY;})[0]||ks[0]; }
 /* Flechas de mes con el nombre del mes al que llevan («‹ oct» / «dic ›»): no se confunden con «‹ Volver» */
-function etqMes(k,ref){ return MESC[+k.slice(5,7)-1]+(ref && k.slice(0,4)!==ref.slice(0,4)?' '+k.slice(2,4):''); }
+function etqMes(k,ref){ return MESC[+k.slice(5,7)-1]+(ref && k.slice(0,4)!==ref.slice(0,4)?' ’'+k.slice(2,4):''); }   /* «ene ’27»: no se lee como fecha */
 function flechasMes(a,b){ $('prev').textContent='‹'+(a?' '+a:''); $('next').textContent=(b?b+' ':'')+'›'; $('prev').setAttribute('aria-label','Anterior'+(a?': '+a:'')); $('next').setAttribute('aria-label','Siguiente'+(b?': '+b:'')); }
+/* ---------- La barra de mes: una sola, en el encabezado (regla 6 del plan UX) ----------
+   Cada vista con período la pide al dibujarse con barraMes({t, sub, cap, a, b, pv, nx, mover}): t título; sub línea chica bajo
+   él; cap: título con mayúscula inicial (nombre de mes); a/b: a qué período llevan las flechas; pv/nx: si hay anterior/siguiente;
+   mover(d): pasa al anterior (-1) o al siguiente (1). fijo:true = sin flechas ni deslizar. La usan Movimientos, Estadísticas,
+   Plan y el detalle de cuenta (mensual, anual y ciclo de tarjeta). Se cambia con las flechas o deslizando (navegacion.js). */
+var BM=null;
+function barraMes(op){ BM=op; }
+function pintarBarraMes(){
+  $('navbar').hidden=!BM; if(!BM) return;
+  var t=$('titulo'); t.textContent=BM.t; t.className=BM.cap?'cap':'';
+  $('tSub').textContent=BM.sub||''; $('tSub').hidden=!BM.sub;
+  $('prev').style.visibility=$('next').style.visibility=BM.fijo?'hidden':'';
+  $('prev').disabled=!BM.pv; $('next').disabled=!BM.nx;
+  flechasMes(BM.pv?BM.a:'',BM.nx?BM.b:'');
+}
+function mesIr(d){ if(!BM || BM.fijo || !(d<0?BM.pv:BM.nx)) return false; BM.mover(d); diaSel=null; dibujar(); window.scrollTo(0,0); return true; }
 function busquedaGlobal(){ return vista==='det' && $('q').value.trim()!=='' && $('glob').checked; }
 
 function dibujar(){
@@ -55,7 +71,7 @@ function dibujar(){
   document.querySelectorAll('#bnav button').forEach(function(b){ if(b.dataset.v===vista) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   VISTAS.forEach(function(v){ $('v'+v).hidden=vista!==v; });
   var glob=busquedaGlobal(), det=vista==='det';
-  $('navbar').hidden=!(det || vista==='est');
+  BM=null;
   /* 🔍 despliega buscador y filtros; 📅 alterna lista/calendario. Solo en Movimientos. */
   $('filtros').hidden=!det || !buscaAb;
   $('bBus').hidden=!det; $('bCal').hidden=!det || glob;
@@ -66,24 +82,18 @@ function dibujar(){
   $('estRango').hidden=vista!=='est'; $('foot').hidden=vista!=='det';
   $('lglob').hidden=!(vista==='det' && $('q').value.trim()!=='');
   try{ history.replaceState(history.state,'','#'+vista+'/'+clave); }catch(e){}
-  var t=$('titulo');
   if(vista==='est'){
-    pintarRango(); var ms=estMeses();
-    t.textContent=estTitulo(ms); t.className=E.modo==='mes'?'cap':'';
-    $('prev').disabled=!estPuedeMover(-1); $('next').disabled=!estPuedeMover(1);
-    if(E.modo==='anio') flechasMes(String(+E.anc.slice(0,4)-1),String(+E.anc.slice(0,4)+1)); else flechasMes(etqMes(sumarMeses(E.anc,-1),E.anc),etqMes(sumarMeses(E.anc,1),E.anc));
-    $('prev').style.visibility=$('next').style.visibility=(E.modo==='todo'||E.modo==='rango')?'hidden':'';
-  } else if(det && glob){
-    t.textContent='Todos los meses'; t.className='';
-    $('prev').style.visibility=$('next').style.visibility='hidden';
-  } else {
-    t.textContent=nombre(clave); t.className='cap';
-    $('prev').style.visibility=$('next').style.visibility='';
-    var i=ks.indexOf(clave); $('prev').disabled=(i>=ks.length-1); $('next').disabled=(i<=0);
-    flechasMes(ks[i+1]?etqMes(ks[i+1],clave):'',i>0?etqMes(ks[i-1],clave):'');
+    pintarRango(); var an=E.modo==='anio', y=+E.anc.slice(0,4);
+    barraMes({t:estTitulo(estMeses()), cap:E.modo==='mes', fijo:E.modo==='todo'||E.modo==='rango', pv:estPuedeMover(-1), nx:estPuedeMover(1),
+      a:an?String(y-1):etqMes(sumarMeses(E.anc,-1),E.anc), b:an?String(y+1):etqMes(sumarMeses(E.anc,1),E.anc), mover:estMover});
+  } else if(det && glob) barraMes({t:'Todos los meses', fijo:true});
+  else if(det){
+    var i=ks.indexOf(clave);
+    barraMes({t:nombre(clave), cap:true, pv:i<ks.length-1, nx:i>0, a:ks[i+1]?etqMes(ks[i+1],clave):'', b:i>0?etqMes(ks[i-1],clave):'',
+      mover:function(d){ var k=claves(), j=k.indexOf(clave)-d; if(j>=0 && j<k.length) clave=k[j]; }});
   }
   if(vista==='det') dDetalle(); else if(vista==='est') dEstad(); else if(vista==='cue') dCuentas(); else if(vista==='pen') dPend(); else if(vista==='pre') dPre();
-  pintarFab(); pintarVolver();
+  pintarBarraMes(); pintarFab(); pintarVolver();
 }
 
 /* El «+» (regla 1 del plan UX): siempre en el mismo lugar, solo donde agregar es natural: Movimientos, dentro de una cuenta

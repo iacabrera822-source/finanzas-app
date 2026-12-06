@@ -25,7 +25,8 @@
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.4;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-.wrap{max-width:880px;margin:0 auto;padding:0 16px 24px}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px 24px;overflow-x:clip}
+#vdet,#vest,#vpre,#vcue{touch-action:pan-y pinch-zoom}   /* deslizar de lado cambia de período (navegacion.js) */
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 10px;border-bottom:1px solid var(--line)}
 .estado{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin:0 0 8px;flex-wrap:wrap}
 .estado .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
@@ -40,7 +41,10 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 1
 .estado .ojo[aria-pressed="true"] .abierto{display:none}
 .estado .ojo[aria-pressed="true"] .cerrado{display:inline}
 .nav{display:flex;align-items:center;gap:8px}
-.nav h1{font-size:19px;font-weight:600;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.nav .ti{flex:1;min-width:0;text-align:center}
+.nav h1{font-size:19px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav #tSub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12.5px;line-height:1.25;color:var(--muted);overflow:hidden}
+.nav #tSub[hidden]{display:none}
 .nav h1.cap{text-transform:capitalize}
 button,select,input{font:inherit;color:var(--ink)}
 /* táctil: 16px evita el zoom de iOS al enfocar; 44px de alto mínimo */
@@ -148,10 +152,6 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute
 .arow .n{font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .pos{color:var(--accent)} .neg2{color:var(--gasto)} .zero{color:var(--muted)}
 .arow small{display:block;color:var(--muted);font-size:12px;text-align:right;font-family:var(--font-body)}
-.cnav{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
-.cnav .ti{flex:1;text-align:center;min-width:0}
-.cnav .ti b{display:block;font-size:17px;font-weight:600}
-.cnav .ti span{display:block;font-size:12.5px;color:var(--muted)}
 .cargando{padding:40px 16px;text-align:center;color:var(--muted)}
 /* plan */
 .plan{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}

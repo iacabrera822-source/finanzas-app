@@ -136,9 +136,6 @@ function dCueDet(){
 
   if(tarj && !D) host.appendChild(el('div','note','Sin día de facturación en la hoja «Cuentas»: agrupo por mes calendario.'));
 
-  var nav=el('div','cnav'), pv=el('button','btn mesb','‹'), nx=el('button','btn mesb','›'), ti=el('div','ti');
-  pv.setAttribute('aria-label','Anterior'); nx.setAttribute('aria-label','Siguiente');
-  nav.appendChild(pv); nav.appendChild(ti); nav.appendChild(nx); host.appendChild(nav);
 
   function sumar(l){ var e=0,s=0,p=0; l.forEach(function(x){ if(x.v==null){p++;return;} if(x.v>=0) e+=x.v; else s+=-x.v; }); return {e:e,s:s,p:p}; }
   function tiles(t){
@@ -150,20 +147,15 @@ function dCueDet(){
   }
 
   if(CU.modo==='m'){
-    var i=keys.indexOf(CU.per);
-    pv.disabled=i<=0; nx.disabled=i>=keys.length-1;
-    pv.addEventListener('click',function(){ CU.per=keys[i-1]; dibujar(); });
-    nx.addEventListener('click',function(){ CU.per=keys[i+1]; dibujar(); });
-    pv.textContent='‹'+(i>0?' '+etqMes(keys[i-1],CU.per):''); nx.textContent=(i<keys.length-1?etqMes(keys[i+1],CU.per)+' ':'')+'›';
+    /* Barra de mes: en tarjetas con día de facturación, el período es el ciclo que cierra ese mes */
+    var i=keys.indexOf(CU.per), bm={cap:true, pv:i>0, nx:i<keys.length-1, a:i>0?etqMes(keys[i-1],CU.per):'', b:i<keys.length-1?etqMes(keys[i+1],CU.per):'',
+      mover:function(d){ var k=keys[keys.indexOf(CU.per)+d]; if(k) CU.per=k; }};
     if(tarj && D){
       var pf=perFechas(CU.per,D);
-      ti.appendChild(el('b',null,'Factura ~'+fechaC(pf.fin)+' '+pf.fin.getFullYear()));
-      var pg=inf.dPago?(' · se paga ~'+inf.dPago+' '+MESC[+sumarMeses(CU.per,1).slice(5,7)-1]):'';
-      ti.appendChild(el('span',null,'Compras del '+fechaC(pf.ini)+' al '+fechaC(pf.fin)+pg+(CU.per===actual?' · en curso':'')));
-    } else {
-      var b=el('b',null,nombre(CU.per)); b.style.textTransform='capitalize'; ti.appendChild(b);
-      if(CU.per===actual) ti.appendChild(el('span',null,'mes en curso'));
-    }
+      bm.t='Factura ~'+fechaC(pf.fin)+(pf.fin.getFullYear()!==hoy.getFullYear()?' '+pf.fin.getFullYear():''); bm.cap=false;
+      bm.sub=(CU.per===actual?'En curso · ':'Compras ')+fechaC(pf.ini)+' – '+fechaC(pf.fin)+(inf.dPago?' · se paga ~'+inf.dPago+' '+MESC[+sumarMeses(CU.per,1).slice(5,7)-1]:'');
+    } else { bm.t=nombre(CU.per); bm.sub=CU.per===actual?'mes en curso':''; }
+    barraMes(bm);
     var dl=lst.filter(function(x){ return x.per===CU.per; });
     tiles(sumar(dl));
     var dd=el('div'); host.appendChild(dd);
@@ -175,12 +167,8 @@ function dCueDet(){
   } else {
     var anios={}; keys.forEach(function(k){ anios[k.slice(0,4)]=1; }); var ay=Object.keys(anios).sort(), j=ay.indexOf(CU.anio);
     if(j<0){ CU.anio=ay[ay.length-1]; j=ay.length-1; }
-    pv.disabled=j<=0; nx.disabled=j>=ay.length-1;
-    pv.addEventListener('click',function(){ CU.anio=ay[j-1]; dibujar(); });
-    nx.addEventListener('click',function(){ CU.anio=ay[j+1]; dibujar(); });
-    pv.textContent='‹'+(j>0?' '+ay[j-1]:''); nx.textContent=(j<ay.length-1?ay[j+1]+' ':'')+'›';
-    ti.appendChild(el('b',null,'Año '+CU.anio));
-    ti.appendChild(el('span',null,tarj&&D?'por periodo de facturación':'por mes'));
+    barraMes({t:'Año '+CU.anio, sub:tarj&&D?'por periodo de facturación':'por mes', pv:j>0, nx:j<ay.length-1, a:j>0?ay[j-1]:'', b:j<ay.length-1?ay[j+1]:'',
+      mover:function(d){ var y=ay[ay.indexOf(CU.anio)+d]; if(y) CU.anio=y; }});
     var dela=lst.filter(function(x){ return x.per.slice(0,4)===CU.anio; });
     tiles(sumar(dela));
     var card=el('div','lcard');

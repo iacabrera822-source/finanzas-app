@@ -1,16 +1,17 @@
 /* Botones y eventos generales; arranque de la app. Se carga al final: aquí ya existen todas las funciones. */
 /* ---------- Eventos ---------- */
-function mover(d){
-  if(vista==='est'){ estMover(d); dibujar(); window.scrollTo(0,0); return; }
-  var ks=claves(), i=ks.indexOf(clave)-d; if(i>=0&&i<ks.length){ clave=ks[i]; dibujar(); window.scrollTo(0,0);} }
-$('prev').addEventListener('click',function(){ mover(-1); });
-$('next').addEventListener('click',function(){ mover(1); });
+$('prev').addEventListener('click',function(){ mesIr(-1); });
+$('next').addEventListener('click',function(){ mesIr(1); });
 $('eSeg').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var m=b.dataset.m;
   if(m==='rango' && !E.desde){ var ms=estMeses(); E.desde=ms[0]; E.hasta=ms[ms.length-1]; }
   if(m==='mes'||m==='6'||m==='12'){ var L=limites(); if(E.anc>L.max) E.anc=L.max; }
   E.modo=m; dibujar(); });
 document.querySelectorAll('#bnav button').forEach(function(b){ b.addEventListener('click',function(){ navTab(b.dataset.v); }); });
-$('bBus').addEventListener('click',function(){ buscaAb=!buscaAb; dibujar(); if(buscaAb) $('q').focus(); });
+/* 🔍 abre el buscador como un paso (atrás lo cierra); tocarlo de nuevo lo cierra igual que atrás. Lo escrito queda. */
+$('bBus').addEventListener('click',function(){
+  if(!buscaAb){ navEntrar(function(){ buscaAb=true; },{quieto:true}); $('q').focus(); return; }
+  var P=PILA.det, top=P[P.length-1]; if(top && !top.salto) atras(); else { raiz('det'); dibujar(); }
+});
 $('bCal').addEventListener('click',function(){ vistaDet=vistaDet==='cal'?'lista':'cal'; diaSel=null; dibujar(); });
 $('estSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!t) return; tipoEst=t; dibujar(); });
 var tq=null; $('q').addEventListener('input',function(){ clearTimeout(tq); tq=setTimeout(dibujar,250); });
