@@ -12,10 +12,12 @@ function botInfo(){
   if(!BOTI) BOTI=llamar('panel',{accion:'bot'}).then(function(r){ BOTV=(r && r.avisos)?r:null; return BOTV; },function(){ BOTI=null; return null; });
   return BOTI;
 }
-function botLinea(n,v){
-  if(!v) return '';
-  var a=v.avisos.indexOf(n)>=0, e=(v.estados||[]).indexOf(n)>=0;
-  return 'Bot: avisos '+(a?'✓':'✗')+' · estado de cuenta '+(e?'✓':'✗')+(a||e?'':' — esta cuenta se carga a mano');
+/* «Sincronización»: Transacciones (avisos por correo) y Estado de cuenta (PDF mensual), en verde si el bot la registra y en naranjo si no */
+function pintarSync(box,n,v){
+  box.innerHTML=''; box.hidden=!v; if(!v) return;
+  box.appendChild(el('span','sync-t','Sincronización'));
+  [['Transacciones',v.avisos.indexOf(n)>=0],['Estado de cuenta',(v.estados||[]).indexOf(n)>=0]].forEach(function(x){
+    var p=el('span','sync '+(x[1]?'on':'off'),x[0]); p.setAttribute('aria-label',x[0]+(x[1]?': conectado':': no conectado')); box.appendChild(p); });
 }
 /* El bot la registra (lista del Apps Script o, si no llegó, algún movimiento suyo vino de un correo o estado de cuenta) */
 function botLaUsa(n){
@@ -65,8 +67,8 @@ function filaAdm(a,arch){
   b.appendChild(el('span',null,a.n));
   var det=[a.m!=='CLP'?a.m:'', a.d4?'•••• '+a.d4:'', enTotal(a)||arch?'':'no suma al total'].filter(Boolean).join(' · ');
   if(det) b.appendChild(el('small','ns',det));
-  b.addEventListener('click',function(){ fichaCuenta(a); }); r.appendChild(b);
-  if(arch){ var d=el('button','btn','Desarchivar'); d.type='button'; d.addEventListener('click',function(){ desarchivar(a,d); }); r.appendChild(d); }
+  r.addEventListener('click',function(){ fichaCuenta(a); }); r.appendChild(b);   /* toda la fila (nombre, saldo o ✏️) abre la ficha */
+  if(arch){ var d=el('button','btn','Desarchivar'); d.type='button'; d.addEventListener('click',function(e){ e.stopPropagation(); desarchivar(a,d); }); r.appendChild(d); }
   else { var tj=a.t==='tarjeta', v=tj?Math.abs(a.s||0):(a.s||0); r.appendChild(el('span','n'+(a.s<0?' neg2':''),(!tj&&v<0?'−':'')+(a.m==='CLP'?pesos(Math.abs(v)):simb(a.m)+cifra(Math.abs(v))))); r.appendChild(el('span','go','✏️')); }
   return r;
 }
@@ -87,6 +89,8 @@ function fichaCuenta(a){
   var inclTocado=!nueva;
   var box=hojaBase(nueva?'Nueva cuenta':'Editar cuenta', nueva?'Parte en $0: suman todos sus movimientos, también los que agregues con fecha anterior.':
     (a.n+(a.s!=null?' · '+(a.t==='tarjeta'?enMon(Math.abs(a.s),a.m)+(a.s<0?' por pagar':''):enMon(a.s,a.m))+' hoy':'')+(archivada(a.n)?' · archivada':'')));
+  var sy=el('div','cta-sync'); box.appendChild(sy);
+  pintarSync(sy,F.n,nueva?{avisos:[],estados:[]}:BOTV); if(!nueva) botInfo().then(function(v){ pintarSync(sy,a.n,v); pintarD4(); });
   var nom=campo(box,'Nombre','text',F.n,'Ej.: Tarjeta Cencosud'); nom.autocomplete='off'; nom.maxLength=40;
   if(deb){ nom.disabled=true; nom.parentNode.appendChild(el('span','ayudac','«Me deben» no se renombra: la usan los cobros.')); }
   var tw=el('div','creal'); tw.appendChild(el('span',null,'Tipo')); box.appendChild(tw);
@@ -105,14 +109,14 @@ function fichaCuenta(a){
   opciones(pg,[['','(sin definir)']].concat(conValor(SAL.filter(function(x){ return x.t==='cuenta' && x.m==='CLP'; }).map(function(x){ return [x.n,x.n]; }),F.pago)),F.pago);
   pg.parentNode.appendChild(el('span','ayudac','«Pagar» la propone al pagar la tarjeta.'));
   var d4=campo(tb,'Últimos 4 dígitos (opcional)','text',F.d4,'Ej.: 1234'); d4.inputMode='numeric'; d4.maxLength=4; d4.autocomplete='off';
-  d4.parentNode.appendChild(el('span','ayudac','Para que el bot la reconozca. Se guardan en tu planilla, no en la app.'));
+  d4.parentNode.appendChild(el('span','ayudac','Los de la tarjeta (no la clave del PDF). Servirán para que el bot reconozca sus correos.'));
+  /* solo en tarjetas que el bot todavía no conoce (o si ya tienen los dígitos puestos) */
+  function pintarD4(){ d4.parentNode.hidden=!nueva && !F.d4 && botLaUsa(a.n); }
+  pintarD4();
   var per=el('div','ffec cta-per'); tb.appendChild(per);
   /* Incluir en el total */
   var iw=el('label','creal chk'), ic=document.createElement('input'); ic.type='checkbox'; ic.checked=F.incl; iw.appendChild(ic); iw.appendChild(el('span',null,'Incluir en el total')); box.appendChild(iw);
   box.appendChild(el('div','ayudac','Apagado: no suma en Capital, A deber ni Balance, ni en Plan. Movimientos y Estadísticas no cambian.'));
-  var bl=el('div','ffec cta-bot'); box.appendChild(bl);
-  if(nueva) bl.textContent='Bot: no la conoce todavía; sus movimientos se cargan a mano hasta que se programe su lector.';
-  else { bl.textContent=botLinea(a.n,BOTV); botInfo().then(function(v){ bl.textContent=botLinea(a.n,v); }); }
   if(a && CU.sel!==a.n && !archivada(a.n)){ var vm=el('button','btn fanc','Ver sus movimientos ›'); vm.type='button';
     vm.addEventListener('click',function(){ irCuenta(a.n); }); box.appendChild(vm); }
   if(a && !deb){ var ab=el('div','acc-borrar'), arB=el('button','btn',archivada(a.n)?'Desarchivar':'Archivar esta cuenta'); arB.type='button';

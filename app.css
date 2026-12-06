@@ -1,7 +1,7 @@
 :root{
   --bg:#f3f5f7; --card:#ffffff; --ink:#16212b; --muted:#66727d; --line:#dfe4e9;
   --accent:#0f5f6b; --accent-soft:#dcecee;
-  --gasto:#c23b3b; --ingreso:#1f7a4d; --traspaso:#6b7682; --warn:#9a6a00; --warn-soft:#fbf0d4;
+  --gasto:#c23b3b; --ingreso:#1f7a4d; --traspaso:#6b7682; --warn:#9a6a00; --warn-soft:#fbf0d4; --naranjo:#c2610c;
   --on-accent:#fff; /* texto sobre --accent, --gasto o --warn (en oscuro pasa a oscuro) */
   --gasto-soft:color-mix(in srgb,var(--gasto) 14%,var(--card)); --ingreso-soft:color-mix(in srgb,var(--ingreso) 14%,var(--card));
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948; --s9:#8b95a0;
@@ -10,14 +10,14 @@
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0f161c; --card:#17212a; --ink:#e7edf2; --muted:#93a1ad; --line:#26323d;
-    --accent:#5fb7c4; --accent-soft:#1c3a40; --gasto:#ef7b7b; --ingreso:#58c28f; --traspaso:#98a5b1; --warn:#e3b341; --warn-soft:#3a2f12; --on-accent:#0b1416;
+    --accent:#5fb7c4; --accent-soft:#1c3a40; --gasto:#ef7b7b; --ingreso:#58c28f; --traspaso:#98a5b1; --warn:#e3b341; --warn-soft:#3a2f12; --naranjo:#f0a060; --on-accent:#0b1416;
     --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767; --s9:#7a8692;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0f161c; --card:#17212a; --ink:#e7edf2; --muted:#93a1ad; --line:#26323d;
-  --accent:#5fb7c4; --accent-soft:#1c3a40; --gasto:#ef7b7b; --ingreso:#58c28f; --traspaso:#98a5b1; --warn:#e3b341; --warn-soft:#3a2f12; --on-accent:#0b1416;
+  --accent:#5fb7c4; --accent-soft:#1c3a40; --gasto:#ef7b7b; --ingreso:#58c28f; --traspaso:#98a5b1; --warn:#e3b341; --warn-soft:#3a2f12; --naranjo:#f0a060; --on-accent:#0b1416;
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767; --s9:#7a8692;
   color-scheme:dark;
 }
@@ -560,11 +560,17 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .fab2{right:calc(max(16px,calc(50% - 264px)) + 70px);background:var(--card);color:var(--accent);border:2px solid var(--accent);font-size:14px;font-weight:700}
 .ficha .cta-nueva{width:100%;margin:6px 0 12px;min-height:48px}
 .ficha .grp{margin-bottom:10px}
-.arow.adm{cursor:default;padding:0 10px 0 0}
+.arow.adm{cursor:pointer;padding:0 10px 0 0}
 .arow.adm:hover{background:transparent}
 .adm-n{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:52px;padding:8px 0 8px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
 .adm-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.ficha .cta-per,.ficha .cta-bot{margin:8px 0 2px}
+.ficha .cta-per{margin:8px 0 2px}
+.cta-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px;font-size:12.5px}
+.cta-sync .sync-t{color:var(--muted);margin-right:2px}
+.sync{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-weight:600}
+.sync::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.sync.on{color:var(--ingreso);background:color-mix(in srgb,var(--ingreso) 14%,transparent)}
+.sync.off{color:var(--naranjo);background:color-mix(in srgb,var(--naranjo) 14%,transparent)}
 /* Compras divididas y panel de partes (plan UX, grupo 5): una fila por compra, «Tu parte» y «Cada uno» lado a lado, montos por persona */
 .cp-tot{font-family:var(--font-num);font-size:28px;font-weight:700;margin:10px 0 0}
 .cp-2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
