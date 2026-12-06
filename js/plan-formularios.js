@@ -40,7 +40,7 @@ function cambiosHoja(h,id,cam,etq){
 /* ---------- Topes (hoja Plan, Tipo «Presupuesto») ---------- */
 function presupX(p,M){
   var g=0, movs=[];
-  ALL.forEach(function(o){ if(o.k===M && o.tipo==='G' && !o.pend && o.cat===p['Categoría'] && (!p['Subcategoría'] || o.sub===p['Subcategoría'])){ g+=o.monto; movs.push(o); } });
+  ALL.forEach(function(o){ if(o.mc===M && o.tipo==='G' && !o.pend && o.cat===p['Categoría'] && (!p['Subcategoría'] || o.sub===p['Subcategoría'])){ g+=o.monto; movs.push(o); } });
   return {p:p, monto:num(p.Monto)||0, gastado:g, movs:movs};
 }
 function abrirTope(M,pre){
@@ -79,7 +79,7 @@ function abrirPresup(x,M){
   var mon=campo(box,'Tope para '+mesCorto(M),'number',Math.round(x.monto)); mon.parentNode.classList.add('big');
   box.appendChild(el('h2',null,'Gastos de '+mesCorto(M)+' ('+x.movs.length+')'));
   var l=el('div','lcard');
-  x.movs.slice().sort(function(a,b){ return a.fecha<b.fecha?1:-1; }).forEach(function(o){ l.appendChild(fila(o,{fecha:true})); });
+  x.movs.slice().sort(function(a,b){ return a.fecha<b.fecha?1:-1; }).forEach(function(o){ l.appendChild(fila(o,{fecha:true, mc:true})); });
   if(!x.movs.length) l.appendChild(el('div','empty','Todavía no hay gastos en '+nom+' este mes.'));
   box.appendChild(l);
   var ab=el('div','acc-borrar'), q=el('button','btn peligro-borde','Quitar tope'); q.type='button';

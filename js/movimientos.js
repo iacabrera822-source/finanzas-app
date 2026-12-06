@@ -74,7 +74,8 @@ function rangoMeses(fuente){
   return mesesEntre(d,h);
 }
 /* fijos: lista de meses ya decidida (sin controles propios de rango) */
-function grafico(host,titulo,filtro,color,fuente,fijos,ref){
+/* mc: suma por mes contable (Estadísticas); sin él, por la fecha real (Movimientos) */
+function grafico(host,titulo,filtro,color,fuente,fijos,ref,mc){
   var box=el('div','chartbox'), ctrl=el('div','ctrl'); ctrl.appendChild(el('span','ttl',titulo));
   if(!fijos){
     var seg=el('div','seg'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Rango del gráfico');
@@ -93,7 +94,7 @@ function grafico(host,titulo,filtro,color,fuente,fijos,ref){
     box.appendChild(rg);
   }
   var ms=fijos||rangoMeses(fuente), val={}; ms.forEach(function(k){ val[k]=0; });
-  (fuente||ALL).forEach(function(o){ if(o.pend||!(o.k in val)) return; if(filtro(o)) val[o.k]+=o.monto; });
+  (fuente||ALL).forEach(function(o){ var k=mc?o.mc:o.k; if(o.pend||!(k in val)) return; if(filtro(o)) val[k]+=o.monto; });
   var pts=ms.map(function(k){ return {k:k,v:val[k]}; });
   var tip=el('div','ctip');
   var tot=pts.reduce(function(a,p){return a+p.v;},0), prom=pts.length?tot/pts.length:0;

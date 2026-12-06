@@ -35,8 +35,12 @@ function montoCLP(f,UF,USD){
   return m;
 }
 function esTarjetaMedio(m){ return /tarjeta/i.test(m||'') || infoCta(m).t==='tarjeta'; }
-/* El sueldo (y todo ingreso fijo) que llega desde el día 20 del mes anterior cuenta para este mes */
-function enVentana(f,o,M){ if(f.Tipo==='Ingreso') return o.fecha>=sumarMeses(M,-1)+'-20' && o.fecha<=M+'-19'; return o.k===M; }
+/* Un fijo se busca en su mes contable (o.mc): el sueldo que llega el 28 cuenta para el mes siguiente por su regla (mes-contable.js) */
+function enVentana(f,o,M){ return o.mc===M; }
+/* Lo que entró o salió en el mes K (hasta el día «hasta») pero cuenta en otro mes: su efecto en las cuentas no es de K y se aparta
+   (ingreso +, gasto −). Generaliza el «sueldo adelantado» de antes; un gasto pagado por adelantado se devuelve. */
+function deOtroMes(K,hasta){ return ALL.filter(function(o){ return o.k===K && o.mc!==K && !o.pend && (o.tipo==='G'||o.tipo==='I') && o.fecha<=hasta; }); }
+function aparteDe(l){ return l.reduce(function(s,o){ return s+(o.tipo==='I'?o.monto:-o.monto); },0); }
 function candidatoFijo(f,M,usados,o){
   var tipo=f.Tipo==='Ingreso'?'I':'G';
   if(usados.has(o) || o.tipo!==tipo || o.pend || o.monto<=0 || o.fecha>FHOY || !enVentana(f,o,M)) return false;
@@ -96,18 +100,18 @@ function saldoAl(a,f){
   return s;
 }
 function finDeMes(M){ var y=+M.slice(0,4), m=+M.slice(5,7); return M+'-'+('0'+dim(y,m)).slice(-2); }
-/* Cómo cerró realmente un mes pasado: cuentas − sueldo adelantado − deuda de tarjetas */
+/* Cómo cerró realmente un mes pasado: cuentas − lo apartado para otro mes − deuda de tarjetas */
 function cierreMes(M,fijos,USD){
-  var f=finDeMes(M), cuentas=0, deuda=0, sueldo=0;
+  var f=finDeMes(M), cuentas=0, deuda=0;
   SAL.forEach(function(a){
     if(!enTotal(a)) return;                       /* qué suma: regla única de Cuentas (cuentas.js); dólares convertidos */
     if(a.t==='cuenta') cuentas+=enPesos(a,saldoAl(a,f));
     else if(a.t==='tarjeta'){ var s=enPesos(a,saldoAl(a,f)); if(s<0) deuda+=-s; }
   });
-  fijos.forEach(function(x){ if(x.Tipo!=='Ingreso' || !si(x.Activo)) return; var o=buscaFijoTodo(x,sumarMeses(M,1),num(x.Monto)); if(o && o.fecha<=f) sueldo+=o.monto; });
-  return {M:M, cuentas:cuentas, deuda:deuda, sueldo:sueldo, sobra:cuentas-sueldo-deuda};
+  var aparte=aparteDe(deOtroMes(M,f));
+  return {M:M, cuentas:cuentas, deuda:deuda, aparte:aparte, sobra:cuentas-aparte-deuda};
 }
-/* Recorrido diario de «cuentas − tarjetas − sueldo ya llegado para el mes siguiente» (lo mismo que cierreMes, día a día)
+/* Recorrido diario de «cuentas − tarjetas − lo apartado para otro mes» (lo mismo que cierreMes, día a día)
    de los meses desde..hasta. Un solo recorrido de ALL: parte del saldo de hoy y retrocede día a día deshaciendo lo de cada día.
    Devuelve {'2026-11':[día 1, día 2, … último]} (los días posteriores a hoy quedan en null). */
 function curvasMeses(desde,hasta,fijos){
@@ -120,14 +124,14 @@ function curvasMeses(desde,hasta,fijos){
   ALL.forEach(function(o){ if(o.fecha<=ini || o.fecha>FHOY) return; suma(o.fecha,o.m.cuenta,o); if(o.m.tipoRaw==='T' && o.m.cat!==o.m.cuenta) suma(o.fecha,o.m.cat,o); });
   for(var K=desde; K<=hasta; K=sumarMeses(K,1)){
     var y=+K.slice(0,4), m=+K.slice(5,7); out[K]=new Array(dim(y,m)); for(var j=0;j<out[K].length;j++) out[K][j]=null;
-    sl[K]=[]; fijos.forEach(function(x){ if(x.Tipo!=='Ingreso' || !si(x.Activo)) return; var o=buscaFijoTodo(x,sumarMeses(K,1),num(x.Monto)); if(o) sl[K].push(o); });
+    sl[K]=deOtroMes(K,FHOY);
   }
   var d=new Date(FHOY+'T12:00:00'), f=FHOY;
   while(f>=ini){
     var K2=f.slice(0,7);
     if(out[K2]){
       var v=0; cs.forEach(function(c){ var p=enPesos(c.a,c.s); if(!c.tc || p<0) v+=p; });
-      sl[K2].forEach(function(o){ if(o.fecha<=f) v-=o.monto; });
+      sl[K2].forEach(function(o){ if(o.fecha<=f) v-=(o.tipo==='I'?o.monto:-o.monto); });
       out[K2][+f.slice(8)-1]=Math.round(v);
     }
     (ef[f]||[]).forEach(function(p){ cs[p[0]].s-=p[1]; });
@@ -179,13 +183,13 @@ function planMes(M){
     x.bolsillo=x.mov?(infoCta(x.mov.cuenta).t==='tarjeta'?'tarjeta':'cuenta'):(esTarjetaMedio(x.f.Medio)?'tarjeta':'cuenta');
   });
   /* Ítems del plan de este mes */
-  var delMes=ALL.filter(function(o){ return o.k===M && !o.pend && o.fecha<=FHOY; });
-  var Mant=sumarMeses(M,-1), delMes2=ALL.filter(function(o){ return (o.k===M || o.k===Mant) && !o.pend && o.fecha<=FHOY; });
+  var delMes=ALL.filter(function(o){ return o.mc===M && !o.pend && o.fecha<=FHOY; });
+  var Mant=sumarMeses(M,-1), delMes2=ALL.filter(function(o){ return (o.mc===M || o.mc===Mant) && !o.pend && o.fecha<=FHOY; });
   R.plan=plan;
   var items=plan.filter(function(p){ return p.Mes===M; });
   R.presup=items.filter(function(p){ return p.Tipo==='Presupuesto' && sinT(p.Estado)!=='descartado'; }).map(function(p){
     var g=0, movs=[];
-    ALL.forEach(function(o){ if(o.k===M && o.tipo==='G' && !o.pend && o.cat===p['Categoría'] && (!p['Subcategoría'] || o.sub===p['Subcategoría'])){ g+=o.monto; movs.push(o); } });
+    ALL.forEach(function(o){ if(o.mc===M && o.tipo==='G' && !o.pend && o.cat===p['Categoría'] && (!p['Subcategoría'] || o.sub===p['Subcategoría'])){ g+=o.monto; movs.push(o); } });
     return {p:p, monto:num(p.Monto)||0, gastado:g, movs:movs, tarjeta:esTarjetaMedio(p.Medio)};
   });
   function conEstado(tipo,esMov,lista){
@@ -217,7 +221,7 @@ function planMes(M){
     R.metas.forEach(function(x){ var b=sinT(x.m.Buscar).trim(); if(!dest && b && w.indexOf(' '+b+' ')>=0) dest=x; });
     dest=dest||porDefecto; if(!dest) return;
     var v=o.m.clp||0; dest.acum+=v;
-    if(o.k===M){ dest.mes+=v; dest.movs.push(o); R.ahorroHecho+=v; }
+    if(o.mc===M){ dest.mes+=v; dest.movs.push(o); R.ahorroHecho+=v; }
   });
   R.ahorroPlan=R.metas.reduce(function(a,x){ return a+x.plan; },0);
   /* Tarjetas */
@@ -244,8 +248,7 @@ function planMes(M){
   var c={}; R.cuenta=c;
   c.cuentas=SAL.filter(function(a){ return a.t==='cuenta' && enTotal(a); });
   c.hoy=c.cuentas.reduce(function(s,a){ return s+enPesos(a,a.s); },0);
-  c.sueldoProx=0; c.sueldoProxDe=null;
-  fijos.forEach(function(f){ if(f.Tipo!=='Ingreso' || !si(f.Activo)) return; var o=buscaFijoTodo(f,sumarMeses(M,1),num(f.Monto)); if(o){ c.sueldoProx+=o.monto; c.sueldoProxDe=o; } });
+  c.aparteL=deOtroMes(M,FHOY); c.aparte=aparteDe(c.aparteL);      /* mes contable: el sueldo que ya llegó para el mes siguiente, etc. */
   c.ingresos=pend('cuenta','I'); c.fijos=pend('cuenta','G');
   c.pagos=R.tarjetas.filter(function(x){ return x.esteMes && x.vieja>0; });
   c.cobrar=R.cobrar.filter(function(x){ return x.estado==='pendiente'; });
@@ -254,7 +257,7 @@ function planMes(M){
   /* El ahorro no compensa entre metas: lo que pusiste de más en una no cubre lo que falta en otra */
   R.metas.forEach(function(x){ x.falta=Math.max(0,x.plan-x.mes); });
   c.ahorroPend=R.metas.reduce(function(s,x){ return s+x.falta; },0);
-  c.fin=c.hoy-c.sueldoProx+suma(c.ingresos)-suma(c.fijos)-suma(c.pagos,'vieja')-c.ahorroPend+suma(c.cobrar)-suma(c.punt)
+  c.fin=c.hoy-c.aparte+suma(c.ingresos)-suma(c.fijos)-suma(c.pagos,'vieja')-c.ahorroPend+suma(c.cobrar)-suma(c.punt)
     -c.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0);
   /* Bolsillo tarjeta */
   var t={}; R.tarjeta=t;
@@ -270,7 +273,7 @@ function planMes(M){
     +t.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0)+suma(t.punt);
   t.venia=R.tarjetas.reduce(function(s,x){ return s+x.vieja+x.P; },0);
   R.sobra=c.fin-t.nueva;
-  /* Vista neta (la misma cuenta, las facturas se cancelan): sobra = netoHoy − sueldo apartado + entra − sale */
+  /* Vista neta (la misma cuenta, las facturas se cancelan): sobra = netoHoy − lo apartado para otro mes + entra − sale */
   var resto=function(l){ return l.reduce(function(s,x){ return s+x.monto-x.gastado; },0); };
   R.netoHoy=c.hoy-t.hoy;
   R.entra={ingresos:suma(c.ingresos), cobrar:suma(c.cobrar)}; R.entra.total=R.entra.ingresos+R.entra.cobrar;
@@ -289,7 +292,7 @@ function planMes(M){
 /* Promedio mensual de gasto por categoría en los 3 meses anteriores a M (sin Inversiones ni traspasos) */
 function promedio3(M){
   var ms={}, r={}; for(var k=1;k<=3;k++) ms[sumarMeses(M,-k)]=1;
-  ALL.forEach(function(o){ if(!ms[o.k] || o.tipo!=='G' || o.pend || o.fecha>FHOY || o.cat==='Inversiones' || esFin(o.m.cat)) return; r[o.cat]=(r[o.cat]||0)+o.monto/3; });
+  ALL.forEach(function(o){ if(!ms[o.mc] || o.tipo!=='G' || o.pend || o.fecha>FHOY || o.cat==='Inversiones' || esFin(o.m.cat)) return; r[o.cat]=(r[o.cat]||0)+o.monto/3; });
   return r;
 }
 function redondeoTope(v){ var p=v>=100000?10000:5000; return Math.max(p,Math.ceil(v/p)*p); }

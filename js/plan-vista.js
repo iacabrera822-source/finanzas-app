@@ -15,7 +15,7 @@ function lineaDet(host,etq,val,cls,sub,signo,items){
   s.appendChild(r); d.appendChild(s);
   var box=el('div','pldet');
   items.forEach(function(it){
-    if(it.mov){ box.appendChild(fila(it.mov,{fecha:true})); return; }   /* un movimiento: la fila de siempre */
+    if(it.mov){ box.appendChild(fila(it.mov,{fecha:true, mc:true})); return; }   /* un movimiento: la fila de siempre */
     var q=el('div','pli'), a=el('span',null,it.t); if(it.s) a.appendChild(el('small',null,it.s)); q.appendChild(a);
     q.appendChild(el('span','n',it.txt!=null?it.txt:pesos(it.n)));
     if(it.fn){ q.classList.add('rowc'); q.tabIndex=0; q.addEventListener('click',it.fn); }
@@ -24,6 +24,13 @@ function lineaDet(host,etq,val,cls,sub,signo,items){
   d.appendChild(box); host.appendChild(d); return d;
 }
 /* Línea con signo («+» entra, «−» sale) que no aparece si es $0 */
+/* Mes contable: lo que entró o salió este mes pero cuenta en otro (el sueldo de diciembre que llegó el 28-nov) se aparta */
+function lineaAparte(host,c,sig){
+  if(!Math.round(c.aparte)) return null;
+  var sigTodo=c.aparteL.every(function(o){ return o.tipo==='I' && o.mc>o.k; }), neg=c.aparte>0;
+  return lineaDet(host,sigTodo?'Para '+sig+' (apartado)':'De otro mes',Math.abs(c.aparte),neg?'neg2':'pos',sigTodo?'ya llegó, pero cuenta en '+sig:'entró o salió este mes, pero cuenta en otro',neg?'−':'+',
+    c.aparteL.map(function(o){ return {mov:o}; }));
+}
 function lineaS(host,etq,val,signo,items,sub){ if(!Math.round(val)) return null; return lineaDet(host,etq,val,signo==='−'?'neg2':signo==='+'?'pos':'',sub,signo,items); }
 /* Línea que se despliega en partes, cada una con su detalle. partes: [{t, n, s, items}] (las de $0 no se muestran) */
 function lineaPartes(host,etq,val,cls,signo,partes){
@@ -78,12 +85,12 @@ function avisoTopes(host,M){
 
 /* ---------- Resumen: «Te sobran» ---------- */
 function pResumen(host,R,M){
-  avisoTopes(host,M);
+  avisoTopes(host,M); tarjetaSugerida(host);   /* regla del sueldo (mes contable), mientras no haya reglas */
   if(M<KHOY){
     var cm=cierreMes(M,AUXD.Fijos?tablaObj(AUXD.Fijos):[],R.USD);
     var hp=el('section','hero'); hp.appendChild(el('div','k','Cómo cerraste '+nombre(M)));
     hp.appendChild(el('div','big '+(cm.sobra<0?'neg2':'pos'),pesos(cm.sobra)));
-    hp.appendChild(el('p',null,'Cuentas '+pesos(cm.cuentas)+(cm.sueldo?' − sueldo adelantado '+pesos(cm.sueldo):'')+' − tarjetas '+pesos(cm.deuda)+'.'));
+    hp.appendChild(el('p',null,'Cuentas '+pesos(cm.cuentas)+(Math.round(cm.aparte)?(cm.aparte>0?' − apartado para otro mes ':' + pagado para otro mes ')+pesos(Math.abs(cm.aparte)):'')+' − tarjetas '+pesos(cm.deuda)+'.'));
     var Dp=datosVs(M,null), an=Dp.meses[0]; hp.appendChild(btnVs(Dp,may1(mesAbr(an.M))+' cerró en '+sg(an.cie)+(Dp.prom!=null?' · promedio 6 meses '+sg(Dp.prom):'')));
     host.appendChild(hp); return;
   }
@@ -101,7 +108,7 @@ function pResumen(host,R,M){
   var dh=lineaDet(L,'Hoy tienes',R.netoHoy,R.netoHoy<0?'neg2':'','cuentas − tarjetas',R.netoHoy<0?'−':'',itHoy);
   var D=datosVs(M,R), an=D.meses[0];
   var dhs=(dh.classList.contains('pl')?dh:dh.querySelector('.pl')).firstChild; dhs.classList.add('conVs'); dhs.appendChild(btnVs(D,'El '+an.n+' de '+mesAbr(an.M)+' ibas en '+sg(an.al)+' · cerraste '+mesAbr(an.M)+' en '+sg(an.cie)));
-  if(Math.round(c.sueldoProx)) linea(L,'Sueldo de '+sig+' (apartado)',c.sueldoProx,'neg2','ya llegó, pero es para '+sig,'−');
+  lineaAparte(L,c,sig);
   if(Math.round(R.entra.total)) lineaPartes(L,'Por entrar',R.entra.total,'pos','+',[
     {t:'Ingresos fijos', n:R.entra.ingresos, items:c.ingresos.map(function(x){ return {t:x.nombre, s:x.dia?'~día '+x.dia:'', n:x.monto, fn:function(){ abrirFijo(x,R); }}; })},
     {t:'Reembolso esperado', n:R.entra.cobrar, items:c.cobrar.map(function(x){ return {t:x.p.Nombre, n:x.monto, fn:function(){ abrirItem(x,R); }}; })}]);
@@ -123,7 +130,7 @@ function pResumen(host,R,M){
 
   /* ¿Cómo se calcula? */
   var cc=plegable(host,'¿Cómo se calcula?','pfold');
-  cc.appendChild(el('p',null,'Lo que tienes hoy en tus cuentas, menos lo que debes en tarjetas, más lo que falta que te entre, menos lo que falta pagar este mes (fijos, cuotas, planeados, lo que te queda de cada tope y el ahorro del mes). El sueldo que ya llegó para el próximo mes se aparta. Fintual y el efectivo no cuentan. Lo que te deben no suma hasta que te paguen.'));
+  cc.appendChild(el('p',null,'Lo que tienes hoy en tus cuentas, menos lo que debes en tarjetas, más lo que falta que te entre, menos lo que falta pagar este mes (fijos, cuotas, planeados, lo que te queda de cada tope y el ahorro del mes). Lo que ya llegó o se pagó para otro mes (como el sueldo del mes siguiente) se aparta. Fintual y el efectivo no cuentan. Lo que te deben no suma hasta que te paguen.'));
   cc.appendChild(el('small',null,'Es una estimación: no cambia tus movimientos. Lo que cambies aquí queda en Pendientes › Últimos cambios.'));
   if(R.UF || R.USD) cc.appendChild(el('small',null,[R.UF?'UF ≈ '+pesos(R.UF.v)+' (según tu pago de '+R.UF.de+' del '+fechaCorta(R.UF.fecha)+')':'', R.USD?'US$ 1 = '+pesos(R.USD):''].filter(Boolean).join(' · ')));
 
@@ -131,7 +138,7 @@ function pResumen(host,R,M){
   var pc=plegable(host,'Por cuenta y tarjeta','pfold');
   var bc=caja(pc,'Cuenta corriente','+ entra · − sale'); bc.h.appendChild(el('span','n',pesos(c.fin)));
   lineaDet(bc.c,'Hoy en tus cuentas',c.hoy,c.hoy<0?'neg2':'','',c.hoy<0?'−':'',c.cuentas.map(function(a){ return {t:a.n, n:enPesos(a,a.s), fn:function(){ irCuenta(a.n); }}; }));
-  lineaS(bc.c,'Sueldo de '+sig+' (apartado)',c.sueldoProx,'−');
+  lineaAparte(bc.c,c,sig);
   lineaS(bc.c,'Ingresos fijos',suma0(c.ingresos),'+',c.ingresos.map(function(x){ return {t:x.nombre, n:x.monto, fn:function(){ abrirFijo(x,R); }}; }));
   lineaS(bc.c,'Reembolso esperado',suma0(c.cobrar),'+',c.cobrar.map(function(x){ return {t:x.p.Nombre, n:x.monto, fn:function(){ abrirItem(x,R); }}; }));
   lineaS(bc.c,'Facturas de tarjeta',t.pagaCuenta,'−',c.pagos.map(function(x){ return {t:x.a.n, s:x.a.dPago?'~día '+x.a.dPago:'', n:x.vieja}; }));
@@ -190,7 +197,7 @@ function abrirVs(D){
   var r=el('div','vsres'), p;
   if(D.actual){
     p=el('p'); p.append('Hoy ('+D.N+' '+mesAbr(D.M)+') vas en '); p.appendChild(el('span','n'+(y.al<0?' neg2':''),sg(y.al)));
-    p.append(D.apartado>0?' (sin el sueldo de '+mesAbr(sumarMeses(D.M,1))+', que ya llegó).':'.'); r.appendChild(p);
+    p.append(D.apartado>0?' (sin lo que ya llegó para '+mesAbr(sumarMeses(D.M,1))+').':'.'); r.appendChild(p);
     if(an.al!=null){ p=el('p'); p.append('El '+an.n+' de '+mesAbr(an.M)+' ibas en '); p.appendChild(el('span','n',sg(an.al))); p.append(': vas '); p.appendChild(comp(y.al-an.al)); p.append('.'); r.appendChild(p); }
     if(D.prom!=null){ p=el('p'); p.append('Promedio al día '+D.N+' (últimos 6 meses): '); p.appendChild(el('span','n',sg(D.prom))); p.append(' → '); p.appendChild(comp(y.al-D.prom)); p.append('.'); r.appendChild(p); }
   } else {
@@ -225,7 +232,7 @@ function abrirVs(D){
   }
   pintar();
   box.appendChild(el('div','vspie',(D.actual?'Al día '+D.N+' = cuentas − tarjetas ese día de cada mes (en meses más cortos, su último día). ':'')+
-    'Cierre = lo mismo el último día del mes. '+(D.actual?'En los dos':'Siempre')+' se descuenta el sueldo que ya llegó para el mes siguiente, así se compara parejo. Fintual y el efectivo no cuentan.'+
+    'Cierre = lo mismo el último día del mes. '+(D.actual?'En los dos':'Siempre')+' se aparta lo que entró o salió pero cuenta en otro mes (como el sueldo que ya llegó para el mes siguiente), así se compara parejo. Fintual y el efectivo no cuentan.'+
     (D.actual?' '+may1(MESES[+D.M.slice(5,7)-1])+': cierre proyectado si gastas tus topes y ahorras lo planeado (el «Te sobran/Te faltarían»).':'')));
 }
 function suma0(l){ return l.reduce(function(s,x){ return s+(x.monto||0); },0); }
@@ -286,7 +293,7 @@ function pTopes(host,R,M){
   });
   /* Gastos del mes en categorías sin tope (sin Inversiones) */
   var con=function(o){ return R.presup.some(function(x){ return x.p['Categoría']===o.cat && (!x.p['Subcategoría'] || x.p['Subcategoría']===o.sub); }); };
-  var sin=ALL.reduce(function(s,o){ return (o.k===M && o.tipo==='G' && !o.pend && o.fecha<=FHOY && o.cat!=='Inversiones' && !con(o))?s+o.monto:s; },0);
+  var sin=ALL.reduce(function(s,o){ return (o.mc===M && o.tipo==='G' && !o.pend && o.fecha<=FHOY && o.cat!=='Inversiones' && !con(o))?s+o.monto:s; },0);
   if(frac!=null) b.c.appendChild(el('div','foot2','La raya marca cuánto del mes ya pasó: si la barra la supera, vas rápido.'));
   linea(b.c,'Gastos sin tope este mes',sin,'',null,'').classList.add('dim');
 }
@@ -308,6 +315,7 @@ function pFijos(host,R,M){
   if(pagados.length){ var dp=plegable(b.c,'Pagados ('+pagados.length+')','enGrp'); pagados.forEach(function(x){ dp.appendChild(filaFijo(x,R,M,false)); }); }
   if(I.length){ var bi=caja(host,'Ingresos fijos'); I.forEach(function(x){ bi.c.appendChild(filaFijo(x,R,M,x.estado==='pendiente'||x.estado==='falto')); }); }
   if(apagados.length){ var da=plegable(host,'Pausados / no tocan este mes ('+apagados.length+')','pfold'); var l=el('div','lcard'); apagados.forEach(function(x){ l.appendChild(filaFijo(x,R,M,false)); }); da.appendChild(l); }
+  var mw=el('div','mcpie'); host.appendChild(mw); btnReglasMes(mw);   /* ⚙️ Mes contable: la regla del sueldo vive ahí (mes-contable.js) */
 }
 function filaFijo(x,R,M,conCheck){
   var r=el('div','pl fijo rowc'), a=el('span',null,x.nombre), I=x.tipo==='I', sub=[];

@@ -73,6 +73,7 @@ function desdeHoja(r,nfila){
 function clasificar(m){
   var o={m:m, fecha:m.fecha, k:m.fecha.slice(0,7), cuenta:m.cuenta, cat:m.cat||'Sin categoría', sub:m.sub||'', nota:m.nota||'',
     rev:m.revisar, pendEst:/^pendiente$/i.test(m.estado)};
+  o.mc=mesCont(m.raw[12],o.k);   /* mes contable: en qué mes cuenta para Estadísticas y Plan (mes-contable.js) */
   o.pend=(m.clp===null||m.clp===undefined); o.monto=o.pend?0:m.clp;
   if(m.tipoRaw==='G'){ o.tipo='G'; }
   else if(m.tipoRaw==='I'){ o.tipo='I'; }
@@ -82,6 +83,8 @@ function clasificar(m){
   return o;
 }
 
+/* Mes contable (grupo 8): la columna «Mes» puede decir el mes anterior o el siguiente al de la fecha; si no, cuenta en su mes */
+function mesCont(v,k){ v=String(v||'').trim(); return (/^\d{4}-\d{2}$/.test(v) && (v===sumarMeses(k,1) || v===sumarMeses(k,-1)))?v:k; }
 function nombre(k){ if(k.length===4) return k; var p=k.split('-'); return MESES[+p[1]-1]+' '+p[0]; }
 var _meses=null;
 function mesesData(){ if(_meses) return _meses; var s={}; ALL.forEach(function(o){ s[o.k]=1; }); _meses=Object.keys(s).sort(); return _meses; }

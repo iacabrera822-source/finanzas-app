@@ -15,7 +15,7 @@ function movimientos() {
     var d = haceDias(dias), e = extra || {};
     var monto = clp == null ? '' : String(clp);
     filas.push([dd(d), cuenta, cat, sub, nota, monto, tipo, e.desc || ('COMPRA ' + nota.toUpperCase()), e.importe != null ? String(e.importe) : monto,
-      e.moneda || 'CLP', e.fuente || 'Correo BCI', e.revisar || '', mesClave(d), e.id || ('f' + (id++)), e.clave || '', e.tc || '', e.estado || '']);
+      e.moneda || 'CLP', e.fuente || 'Correo BCI', e.revisar || '', e.mes || mesClave(d), e.id || ('f' + (id++)), e.clave || '', e.tc || '', e.estado || '']);
   }
   for (var m = 0; m < 4; m++) {
     var b = m * 30;
@@ -48,6 +48,10 @@ function movimientos() {
   mov(4, 'Lider BCI', 'Hogar', 'Cocina', 'Licuadora (1/3 de $57.630)', 30000, 'Gasto', { id: 'fd1', desc: 'COMPRA TIENDA DE PRUEBA' });
   mov(4, 'Lider BCI', 'Hogar', 'Cocina', 'Sartén (2/3 de $57.630)', 17630, 'Gasto', { id: 'fd1-2', desc: 'COMPRA TIENDA DE PRUEBA' });
   mov(4, 'Lider BCI', 'Hogar', 'Decoración', 'Adornos (3/3 de $57.630)', 10000, 'Gasto', { id: 'fd1-3', desc: 'COMPRA TIENDA DE PRUEBA' });
+  /* Mes contable (grupo 8): un bono que llegó el 28 del mes pasado y cuenta en este (regla «Bonos desde el día 25») y uno de hoy que cuenta en el próximo (a mano) */
+  var hoy = haceDias(0), d28 = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 28, 12);
+  mov(Math.round((hoy - d28) / 86400000), 'Linea de crédito BCI', 'Bonos', '', 'Bono de prueba', 300000, 'Ingreso', { id: 'fm1', mes: mesClave(hoy) });
+  mov(0, 'Linea de crédito BCI', 'Bonos', '', 'Bono adelantado de prueba', 100000, 'Ingreso', { id: 'fm2', mes: mesClave(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1)) });
   return filas;
 }
 
@@ -79,7 +83,8 @@ function aux(hoja) {
       ['p1', kh, 'Presupuesto', 'Comida', 'Comida', '', '300000', 'Tarjeta', 'Pendiente', ''],
       ['p2', kh, 'Presupuesto', 'Transporte', 'Transporte', '', '40000', 'Linea de crédito BCI', 'Pendiente', ''],
       ['p3', kh, 'Puntual', 'Regalo cumpleaños', 'Regalos', '', '25000', 'Tarjeta', 'Pendiente', ''],
-      ['p4', '', 'Postergado', 'Bicicleta', 'Deporte', '', '200000', 'Linea de crédito BCI', 'Pendiente', '']];
+      ['p4', '', 'Postergado', 'Bicicleta', 'Deporte', '', '200000', 'Linea de crédito BCI', 'Pendiente', ''],
+      ['rm1', '', 'Regla mes', '', 'Bonos', '', '25', 'siguiente', 'Activa', '']];
     case 'Metas': return [
       ['ID', 'Nombre', 'Objetivo', 'Fecha objetivo', 'Aporte mensual', 'Acumulado inicial', 'Buscar', 'Activa'],
       ['m1', 'Ahorro general', '3000000', '31/12/2027', '100000', '500000', '', 'Sí'],

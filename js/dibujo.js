@@ -202,7 +202,10 @@ function fila(o,opt){
   var r=el('div','row'+(o.tipo==='T'?' tr':'')), t=el('div','t');
   t.appendChild(el('b',null,tituloNota(o)));
   var s=el('div','sub'), ls=lineaSub(o);
-  if(opt.fecha) ls=fechaCorta(o.fecha)+(o.fecha.slice(0,4)!==FHOY.slice(0,4)?' '+o.fecha.slice(0,4):'')+(ls?' · '+ls:'');
+  /* opt.mc (Estadísticas y Plan): si cuenta en otro mes, la fecha real va destacada al inicio: «↪ 28 nov» (mes-contable.js) */
+  var mov=opt.mc && o.mc!==o.k;
+  if(opt.fecha && !mov) ls=fechaCorta(o.fecha)+(o.fecha.slice(0,4)!==FHOY.slice(0,4)?' '+o.fecha.slice(0,4):'')+(ls?' · '+ls:'');
+  if(mov) s.appendChild(chipMc(o));
   if(ls) s.appendChild(el('span','ls',ls)); etiquetas(s,o);
   if(s.firstChild) t.appendChild(s); r.appendChild(t);
   var mt=opt.monto||montoTxt(o), a=el('div','amt '+mt.c,!opt.monto && sinMonto(o)?'—':mt.t);

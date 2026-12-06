@@ -23,6 +23,7 @@ function ficha(o){
   var dl=el('dl'), dt=new Date(o.fecha+'T12:00:00');
   par(dl,'Fecha',DIAS[dt.getDay()]+' '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear());
   if(!tr) par(dl,'Cuenta',m.cuenta);
+  fichaMesCont(dl,o);   /* «Cuenta en [nov] [dic] [ene]»: mes contable para Estadísticas y Plan (mes-contable.js) */
   if(m.desc && sinT(m.desc).trim()!==sinT(m.nota).trim()) par(dl,'Descripción del banco',ocTxt(m.desc));
   var cu=cuotaDe(m.nota), dv=divDe(m.nota); if(cu) par(dl,'Cuotas',cu); if(dv) par(dl,'División',dv);
   if(cbSoloApp(o)) par(dl,'Cartola','Solo en la app · no sale en la cartola');

@@ -583,3 +583,14 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .cp-aj input{width:100%;font-size:16px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:right}
 .cp-aj .cp-h{grid-column:2;text-align:right}
 .cb-sheet .cb-prow .cb-num{white-space:nowrap}
+/* Mes contable (mes-contable.js): fecha real destacada en Estadísticas y Plan, «Cuenta en» de la ficha, reglas */
+.chip.mc{border-color:var(--accent);color:var(--accent);font-weight:600}
+.ficha dd .mcseg{display:inline-flex;margin:0 0 4px}
+.ficha dd .mcseg button{min-height:36px;padding:4px 12px}
+.mcpie{padding:10px 0;text-align:center}
+.mcp{font-size:13.5px;margin:10px 0;color:var(--ink)}
+.mcsug{display:flex;flex-direction:column;gap:8px}
+.mcsug .btn{white-space:normal}
+.mcrow b{display:block;font-weight:600;white-space:normal}
+.mcrow small{display:block;color:var(--muted);font-size:12px}
+.mcprev .ayudac{margin-top:3px}

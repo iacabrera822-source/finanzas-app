@@ -83,6 +83,15 @@ function servidor() {
   await page.click('#bnav button[data-v="est"]'); await anotar('estadisticas', '#vest');
   if (await clicPrimera('#lista .lrow')) { await anotar('estadisticas-categoria', '#vest'); await page.click('#vBtn'); }
   await page.click('#estSeg button[data-t="I"]'); await anotar('estadisticas-ingresos', '#vest');
+  /* Mes contable (grupo 8): ⚙️ con sus reglas, una regla, y la etiqueta «↪» en el detalle de una categoría movida */
+  if (await clicPrimera('#estMc .mcbtn')) {
+    await anotar('mes-contable-reglas', '#fondo');
+    if (await clicPrimera('#fondo .mcrow')) await anotar('regla-mes', '#fondo');
+    await cerrarFicha(); await cerrarFicha();
+  } else errores.push('no está «⚙️ Mes contable» en Estadísticas');
+  var bonos = await page.$('#lista .lrow:has-text("Bonos")');
+  if (bonos) { await bonos.click(); if (!(await page.$('#dDias .chip.mc'))) errores.push('no se ve la etiqueta «↪» del mes contable en Estadísticas'); await page.click('#vBtn'); }
+  else errores.push('no está «Bonos» en Estadísticas › Ingresos (mes contable)');
 
   await page.click('#bnav button[data-v="pre"]'); await anotar('presupuestos', '#vpre');
   var tabs = await page.$$eval('#preCont .ptab', function (bs) { return bs.map(function (b) { return b.textContent; }); });

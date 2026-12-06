@@ -1,10 +1,10 @@
 /* Pestaña Estadísticas: torta por categoría y detalle de una categoría. */
 /* ---------- Estadísticas ---------- */
-function delRango(){ var S={}; estMeses().forEach(function(k){ S[k]=1; }); return ALL.filter(function(o){ return S[o.k] && !o.pend && o.fecha<=FHOY; }); }
+function delRango(){ var S={}; estMeses().forEach(function(k){ S[k]=1; }); return ALL.filter(function(o){ return S[o.mc] && !o.pend && o.fecha<=FHOY; }); }
 function dEstad(){
   $('estMain').hidden=!!estCat; $('estDet').hidden=!estCat;
   if(estCat){ dEstDet(); return; }
-  var fs=delRango();
+  var fs=delRango(), em=$('estMc'); em.innerHTML=''; btnReglasMes(em);   /* ⚙️ Mes contable (mes-contable.js) */
   var tot={G:0,I:0}, por={G:{},I:{}};
   fs.forEach(function(o){ if(o.tipo==='T') return; tot[o.tipo]+=o.monto; por[o.tipo][o.cat]=(por[o.tipo][o.cat]||0)+o.monto; });
   var bs=$('estSeg').children; bs[0].textContent='Gastos '+pesos(tot.G); bs[1].textContent='Ingresos '+pesos(tot.I);
@@ -60,7 +60,7 @@ function dEstad(){
 /* Promedio mensual por categoría de los 3 meses anteriores a M */
 function promCats(M,tipo){
   var ms={}, r={}; for(var k=1;k<=3;k++) ms[sumarMeses(M,-k)]=1;
-  ALL.forEach(function(o){ if(ms[o.k] && o.tipo===tipo && !o.pend && o.fecha<=FHOY) r[o.cat]=(r[o.cat]||0)+o.monto/3; });
+  ALL.forEach(function(o){ if(ms[o.mc] && o.tipo===tipo && !o.pend && o.fecha<=FHOY) r[o.cat]=(r[o.cat]||0)+o.monto/3; });
   return r;
 }
 /* Texto legible sobre un color de serie (var(--sN)): oscuro o blanco según su luminancia (sirve en tema claro y oscuro) */
@@ -104,7 +104,7 @@ function dEstDet(){
   var dc=$('dChart'); dc.innerHTML='';
   var cat=estCat, sub=estSub;
   var mg=ms.length>=2?ms:mesesEntre(sumarMeses(E.anc,-11),E.anc);
-  grafico(dc,(sub||cat)+' por mes'+(ms.length<2?' (12 meses hasta '+mesC(E.anc)+')':''),function(o){ return o.fecha<=FHOY && o.tipo===tipoEst && o.cat===cat && (!sub || (o.sub||'Sin subcategoría')===sub); },tipoEst==='G'?'var(--gasto)':'var(--ingreso)',null,mg,(tp && !sub)?{v:num(tp.Monto)||0, t:'tope '+MESC[+E.anc.slice(5,7)-1]}:null);
+  grafico(dc,(sub||cat)+' por mes'+(ms.length<2?' (12 meses hasta '+mesC(E.anc)+')':''),function(o){ return o.fecha<=FHOY && o.tipo===tipoEst && o.cat===cat && (!sub || (o.sub||'Sin subcategoría')===sub); },tipoEst==='G'?'var(--gasto)':'var(--ingreso)',null,mg,(tp && !sub)?{v:num(tp.Monto)||0, t:'tope '+MESC[+E.anc.slice(5,7)-1]}:null,true);
   var lst=fs.filter(function(o){ return !sub || (o.sub||'Sin subcategoría')===sub; });
-  pintarDias($('dDias'),lst,ms.length>1&&ms[0].slice(0,4)!==ms[ms.length-1].slice(0,4)||E.modo==='anio',LIM);
+  pintarDias($('dDias'),lst,ms.length>1&&ms[0].slice(0,4)!==ms[ms.length-1].slice(0,4)||E.modo==='anio',LIM,{fila:function(o){ return fila(o,{mc:true}); }});
 }
