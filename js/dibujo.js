@@ -86,14 +86,16 @@ function dibujar(){
   pintarFab(); pintarVolver();
 }
 
-/* El «+» (regla 1 del plan UX): está siempre, en el mismo lugar. El redondo agrega un movimiento, ya completado según dónde estás
-   (dentro de una cuenta, con esa cuenta). Si en esa pantalla agrega otra cosa, lo dice: «+ Cobro», «+ Tope», «+ Fijo»… */
+/* El «+» (regla 1 del plan UX): siempre en el mismo lugar, solo donde agregar es natural: Movimientos, dentro de una cuenta
+   (con esa cuenta), Me deben («+ Cobro») y Plan › Topes/Fijos/Planeados/Metas. No en Estadísticas, Plan › Resumen, Por revisar
+   ni la lista de Cuentas (Ignacio, 6-dic-2026). El redondo agrega un movimiento; si agrega otra cosa, lo dice. */
 var FAB_ACC=null;
 function pintarFab(){
   var f=$('fab'), a=null;
   if(vista==='pre') a=PRE_FAB;
   else if(vista==='pen' && CB.tab==='deb') a={t:'+ Cobro', fn:shCbPickGasto};
-  FAB_ACC=a; f.classList.add('on'); f.classList.toggle('ext',!!a); f.textContent=a?a.t:'+';
+  var sin=vista==='est' || (vista==='pre' && !a) || (vista==='pen' && CB.tab!=='deb') || (vista==='cue' && !CU.sel);
+  FAB_ACC=a; f.classList.toggle('on',!sin); f.classList.toggle('ext',!!a); f.textContent=a?a.t:'+';
   f.setAttribute('aria-label',a?a.t.replace(/^\+ (.)/,function(x,c){ return 'Agregar '+c.toLowerCase(); }):'Agregar movimiento'+(vista==='cue' && CU.sel?' en '+CU.sel:''));
 }
 function fabClic(){

@@ -54,7 +54,9 @@ function servidor() {
       return (t ? '[' + t.textContent + '] ' : '') + (e ? e.innerText : '(no existe ' + s + ')');
     }, sel);
     await foto(nombre);
-    if (!(await page.isVisible('#fondo')) && !(await page.isVisible('#fab'))) errores.push('no se ve el «+» en ' + nombre);
+    /* el «+» solo donde agregar es natural (regla 1 del plan UX) */
+    var conMas = /^(movimientos.*|modo-privado|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|me-deben|pagos-por-confirmar|cobro-detalle|personas)$/.test(nombre);
+    if (!(await page.isVisible('#fondo')) && (await page.isVisible('#fab')) !== conMas) errores.push((conMas ? 'no se ve' : 'sobra') + ' el «+» en ' + nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
   async function cerrarFicha() { for (var k = 0; k < 5 && await page.isVisible('#fondo'); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }  /* las hojas se apilan: Escape cierra una por vez */

@@ -396,7 +396,7 @@ header.top{padding:8px 0}
 .avl.on{border-color:var(--warn);font-weight:600}
 .tot .neg{color:var(--ingreso)}
 .row .sub .ls{margin-right:6px}
-#vdet,#vpen,#vpre,#vest,#vcue{padding-bottom:64px}   /* el «+» flotante no tapa el último monto */
+#vdet,#vpen,#vpre,#vcue{padding-bottom:64px}   /* el «+» flotante no tapa el último monto */
 /* Ficha del movimiento (tanda 3) */
 .ficha .fsub{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
 .ficha .fet{margin-top:4px}
