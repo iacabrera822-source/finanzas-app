@@ -107,6 +107,9 @@ function pintarFab(){
   var sin=vista==='est' || (vista==='pre' && !a) || (vista==='pen' && CB.tab!=='deb') || (vista==='cue' && !CU.sel);
   FAB_ACC=a; f.classList.toggle('on',!sin); f.classList.toggle('ext',!!a); f.textContent=a?a.t:'+';
   f.setAttribute('aria-label',a?a.t.replace(/^\+ (.)/,function(x,c){ return 'Agregar '+c.toLowerCase(); }):'Agregar movimiento'+(vista==='cue' && CU.sel?' en '+CU.sel:''));
+  /* Dentro de una tarjeta en pesos, «Pagar» redondo junto al «+» (idea 7; reemplaza el botón ancho de arriba) */
+  var inf=vista==='cue' && CU.sel?infoCta(CU.sel):null;
+  $('fab2').classList.toggle('on',!!(inf && inf.t==='tarjeta' && inf.m==='CLP' && inf.fila && !archivada(inf.n)));
 }
 function fabClic(){
   if(FAB_ACC){ FAB_ACC.fn(); return; }

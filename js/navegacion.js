@@ -140,6 +140,8 @@ function pintarVolver(){
   $('vBtn').setAttribute('aria-label','Volver');
   $('vTit').innerHTML=''; $('vTit').textContent=tituloSub(vista).replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
   $('vDer').innerHTML=(vista==='pen' && CB.tab==='deb' && CBBAR && CBBAR.der)||'';
+  if(vista==='cue' && CU.sel && infoCta(CU.sel).fila){    /* ✏️ editar la cuenta abierta (crear = editar: fichaCuenta, cuentas-ficha.js) */
+    var ed=el('button','btn','✏️'); ed.type='button'; ed.setAttribute('aria-label','Editar cuenta '+CU.sel); ed.addEventListener('click',function(){ fichaCuenta(infoCta(CU.sel)); }); $('vDer').appendChild(ed); }
 }
 
 /* ---------- hojas apiladas ---------- */

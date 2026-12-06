@@ -8,39 +8,56 @@ function tablaObj(v){
   return v.slice(1).filter(function(r){ return r && r.length && String(r[0]||'').trim(); }).map(function(r){
     var o={}; h.forEach(function(k,i){ o[k]=r[i]==null?'':String(r[i]).trim(); }); return o; });
 }
-/* Saldo de cada cuenta = saldo inicial (hoja «Cuentas») + movimientos posteriores hasta hoy (sin cuotas futuras) */
+/* Saldo de cada cuenta = saldo inicial (hoja «Cuentas») + movimientos posteriores hasta hoy (sin cuotas futuras).
+   Sin «Fecha saldo inicial» (cuentas creadas en la app: parten en $0) suman todos sus movimientos, también los que se carguen con fecha anterior.
+   Las archivadas (columna Oculta) quedan aparte en SALARCH: no se muestran ni se eligen, pero su historial sigue. */
+var SALARCH=[];
 function recalcSaldos(){
   var v=AUXD.Cuentas; if(!v || !ALL.length) return;
   var filas=tablaObj(v); if(!filas.length) return;
   var idx={};
   ALL.forEach(function(o){ var a=o.m.cuenta; (idx[a]=idx[a]||[]).push(o); if(o.m.tipoRaw==='T' && o.m.cat && o.m.cat!==a) (idx[o.m.cat]=idx[o.m.cat]||[]).push(o); });
-  SAL=filas.map(function(f){
-    var n=f['Cuenta'], mon=f['Moneda']||'CLP', s0=num(f['Saldo inicial'])||0, f0=fecha(f['Fecha saldo inicial'])||'0000-00-00', s=s0, sc=0;
-    (idx[n]||[]).forEach(function(o){ if(o.fecha<=f0 || o.fecha>FHOY) return; var e=efecto(o,n,mon); if(e==null) sc++; else s+=e; });
+  var todas=filas.map(function(f){
+    var n=f['Cuenta'], mon=f['Moneda']||'CLP', s0=num(f['Saldo inicial'])||0, f0=fecha(f['Fecha saldo inicial'])||'0000-00-00', s=s0, sc=0, nm=0;
+    (idx[n]||[]).forEach(function(o){ nm++; if(o.fecha<=f0 || o.fecha>FHOY) return; var e=efecto(o,n,mon); if(e==null) sc++; else s+=e; });
+    var on=num(f['Orden']);
     return {n:n, t:GMAP[(f['Grupo']||'').toLowerCase()]||'cuenta', m:mon, s:Math.round(s*100)/100, s0:s0, f0:f0,
       dFac:+f['Día facturación']||0, dPago:+f['Día pago']||0, pago:f['Cuenta de pago']||'', incl:si(f['Incluir en total']),
-      oculta:si(f['Oculta']), orden:+f['Orden']||999, sinConv:sc};
-  }).filter(function(a){ return !a.oculta; }).sort(function(a,b){ return a.orden-b.orden; });
+      oculta:si(f['Oculta']), orden:on==null?999:on, sinConv:sc, nMov:nm, pareja:f['Tarjeta pareja']||'', d4:f['Últimos 4']||'', fila:f};
+  }).sort(function(a,b){ return a.orden-b.orden; });
+  SAL=todas.filter(function(a){ return !a.oculta; });
+  SALARCH=todas.filter(function(a){ return a.oculta; });
   fuenteSal='vivo';
 }
-function infoCta(n){ for(var i=0;i<SAL.length;i++) if(SAL[i].n===n) return SAL[i]; return {n:n,t:'cuenta',m:/d[oó]lar/i.test(n)?'USD':'CLP',s:null}; }
-function enTotal(a){ return a.incl===undefined ? (a.t!=='inversion' && a.m==='CLP') : (a.incl && a.m==='CLP'); }
-/* «inversiones, cuentas en dólares y Me deben»: lo que no entra en Capital / A deber / Balance (ver enTotal) */
+function infoCta(n){ for(var i=0;i<SAL.length;i++) if(SAL[i].n===n) return SAL[i]; for(var j=0;j<SALARCH.length;j++) if(SALARCH[j].n===n) return SALARCH[j]; return {n:n,t:'cuenta',m:/d[oó]lar/i.test(n)?'USD':'CLP',s:null}; }
+function archivada(n){ return SALARCH.some(function(a){ return a.n===n; }); }
+/* Qué suma (regla única, idea 7): las cuentas con «Incluir en el total»; las de dólares, convertidas al dólar de la hoja Config.
+   La usan Cuentas (Capital / A deber / Balance), Plan («Hoy tienes», cierres, tarjetas) y la comparación con otros meses. */
+function tasaCta(a){ return a.m==='CLP'?1:a.m==='USD'?cfgUSD():null; }
+function inclCta(a){ return a.incl===undefined ? a.t!=='inversion' : !!a.incl; }
+function enTotal(a){ return inclCta(a) && tasaCta(a)!=null; }
+function enPesos(a,v){ var r=tasaCta(a); return r==null||v==null?null:Math.round(v*r); }
+/* Lo que no entra en Capital / A deber / Balance: «Dolares, Euros y Colombia» */
 function noSuman(){
-  var p=[], ya={}; function add(t){ if(!ya[t]){ ya[t]=1; p.push(t); } }
-  SAL.forEach(function(a){ if(enTotal(a)) return; if(a.t==='inversion') add('inversiones'); else if(a.m!=='CLP') add(a.m==='USD'?'cuentas en dólares':'cuentas en '+a.m); else add(a.n); });
-  return p.length>1?p.slice(0,-1).join(', ')+' ni '+p[p.length-1]:p[0]||'';
+  var p=SAL.filter(function(a){ return !enTotal(a) && a.s; }).map(function(a){ return a.n+(inclCta(a)?' (sin tipo de cambio)':''); });
+  if(p.length>4) p=p.slice(0,3).concat([(p.length-3)+' más']);
+  return p.length>1?p.slice(0,-1).join(', ')+' y '+p[p.length-1]:p[0]||'';
 }
 function dCuentas(){
   $('cueLista').hidden=!!CU.sel; $('cueDet').hidden=!CU.sel;
   if(CU.sel){ dCueDet(); return; }
-  var nota=$('cueNota');
+  var nota=$('cueNota'), usd=cfgUSD();
   nota.innerHTML='';
-  if(fuenteSal==='vivo'){ nota.className='cue-ayuda'; var dd=el('details'); dd.appendChild(el('summary',null,'ⓘ Cómo calculo los saldos'));
-    dd.appendChild(el('div','ayuda','Saldo de hoy = saldo inicial que anotaste + los movimientos posteriores (las cuotas futuras no cuentan). Toca una cuenta para ver sus movimientos.')); nota.appendChild(dd); }
+  if(fuenteSal==='vivo'){
+    /* Arriba: la ayuda y ⚙️ para administrar las cuentas (agregar, editar, archivar, desarchivar): en la lista no va el «+» */
+    nota.className='cue-top'; var dd=el('details','cue-ayuda'); dd.appendChild(el('summary',null,'ⓘ Cómo calculo los saldos'));
+    dd.appendChild(el('div','ayuda','Saldo de hoy = saldo inicial que anotaste + los movimientos posteriores (las cuotas futuras no cuentan); las cuentas creadas en la app parten en $0 y suman todos sus movimientos. Capital, A deber y Balance suman las cuentas con «Incluir en el total»'+(usd?'; las de dólares, convertidas a '+pesos(usd)+' por dólar (hoja Config)':'')+'. Las que no suman se ven con fondo gris. Toca una cuenta para ver sus movimientos.'));
+    nota.appendChild(dd);
+    var ga=el('button','btn cue-adm','⚙️ Administrar'); ga.type='button'; ga.setAttribute('aria-label','Administrar cuentas: agregar, editar, archivar o desarchivar');
+    ga.addEventListener('click',adminCuentas); nota.appendChild(ga); }
   else { nota.className='note'; nota.textContent='Todavía no pude leer tus saldos iniciales; si no aparecen los saldos, toca «Actualizar».'; }
   var cap=0, deu=0;
-  SAL.forEach(function(a){ if(!enTotal(a)) return; if(a.s<0) deu+=-a.s; else cap+=a.s; });
+  SAL.forEach(function(a){ if(!enTotal(a)) return; var v=enPesos(a,a.s); if(v<0) deu+=-v; else cap+=v; });
   $('gsum').innerHTML='';
   [['Capital',pesos(cap),'color:var(--accent)'],['A deber',pesos(deu),''],['Balance',pesos(cap-deu),'']].forEach(function(x,i){
     var d=el('div','tile'); d.appendChild(el('div','k',x[0])); var v=el('div','v'+(i===1?' g':''),x[1]); if(x[2]) v.setAttribute('style',x[2]); d.appendChild(v); $('gsum').appendChild(d); });
@@ -48,16 +65,18 @@ function dCuentas(){
   var host=$('grupos'); host.innerHTML='';
   GRUPOS.forEach(function(g){
     var its=SAL.filter(function(a){return a.t===g[0];}); if(!its.length) return; var sub=0;
-    var otras={}; its.forEach(function(a){ if(a.m==='CLP') sub+=a.s; else if(a.s) otras[a.m]=(otras[a.m]||0)+a.s; });
+    its.forEach(function(a){ if(enTotal(a)) sub+=enPesos(a,a.s); });     /* subtotal = lo que suma (dólares convertidos) */
     var box=el('article','grp'), h=el('h3'); h.appendChild(el('span',null,g[1]));
     var r=el('span','n',g[0]==='tarjeta'?(sub<0?'A pagar '+pesos(-sub):'Saldo '+pesos(sub)):pesos(sub)); r.style.fontFamily='var(--font-num)';
-    Object.keys(otras).forEach(function(mn){ var v=otras[mn]; r.appendChild(el('small','aparte',(v<0?'− ':'+ ')+enMon(Math.abs(v),mn)+' aparte')); });   /* las cuentas en otra moneda no suman al subtotal en pesos */
     h.appendChild(r); box.appendChild(h);
     its.forEach(function(a){
-      var row=el('button','arow'); row.type='button'; row.appendChild(el('span',null,a.n));
+      /* «Incluir en el total» apagado: la cuenta queda en su lugar, con fondo gris y «no suma» */
+      var suma=enTotal(a), row=el('button','arow'+(suma?'':' nosuma')); row.type='button';
+      var nm=el('span',null,a.n); if(!suma) nm.appendChild(el('small','ns',inclCta(a)?'no suma: falta el dólar en Config':'no suma al total')); row.appendChild(nm);
       /* Tarjetas: monto sin signo + «por pagar»/«a favor». El resto: saldo negativo con «−» (no solo el color) */
       var tj=g[0]==='tarjeta', ng=a.s<0 && !tj, v=el('span','n',(ng?'−':'')+(a.m==='CLP'?pesos(Math.abs(a.s)):simb(a.m)+cifra(Math.abs(a.s))));
       if(a.s===0) v.classList.add('zero'); else if(tj){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else { v.classList.add(a.s>0?'pos':'neg2'); if(ng) v.appendChild(el('small',null,g[0]==='cobrar'?'les debes':'en contra')); }
+      if(suma && a.m!=='CLP' && a.s) v.appendChild(el('small',null,'≈ '+pesos(Math.abs(enPesos(a,a.s)))));
       if(a.sinConv) v.appendChild(el('small',null,a.sinConv+' sin convertir'));
       row.appendChild(v); row.appendChild(el('span','go','›'));
       row.addEventListener('click',function(){ if(a.n===CTA_DEB){ irMeDeben(); return; } navEntrar(function(){ CU.sel=a.n; CU.modo='m'; CU.per=null; CU.anio=null; }); });
@@ -81,6 +100,12 @@ function dCuentas(){
   }
 }
 
+/* «Pagar» (abajo, junto al «+») en una tarjeta en pesos: traspaso desde su cuenta de pago por lo que debes hoy */
+function pagarTarjeta(){
+  var inf=infoCta(CU.sel), acc=inf.n, desde=inf.pago||(SAL.filter(function(a){ return a.t==='cuenta'; })[0]||{}).n||'';
+  abrirMov({titulo:'Pagar '+acc, ayuda:'Revisa el monto: parte con todo lo que debes hoy (sin cuotas futuras). Si el bot ya registró este pago desde el correo, no lo agregues de nuevo.',
+    m:{tipoRaw:'T', cuenta:desde, cat:acc, sub:'', nota:'Pago tarjeta '+acc, clp:inf.s<0?Math.round(-inf.s):null, moneda:'CLP', desc:''}},'prefill');
+}
 function dim(y,m){ return new Date(y,m,0).getDate(); }
 /* Periodo de facturación (clave = mes en que cierra) */
 function perDe(f,D){
@@ -121,27 +146,31 @@ function dCueDet(){
   if(!CU.per || !keysS[CU.per]) CU.per=keysS[actual]&&actual<=keys[keys.length-1]?actual:keys[keys.length-1];
   if(!CU.anio) CU.anio=CU.per.slice(0,4);
   var host=$('cueDet'); host.innerHTML='';
-
-  if(inf.s!=null){ var cuando='hoy', sd=el('div','dtot',enMon(inf.s,mon)); sd.appendChild(el('small',null,(tarj?(inf.s<0?'por pagar':'a favor'):'saldo')+' · '+cuando)); host.appendChild(sd); }
-  if(tarj && mon==='CLP' && inf.s<0){
-    var bp=el('button','btn pri','Pagar tarjeta'); bp.style.cssText='width:100%;margin:4px 0 10px;padding:10px';
-    bp.addEventListener('click',function(){ abrirMov({titulo:'Pagar '+acc, ayuda:'Revisa el monto: parte con todo lo que debes hoy (sin cuotas futuras). Si el bot ya registró este pago desde el correo, no lo agregues de nuevo.',
-      m:{tipoRaw:'T', cuenta:inf.pago||'Linea de crédito BCI', cat:acc, sub:'', nota:'Pago tarjeta '+acc, clp:Math.round(-inf.s), moneda:'CLP', desc:''}},'prefill'); });
-    host.appendChild(bp); }
-
-  var seg=el('div','seg full'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Vista');
-  [['m','Mensual'],['a','Anual']].forEach(function(x){ var b=el('button',null,x[1]); b.setAttribute('aria-pressed',CU.modo===x[0]);
+  /* Cabecera compacta (idea 7): saldo (tocarlo abre «Cuadrar saldo») y Mes/Año en una línea; Entradas/Salidas/Neto en una franja
+     delgada; ✏️ arriba (barra «‹ Volver»); «+» y, en tarjetas, «Pagar» abajo (pintarFab) */
+  var cab=el('div','cdet');
+  if(inf.s!=null){
+    var sb=el('button','csal'), et=tarj?(inf.s<0?'por pagar':inf.s>0?'a favor':'al día'):'saldo hoy'; sb.type='button';
+    if(mon!=='CLP' && inf.s && tasaCta(inf)) et+=' · ≈ '+pesos(Math.abs(enPesos(inf,inf.s)));
+    sb.appendChild(el('b',null,tarj?enMon(Math.abs(inf.s),mon):enMon(inf.s,mon))); sb.appendChild(el('small',null,et));
+    if(inf.fila){ sb.appendChild(el('span','cua','Cuadrar ›')); sb.setAttribute('aria-label','Saldo '+(tarj?enMon(Math.abs(inf.s),mon)+' '+et:enMon(inf.s,mon))+'. Toca para cuadrarlo con el banco');
+      sb.addEventListener('click',function(){ cuadrarSaldo(inf); }); }
+    else sb.disabled=true;
+    cab.appendChild(sb);
+  }
+  var seg=el('div','seg mini'); seg.setAttribute('role','group'); seg.setAttribute('aria-label','Vista');
+  [['m','Mes','Mensual'],['a','Año','Anual']].forEach(function(x){ var b=el('button',null,x[1]); b.type='button'; b.setAttribute('aria-pressed',CU.modo===x[0]); b.setAttribute('aria-label',x[2]);
     b.addEventListener('click',function(){ CU.modo=x[0]; if(x[0]==='a') CU.anio=CU.per.slice(0,4); dibujar(); }); seg.appendChild(b); });
-  host.appendChild(seg);
+  cab.appendChild(seg); host.appendChild(cab);
 
-  if(tarj && !D) host.appendChild(el('div','note','Sin día de facturación en la hoja «Cuentas»: agrupo por mes calendario.'));
-
+  if(archivada(acc)) host.appendChild(el('div','note','Cuenta archivada: no aparece en Cuentas ni al elegir cuenta. Para desarchivarla, toca ✏️.'));
+  if(tarj && !D) host.appendChild(el('div','note','Sin día de facturación: agrupo por mes calendario. Ponlo con ✏️.'));
 
   function sumar(l){ var e=0,s=0,p=0; l.forEach(function(x){ if(x.v==null){p++;return;} if(x.v>=0) e+=x.v; else s+=-x.v; }); return {e:e,s:s,p:p}; }
   function tiles(t){
-    var box=el('section','sum');
-    [[tarj?'Pagos y abonos':'Entradas',t.e,'i'],[tarj?'Cargos':'Salidas',t.s,'g'],['Neto',t.e-t.s,'']].forEach(function(x){
-      var d=el('div','tile'); d.appendChild(el('div','k',x[0])); d.appendChild(el('div','v '+x[2],enMon(x[1],mon))); box.appendChild(d); });
+    var box=el('div','franja');
+    [[tarj?'Pagos':'Entradas',t.e,'i','+'],[tarj?'Cargos':'Salidas',t.s,'g','−'],['Neto',t.e-t.s,'','']].forEach(function(x){
+      var sp=el('span'); sp.appendChild(el('small',null,x[0])); sp.appendChild(el('b',x[1]?x[2]:'',(x[3]&&x[1]?x[3]:'')+enMon(x[1],mon))); box.appendChild(sp); });
     host.appendChild(box);
     if(t.p) host.appendChild(el('div','note',t.p+' movimiento'+(t.p>1?'s':'')+' en otra moneda sin convertir; no suman a estos totales.'));
   }

@@ -55,7 +55,7 @@ function servidor() {
     }, sel);
     await foto(nombre);
     /* el «+» solo donde agregar es natural (regla 1 del plan UX) */
-    var conMas = /^(movimientos.*|modo-privado|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|me-deben|pagos-por-confirmar|cobro-detalle|personas)$/.test(nombre);
+    var conMas = /^(movimientos.*|modo-privado|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas)$/.test(nombre);
     if (!(await page.isVisible('#fondo')) && (await page.isVisible('#fab')) !== conMas) errores.push((conMas ? 'no se ve' : 'sobra') + ' el «+» en ' + nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
@@ -82,7 +82,23 @@ function servidor() {
   }
 
   await page.click('#bnav button[data-v="cue"]'); await anotar('cuentas', '#vcue');
-  if (await clicPrimera('#grupos .arow')) { await anotar('cuenta-detalle', '#vcue'); }
+  if (await clicPrimera('#grupos .arow')) { await anotar('cuenta-detalle', '#vcue'); await page.click('#vBtn'); }
+  /* ⚙️ Administrar: lista, ficha de una cuenta (editar) y cuenta nueva */
+  if (await clicPrimera('#cueNota .cue-adm')) {
+    await anotar('cuentas-administrar', '#fondo');
+    if (await clicPrimera('#fondo .adm-n')) { await anotar('cuenta-editar', '#fondo'); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    if (await clicPrimera('#fondo .cta-nueva')) { await anotar('cuenta-nueva', '#fondo'); }
+    await cerrarFicha();
+  }
+  /* Una tarjeta: «Pagar» junto al «+», y tocar el saldo abre «Cuadrar saldo» */
+  var tj = await page.$('#grupos .grp:nth-child(3) .arow');
+  if (tj) {
+    await tj.click(); await anotar('cuenta-tarjeta', '#vcue');
+    if (!(await page.isVisible('#fab2'))) errores.push('no se ve «Pagar» en una tarjeta');
+    if (await clicPrimera('#cueDet .csal')) { await anotar('cuadrar-saldo', '#fondo'); await cerrarFicha(); }
+    await page.click('#vBtn');
+  }
+  if (await page.isVisible('#fab2')) errores.push('sobra «Pagar» fuera de una tarjeta');
 
   await page.click('#bnav button[data-v="pen"]'); await anotar('pendientes', '#vpen');
   await page.click('#penSeg button[data-t="deb"]'); await anotar('me-deben', '#vpen');

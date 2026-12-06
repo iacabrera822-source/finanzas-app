@@ -95,7 +95,7 @@ function pResumen(host,R,M){
   hero.appendChild(el('p','hsub','si gastas tus topes y ahorras lo planeado · '+(dias>0?'quedan '+dias+' día'+(dias>1?'s':''):'hoy termina el mes')));
   var L=el('div','hlin'); hero.appendChild(L);
   /* Hoy tienes = cuentas − tarjetas */
-  var itHoy=c.cuentas.map(function(a){ return {t:a.n, n:a.s, txt:(a.s<0?'−':'')+pesos(Math.abs(a.s)), fn:function(){ irCuenta(a.n); }}; })
+  var itHoy=c.cuentas.map(function(a){ var v=enPesos(a,a.s); return {t:a.n, n:v, txt:(v<0?'−':'')+pesos(Math.abs(v)), fn:function(){ irCuenta(a.n); }}; })
     .concat(R.tarjetas.filter(function(x){ return Math.round(x.deuda); }).map(function(x){ return {t:x.a.n, s:'deuda de tarjeta', n:x.deuda, txt:'−'+pesos(x.deuda), fn:function(){ irCuenta(x.a.n); }}; }));
   lineaDet(L,'Hoy tienes',R.netoHoy,R.netoHoy<0?'neg2':'','cuentas − tarjetas',R.netoHoy<0?'−':'',itHoy);
   if(Math.round(c.sueldoProx)) linea(L,'Sueldo de '+sig+' (apartado)',c.sueldoProx,'neg2','ya llegó, pero es para '+sig,'−');
@@ -128,7 +128,7 @@ function pResumen(host,R,M){
   /* Por cuenta y tarjeta */
   var pc=plegable(host,'Por cuenta y tarjeta','pfold');
   var bc=caja(pc,'Cuenta corriente','+ entra · − sale'); bc.h.appendChild(el('span','n',pesos(c.fin)));
-  lineaDet(bc.c,'Hoy en tus cuentas',c.hoy,c.hoy<0?'neg2':'','',c.hoy<0?'−':'',c.cuentas.map(function(a){ return {t:a.n, n:a.s, fn:function(){ irCuenta(a.n); }}; }));
+  lineaDet(bc.c,'Hoy en tus cuentas',c.hoy,c.hoy<0?'neg2':'','',c.hoy<0?'−':'',c.cuentas.map(function(a){ return {t:a.n, n:enPesos(a,a.s), fn:function(){ irCuenta(a.n); }}; }));
   lineaS(bc.c,'Sueldo de '+sig+' (apartado)',c.sueldoProx,'−');
   lineaS(bc.c,'Ingresos fijos',suma0(c.ingresos),'+',c.ingresos.map(function(x){ return {t:x.nombre, n:x.monto, fn:function(){ abrirFijo(x,R); }}; }));
   lineaS(bc.c,'Reembolso esperado',suma0(c.cobrar),'+',c.cobrar.map(function(x){ return {t:x.p.Nombre, n:x.monto, fn:function(){ abrirItem(x,R); }}; }));

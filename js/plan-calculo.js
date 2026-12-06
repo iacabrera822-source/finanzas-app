@@ -100,8 +100,9 @@ function finDeMes(M){ var y=+M.slice(0,4), m=+M.slice(5,7); return M+'-'+('0'+di
 function cierreMes(M,fijos,USD){
   var f=finDeMes(M), cuentas=0, deuda=0, sueldo=0;
   SAL.forEach(function(a){
-    if(a.t==='cuenta' && enTotal(a)) cuentas+=saldoAl(a,f);
-    else if(a.t==='tarjeta' && a.incl!==false){ var r=a.m==='CLP'?1:(a.m==='USD'?USD:null); if(r){ var s=saldoAl(a,f); if(s<0) deuda+=-s*r; } }
+    if(!enTotal(a)) return;                       /* qué suma: regla única de Cuentas (cuentas.js); dólares convertidos */
+    if(a.t==='cuenta') cuentas+=enPesos(a,saldoAl(a,f));
+    else if(a.t==='tarjeta'){ var s=enPesos(a,saldoAl(a,f)); if(s<0) deuda+=-s; }
   });
   fijos.forEach(function(x){ if(x.Tipo!=='Ingreso' || !si(x.Activo)) return; var o=buscaFijoTodo(x,sumarMeses(M,1),num(x.Monto)); if(o && o.fecha<=f) sueldo+=o.monto; });
   return {M:M, cuentas:cuentas, deuda:deuda, sueldo:sueldo, sobra:cuentas-sueldo-deuda};
@@ -186,8 +187,8 @@ function planMes(M){
   var dHoy=+FHOY.slice(8);
   R.tarjetas=[];
   SAL.forEach(function(a){
-    if(a.t!=='tarjeta' || a.incl===false) return;
-    var rate=a.m==='CLP'?1:(a.m==='USD'?USD:null); if(!rate) return;
+    if(a.t!=='tarjeta' || !enTotal(a)) return;
+    var rate=tasaCta(a);
     var C=0,P=0,fut=0,cuotas=[];
     ALL.forEach(function(o){
       if(o.k!==M || !(o.m.cuenta===a.n || (o.m.tipoRaw==='T' && o.m.cat===a.n))) return;
@@ -205,7 +206,7 @@ function planMes(M){
   var suma=function(l,k){ return l.reduce(function(s,x){ return s+(k?x[k]:x.monto); },0); };
   var c={}; R.cuenta=c;
   c.cuentas=SAL.filter(function(a){ return a.t==='cuenta' && enTotal(a); });
-  c.hoy=c.cuentas.reduce(function(s,a){ return s+a.s; },0);
+  c.hoy=c.cuentas.reduce(function(s,a){ return s+enPesos(a,a.s); },0);
   c.sueldoProx=0; c.sueldoProxDe=null;
   fijos.forEach(function(f){ if(f.Tipo!=='Ingreso' || !si(f.Activo)) return; var o=buscaFijoTodo(f,sumarMeses(M,1),num(f.Monto)); if(o){ c.sueldoProx+=o.monto; c.sueldoProxDe=o; } });
   c.ingresos=pend('cuenta','I'); c.fijos=pend('cuenta','G');

@@ -513,3 +513,31 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .cb-conmov>.row{border-top:0}
 .cb-conmov>.cb-sug,.cb-conmov>.cb-acts,.cb-conmov>.cb-mut{margin:0 12px 12px}
 .cb-prow.cb-tap{min-height:48px}
+/* ---------- Cuentas: ⚙️, cuentas que no suman, detalle compacto, «Pagar» (grupo 3: ideas 4 y 7) ---------- */
+.cue-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:6px 0 0}
+.cue-top .cue-ayuda{flex:1;min-width:0;margin:0}
+.cue-adm{flex:none;min-height:44px;font-size:13.5px;padding:6px 12px}
+.arow.nosuma{background:color-mix(in srgb,var(--line) 40%,var(--card))}
+.arow.nosuma .n{color:var(--muted)}
+.arow small.ns{text-align:left;margin-top:1px}
+.cdet{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px}
+.csal{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-height:44px;min-width:0;padding:2px 0;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.csal b{font-family:var(--font-num);font-size:23px;font-weight:500;font-variant-numeric:tabular-nums}
+.csal small{color:var(--muted);font-size:13px}
+.csal .cua{color:var(--accent);font-size:13px;font-weight:600}
+.csal:disabled{cursor:default}
+.csal:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.seg.mini{flex:none} .seg.mini button{padding:4px 12px;font-size:13px}
+.franja{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:6px 12px;margin:0 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:13px}
+.franja span{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.franja small{color:var(--muted);font-size:12px}
+.franja b{font-family:var(--font-num);font-weight:500;font-variant-numeric:tabular-nums}
+.franja b.i{color:var(--ingreso)} .franja b.g{color:var(--gasto)}
+.fab2{right:calc(max(16px,calc(50% - 264px)) + 70px);background:var(--card);color:var(--accent);border:2px solid var(--accent);font-size:14px;font-weight:700}
+.ficha .cta-nueva{width:100%;margin:6px 0 12px;min-height:48px}
+.ficha .grp{margin-bottom:10px}
+.arow.adm{cursor:default;padding:0 10px 0 0}
+.arow.adm:hover{background:transparent}
+.adm-n{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:52px;padding:8px 0 8px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.adm-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ficha .cta-per,.ficha .cta-bot{margin:8px 0 2px}

@@ -12,14 +12,16 @@ function cuentasMov(){
   var c={}, desde=sumarMeses(KHOY,-12);
   SAL.forEach(function(a){ c[a.n]=c[a.n]||0; });
   ALL.forEach(function(o){ if(o.k<desde||o.k>KHOY) return; if(o.m.cuenta) c[o.m.cuenta]=(c[o.m.cuenta]||0)+1; if(o.m.tipoRaw==='T'&&o.m.cat) c[o.m.cat]=(c[o.m.cat]||0)+1; });
+  SALARCH.forEach(function(a){ delete c[a.n]; });       /* las archivadas no se eligen (su historial sigue) */
   return ordenar(c,function(n){return n;});
 }
 function ultimoConNota(n){ var t=sinT(n).trim(); if(!t) return null; for(var i=0;i<ALL.length;i++){ var o=ALL[i]; if(o.fecha<=FHOY && sinT(o.m.nota).trim()===t) return o; } return null; }
-function selConOtra(sel,lst,valor,vacio){
+/* sinOtra: cuentas. Una cuenta nueva se crea en Cuentas › ⚙️ (con grupo y moneda), no escribiendo un nombre suelto. */
+function selConOtra(sel,lst,valor,vacio,sinOtra){
   sel.innerHTML=''; if(vacio) opciones(sel,[['',vacio]]);
   opciones(sel,lst.map(function(k){return [k,k];}));
   if(valor && lst.indexOf(valor)<0) opciones(sel,[[valor,valor]]);
-  opciones(sel,[['__otra','✏️ Otra…']]);
+  if(!sinOtra) opciones(sel,[['__otra','✏️ Otra…']]);
   sel.value=valor||''; return sel;
 }
 /* Campo al que apuntar un error: el texto «Otra…» si está abierto, si no el select */
@@ -82,7 +84,7 @@ function abrirMov(o,modo){
   fec.parentNode.appendChild(hy);
   var cta=campo(dos,'Cuenta','select'); var ctaW=cta.parentNode;
   var cuentas=cuentasMov();
-  selConOtra(cta,cuentas,m?m.cuenta:(cuentas[0]||''));
+  selConOtra(cta,cuentas,m?m.cuenta:(cuentas[0]||''),null,true);
   /* Más opciones (plegado): reembolso / monto negativo y cuotas */
   var mas=el('details','masop'); mas.appendChild(el('summary',null,'Más opciones')); box.appendChild(mas);
   var rw=el('label','creal chk'), reemb=document.createElement('input'), rwt=el('span'); reemb.type='checkbox'; rw.appendChild(reemb); rw.appendChild(rwt); mas.appendChild(rw);
@@ -104,10 +106,10 @@ function abrirMov(o,modo){
     mas.hidden=tr;
     ctaW.firstChild.textContent=tr?'Desde la cuenta':'Cuenta';
     dst.parentNode.hidden=!tr; cat.parentNode.hidden=tr; sub.parentNode.hidden=tr;
-    if(tr){ selConOtra(dst,cuentas,keep&&m&&m.tipoRaw==='T'?m.cat:(dstDef||''),'(elige la cuenta)');
-      if(dstDef && !ctaUser && cta.value===dstDef) selConOtra(cta,cuentas,cuentas.filter(function(n){ return n!==dstDef; })[0]||''); }
+    if(tr){ selConOtra(dst,cuentas,keep&&m&&m.tipoRaw==='T'?m.cat:(dstDef||''),'(elige la cuenta)',true);
+      if(dstDef && !ctaUser && cta.value===dstDef) selConOtra(cta,cuentas,cuentas.filter(function(n){ return n!==dstDef; })[0]||'',null,true); }
     else { CAT=catalogo(T); var cv=keep&&m&&m.tipoRaw===T?m.cat:''; selConOtra(cat,ordenar(CAT,function(x){return x.n;}),cv,'(elige la categoría)'); pintarSubs(keep&&m&&m.tipoRaw===T?m.sub:'');
-      if(dstDef){ dst.value=''; if(!ctaUser && cta.value!==dstDef) selConOtra(cta,cuentas,dstDef); } }
+      if(dstDef){ dst.value=''; if(!ctaUser && cta.value!==dstDef) selConOtra(cta,cuentas,dstDef,null,true); } }
     verDeb();
   }
   function esDeb(){ return T==='T' && (val(cta)===CTA_DEB || val(dst)===CTA_DEB); }
@@ -135,16 +137,16 @@ function abrirMov(o,modo){
   seg.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; T=b.dataset.t; porOtros=false; pintarTipo(false); });
   cat.addEventListener('change',function(){ tocado.cat=true; otra(cat,'Nombre de la categoría nueva'); pintarSubs(''); otra(sub,''); });
   sub.addEventListener('change',function(){ otra(sub,'Nombre de la subcategoría nueva'); });
-  cta.addEventListener('change',function(){ tocado.cta=true; ctaUser=true; otra(cta,'Nombre de la cuenta'); verDeb(); });
-  dst.addEventListener('change',function(){ otra(dst,'Nombre de la cuenta'); verDeb(); });
+  cta.addEventListener('change',function(){ tocado.cta=true; ctaUser=true; verDeb(); });
+  dst.addEventListener('change',function(){ verDeb(); });
   /* Autocompletar por nota: lo de la última vez con esa nota (sin pisar lo que ya elegiste) */
   function aplicar(p,avisar){
     if(ed || porOtros) return;
     var c0=T==='T'?dst.value:cat.value, k0=cta.value;
     if(p.m.tipoRaw!==T){ T=p.m.tipoRaw; pintarTipo(false); }
-    if(T==='T'){ if(!dst.value) selConOtra(dst,cuentas,p.m.cat,'(elige la cuenta)'); }
+    if(T==='T'){ if(!dst.value) selConOtra(dst,cuentas,p.m.cat,'(elige la cuenta)',true); }
     else if(!tocado.cat || !cat.value){ selConOtra(cat,ordenar(CAT,function(x){return x.n;}),p.m.cat,'(elige la categoría)'); pintarSubs(p.m.sub); }
-    if(!tocado.cta) selConOtra(cta,cuentas,p.m.cuenta);
+    if(!tocado.cta) selConOtra(cta,cuentas,p.m.cuenta,null,true);
     verDeb();
     var cc=(T==='T'?dst.value:cat.value)!==c0, kc=cta.value!==k0, q=T==='T'?'la cuenta de destino':'la categoría';
     if(avisar && (cc||kc)) aviso('Completé '+(cc&&kc?(T==='T'?'las cuentas':'categoría y cuenta'):cc?q:'la cuenta')+' como la última vez.');
@@ -293,3 +295,4 @@ function borrarMov(o){
     null,{etiqueta:'Borrar', peligro:true, hecho:'Borrado: '+titulo(o)});
 }
 $('fab').addEventListener('click',fabClic);
+$('fab2').addEventListener('click',pagarTarjeta);

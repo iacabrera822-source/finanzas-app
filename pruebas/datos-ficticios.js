@@ -50,13 +50,15 @@ function aux(hoja) {
   switch (hoja) {
     case 'Config': return [['Clave', 'Valor'], ['Dólar (USD)', '950']];
     case 'Cuentas': return [
-      ['Cuenta', 'Grupo', 'Moneda', 'Saldo inicial', 'Fecha saldo inicial', 'Día facturación', 'Día pago', 'Cuenta de pago', 'Incluir en total', 'Oculta', 'Orden'],
-      ['Efectivo', 'Efectivo', 'CLP', '50000', '01/01/2026', '', '', '', 'Sí', '', '1'],
-      ['Linea de crédito BCI', 'Cuentas', 'CLP', '800000', '01/01/2026', '', '', '', 'Sí', '', '2'],
-      ['Lider BCI', 'Tarjetas de crédito', 'CLP', '0', '01/01/2026', '25', '5', 'Linea de crédito BCI', 'Sí', '', '3'],
-      ['Cuenta Dolares', 'Cuentas', 'USD', '100', '01/01/2026', '', '', '', '', '', '4'],
-      ['Me deben', 'Por cobrar', 'CLP', '0', '01/01/2026', '', '', '', '', '', '5'],
-      ['Fintual', 'Inversiones', 'CLP', '1000000', '01/01/2026', '', '', '', '', '', '6']];
+      ['Cuenta', 'Grupo', 'Moneda', 'Saldo inicial', 'Fecha saldo inicial', 'Día facturación', 'Día pago', 'Cuenta de pago', 'Tarjeta pareja', 'Incluir en total', 'Oculta', 'Orden'],
+      ['Efectivo', 'Efectivo', 'CLP', '50000', '01/01/2026', '', '', '', '', 'Sí', '', '1'],
+      ['Linea de crédito BCI', 'Cuentas', 'CLP', '800000', '01/01/2026', '', '', '', '', 'Sí', '', '2'],
+      ['Lider BCI', 'Tarjetas de crédito', 'CLP', '0', '01/01/2026', '25', '5', 'Linea de crédito BCI', 'Lider BCI Dolares', 'Sí', '', '3'],
+      ['Lider BCI Dolares', 'Tarjetas de crédito', 'USD', '-20', '01/01/2026', '25', '5', 'Linea de crédito BCI', 'Lider BCI', 'Sí', '', '3,5'],
+      ['Cuenta Dolares', 'Cuentas', 'USD', '100', '01/01/2026', '', '', '', '', '', '', '4'],
+      ['Me deben', 'Por cobrar', 'CLP', '0', '01/01/2026', '', '', '', '', '', '', '5'],
+      ['Fintual', 'Inversiones', 'CLP', '1000000', '01/01/2026', '', '', '', '', '', '', '6'],
+      ['Tarjeta Vieja', 'Tarjetas de crédito', 'CLP', '0', '01/01/2026', '', '', '', '', '', 'Sí', '7']];
     /* Presupuestos: columnas y valores que leen plan-calculo.js y plan-vista.js (Activo, Puntual, Objetivo, Estado).
        Mes actual con presupuestos; el siguiente queda sin ninguno. */
     case 'Fijos': return [
@@ -94,6 +96,7 @@ function aux(hoja) {
 function responder(peticion) {
   var w = peticion && peticion.web;
   if (!w) return { error: 'peticion' };
+  if (w.tool === 'panel' && w.input && w.input.accion === 'bot') return { payload: { avisos: ['Lider BCI', 'Lider BCI Dolares'], estados: ['Lider BCI'] } };   /* solo lectura */
   if (w.tool !== 'get_values') return { escritura: true, payload: {} };
   var rango = (w.input && w.input.range) || '', hoja = rango.split('!')[0];
   var v = hoja === 'Movimientos' ? movimientos() : aux(hoja);
