@@ -55,7 +55,7 @@ function servidor() {
     }, sel);
     await foto(nombre);
     /* el «+» solo donde agregar es natural (regla 1 del plan UX) */
-    var conMas = /^(movimientos.*|modo-privado|estadisticas|estadisticas-ingresos|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas)$/.test(nombre);
+    var conMas = /^(movimientos.*|modo-privado|estadisticas|estadisticas-ingresos|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas|yo-debo)$/.test(nombre);
     if (!(await page.isVisible('#fondo')) && (await page.isVisible('#fab')) !== conMas) errores.push((conMas ? 'no se ve' : 'sobra') + ' el «+» en ' + nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
@@ -151,6 +151,15 @@ function servidor() {
   await cerrarFicha();
   await page.click('#fab'); if (await clicPrimera('#fondo [data-x="espera"]')) await anotar('cobro-gasto-por-llegar', '#fondo'); await cerrarFicha();
   await page.click('#fab'); if (await clicPrimera('#fondo [data-x="sinpago"]')) await anotar('cobro-sin-pago', '#fondo'); await cerrarFicha();
+  /* «Yo debo» (yo-debo.js): lista, ficha, enlazar pago y formulario */
+  await page.click('#penSeg button[data-t="debo"]'); await anotar('yo-debo', '#vpen');
+  if (await clicPrimera('#ydHost .rowc')) {
+    await anotar('yo-debo-ficha', '#fondo');
+    var bEnl = await page.$('xpath=//div[@id="fondo"]//button[normalize-space()="Enlazar pago"]');
+    if (bEnl) { await bEnl.click(); await anotar('yo-debo-enlazar', '#fondo'); }
+    await cerrarFicha();
+  }
+  await page.click('#fab'); await anotar('yo-debo-nuevo', '#fondo'); await cerrarFicha();
   await page.click('#penSeg button[data-t="rev"]');
 
   await page.click('#bnav button[data-v="det"]'); await page.click('#ojo'); await anotar('modo-privado', '#vdet'); await page.click('#ojo');

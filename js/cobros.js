@@ -241,14 +241,15 @@ function cbPagaParte(o){
 
 /* ---------- vista: pestaña Pendientes ---------- */
 function dPenSeg(){
-  var nI=cbInbox().length, nR=ALL.filter(function(o){ return o.pendEst||o.rev; }).length, s=$('penSeg');
+  var nI=cbInbox().length, nR=ALL.filter(function(o){ return o.pendEst||o.rev; }).length, s=$('penSeg'), nD=ydPend().filter(function(x){ return x.f && x.f<=FHOY; }).length;
   s.innerHTML='<button data-t="rev" aria-pressed="'+(CB.tab==='rev')+'">Por revisar'+(nR?' <span class="cb-badge">'+nR+'</span>':'')+'</button>'+
-    '<button data-t="deb" aria-pressed="'+(CB.tab==='deb')+'">Me deben'+(nI?' <span class="cb-badge">'+nI+'</span>':'')+'</button>';
+    '<button data-t="deb" aria-pressed="'+(CB.tab==='deb')+'">Me deben'+(nI?' <span class="cb-badge">'+nI+'</span>':'')+'</button>'+
+    '<button data-t="debo" aria-pressed="'+(CB.tab==='debo')+'">Yo debo'+(nD?' <span class="cb-badge">'+nD+'</span>':'')+'</button>';   /* yo-debo.js; insignia = vencen hoy o vencidos */
   ['penRes','penNota','penDias','penHist'].forEach(function(id){ if(CB.tab!=='rev') $(id).hidden=true; else if(id==='penRes'||id==='penHist') $(id).hidden=false; });
-  $('cbHost').hidden=CB.tab!=='deb';
+  $('cbHost').hidden=CB.tab!=='deb'; $('ydHost').hidden=CB.tab!=='debo';
 }
 function dCobros(){
-  CBM=null; CBBAR=null; dPenSeg(); if(CB.tab!=='deb'){ pintarVolver(); return; }
+  CBM=null; CBBAR=null; dPenSeg(); dYoDebo(); if(CB.tab!=='deb'){ pintarVolver(); return; }
   var host=$('cbHost'), c=CB.sel&&cbM().porId[CB.sel];
   if(CB.v==='det' && !c) CB.v='lista';
   host.innerHTML=CB.v==='det'?vCbDet(c):CB.v==='inbox'?vCbInbox():CB.v==='pers'?vCbPers():vCbLista();

@@ -107,8 +107,9 @@ function pintarFab(){
   var f=$('fab'), a=null;
   if(vista==='pre') a=PRE_FAB;
   else if(vista==='pen' && CB.tab==='deb') a={t:'+ Cobro', fn:shCbNuevoTipo};
+  else if(vista==='pen' && CB.tab==='debo') a={t:'+ Yo debo', fn:function(){ ydForm(null); }};
   else if(vista==='est' && !estCat) a={t:'+ Regla', fn:function(){ if(reglasMes().length) abrirReglasMes(); else abrirReglaMes(null); }};   /* mes contable: un solo acceso, sus reglas y crear otra (Ignacio, 6-dic-2026) */
-  var sin=(vista==='est' && !a) || (vista==='pre' && !a) || (vista==='pen' && CB.tab!=='deb') || (vista==='cue' && !CU.sel);
+  var sin=(vista==='est' && !a) || (vista==='pre' && !a) || (vista==='pen' && CB.tab==='rev') || (vista==='cue' && !CU.sel);
   FAB_ACC=a; f.classList.toggle('on',!sin); f.classList.toggle('ext',!!a); f.textContent=a?a.t:'+';
   f.setAttribute('aria-label',a?a.t.replace(/^\+ (.)/,function(x,c){ return 'Agregar '+c.toLowerCase(); }):'Agregar movimiento'+(vista==='cue' && CU.sel?' en '+CU.sel:''));
   /* Dentro de una tarjeta en pesos, «Pagar» redondo junto al «+» (idea 7; reemplaza el botón ancho de arriba) */

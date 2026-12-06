@@ -128,13 +128,13 @@ var CBBAR=null;   /* título y botón extra de la sub-pantalla de Me deben (cbBa
 function nombreFoto(v,f){
   if(v==='est') return f.cat||'Estadísticas';
   if(v==='cue') return f.sel?(f.sel===CU.sel && f.modo==='a'?'Año '+f.anio:f.sel):'Cuentas';
-  if(v==='pen'){ if(f.tab!=='deb') return 'Por revisar'; if(f.v==='det'){ var c=cbM().porId[f.sel]; return c?c.n:'Cobro'; } return f.v==='pers'?'Personas':f.v==='inbox'?'Pagos por confirmar':'Me deben'; }
+  if(v==='pen'){ if(f.tab==='debo') return 'Yo debo'; if(f.tab!=='deb') return 'Por revisar'; if(f.v==='det'){ var c=cbM().porId[f.sel]; return c?c.n:'Cobro'; } return f.v==='pers'?'Personas':f.v==='inbox'?'Pagos por confirmar':'Me deben'; }
   return NOMV[v];
 }
 function tituloSub(v){
   if(v==='est') return estCat?estCat+' · '+(tipoEst==='G'?'gastos':'ingresos'):'';
   if(v==='cue') return CU.sel||'';
-  if(v==='pen') return CB.tab!=='deb'?'Por revisar':(CBBAR?CBBAR.t:'Me deben');
+  if(v==='pen') return CB.tab==='debo'?'Yo debo':CB.tab!=='deb'?'Por revisar':(CBBAR?CBBAR.t:'Me deben');
   return '';
 }
 function pintarVolver(){

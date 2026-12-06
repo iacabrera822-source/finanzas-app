@@ -4,6 +4,7 @@
 
 function dd(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
 function haceDias(n) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; }
+function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function mesClave(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
 
 var COLS = ['Fecha', 'Cuenta', 'Categoría', 'Subcategorías', 'Nota', 'CLP', 'Ingreso/Gasto', 'Descripción', 'Importe', 'Moneda',
@@ -100,7 +101,11 @@ function aux(hoja) {
       ['p4', 'parte', 'c2', '', 'Amiga Dos', '50000', '', '', '', '', '', '', ''],
       ['n1', 'persona', '', '', 'Amigo Uno', '', '', '', '', 'Uno', '', '', ''],
       ['n2', 'persona', '', '', 'Amiga Dos', '', '', '', '', '', '', '', ''],
-      ['tope', 'ajuste', '', '', '', '1000', '', '', '', '', '', '', '']];
+      ['tope', 'ajuste', '', '', '', '1000', '', '', '', '', '', '', ''],
+      /* «Yo debo» (yo-debo.js): uno vencido, uno sin fecha y uno para el mes que viene */
+      ['d' + iso(haceDias(6)).replace(/-/g, '') + 'aa01', 'debo', 'Mi parte del asado', '', 'Amigo Uno', '15000', f3, '', '', '', '', '', ''],
+      ['d' + iso(haceDias(2)).replace(/-/g, '') + 'aa02', 'debo', 'Libro prestado', '', 'Amiga Dos', '12990', '', '', '', '', '', '', 'Lo perdí'],
+      ['d' + iso(haceDias(1)).replace(/-/g, '') + 'aa03', 'debo', 'Cuota paseo', '', 'Amiga Dos', '40000', dd(haceDias(-35)), '', '', '', '', '', '']];
   }
   return null;
 }

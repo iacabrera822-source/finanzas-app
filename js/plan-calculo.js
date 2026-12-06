@@ -254,11 +254,12 @@ function planMes(M){
   c.pagos=R.tarjetas.filter(function(x){ return x.esteMes && x.vieja>0; });
   c.cobrar=R.cobrar.filter(function(x){ return x.estado==='pendiente'; });
   c.punt=R.puntuales.filter(function(x){ return x.estado==='pendiente' && !x.tarjeta; });
+  c.debo=typeof ydDelMes==='function'?ydDelMes(M):[];      /* «Yo debo» pendiente de este mes (yo-debo.js): sale de la cuenta, como un planeado */
   c.pres=R.presup.filter(function(x){ return !x.tarjeta && x.monto>x.gastado; });
   /* El ahorro no compensa entre metas: lo que pusiste de más en una no cubre lo que falta en otra */
   R.metas.forEach(function(x){ x.falta=Math.max(0,x.plan-x.mes); });
   c.ahorroPend=R.metas.reduce(function(s,x){ return s+x.falta; },0);
-  c.fin=c.hoy-c.aparte+suma(c.ingresos)-suma(c.fijos)-suma(c.pagos,'vieja')-c.ahorroPend+suma(c.cobrar)-suma(c.punt)
+  c.fin=c.hoy-c.aparte+suma(c.ingresos)-suma(c.fijos)-suma(c.pagos,'vieja')-c.ahorroPend+suma(c.cobrar)-suma(c.punt)-suma(c.debo)
     -c.pres.reduce(function(s,x){ return s+x.monto-x.gastado; },0);
   /* Bolsillo tarjeta */
   var t={}; R.tarjeta=t;
@@ -278,8 +279,8 @@ function planMes(M){
   var resto=function(l){ return l.reduce(function(s,x){ return s+x.monto-x.gastado; },0); };
   R.netoHoy=c.hoy-t.hoy;
   R.entra={ingresos:suma(c.ingresos), cobrar:suma(c.cobrar)}; R.entra.total=R.entra.ingresos+R.entra.cobrar;
-  R.sale={pres:resto(c.pres)+resto(t.pres), fijos:suma(c.fijos)+suma(t.fijos), cuotas:suma(R.tarjetas,'fut'), punt:suma(c.punt)+suma(t.punt), ahorro:c.ahorroPend};
-  R.sale.total=R.sale.pres+R.sale.fijos+R.sale.cuotas+R.sale.punt+R.sale.ahorro;
+  R.sale={pres:resto(c.pres)+resto(t.pres), fijos:suma(c.fijos)+suma(t.fijos), cuotas:suma(R.tarjetas,'fut'), punt:suma(c.punt)+suma(t.punt), debo:suma(c.debo), ahorro:c.ahorroPend};
+  R.sale.total=R.sale.pres+R.sale.fijos+R.sale.cuotas+R.sale.punt+R.sale.debo+R.sale.ahorro;
   R.ahorroMes=R.ahorroHecho+c.ahorroPend;            /* lo que ahorras este mes si cumples el plan */
   /* Fijos pendientes con un movimiento parecido (otro monto o sin la palabra exacta): «¿Es este?» */
   R.fijos.forEach(function(x){

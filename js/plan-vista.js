@@ -245,6 +245,7 @@ function partesSale(R,M){
     {t:'Fijos pendientes', n:R.sale.fijos, items:fij.map(function(x){ return {t:x.nombre, s:(x.dia?'~día '+x.dia+' · ':'')+(x.f.Medio||x.bolsillo), n:x.monto, fn:function(){ abrirFijo(x,R); }}; })},
     {t:'Cuotas', n:R.sale.cuotas, items:itemsMov(t.cuotas)},
     {t:'Planeados', n:R.sale.punt, items:punt.map(function(x){ return {t:x.p.Nombre, n:x.monto, fn:function(){ abrirItem(x,R); }}; })},
+    {t:'Yo debo', n:R.sale.debo, items:c.debo.map(function(x){ return {t:x.n, s:(x.p?'a '+x.p+' · ':'')+ydVence(x), n:x.monto, fn:function(){ ydFicha(x); }}; })},
     {t:'Ahorro pendiente', n:R.sale.ahorro, items:itemsAhorro(R)}];
 }
 function proximosPagos(R,M){
@@ -252,6 +253,7 @@ function proximosPagos(R,M){
   R.fijos.forEach(function(x){ if(x.estado==='pendiente' && x.tipo==='G') v.push({d:x.dia||99, t:x.nombre, n:x.monto||0, f:x.dia?(x.dia<dHoy?'atrasado · día '+x.dia:diaFijo(x,M)):'sin día fijo', fn:function(){ abrirFijo(x,R); }}); });
   R.cuenta.pagos.forEach(function(x){ v.push({d:x.a.dPago||98, t:'Pago '+x.a.n, n:x.vieja, f:x.a.dPago?'~'+x.a.dPago+' '+MESC[+M.slice(5,7)-1]:'este mes', fn:function(){ irCuenta(x.a.n); }}); });
   R.tarjeta.cuotas.forEach(function(o){ v.push({d:+o.fecha.slice(8), t:o.nota||o.cat, n:o.monto, f:fechaCorta(o.fecha)+' · cuota', fn:function(){ ficha(o); }}); });
+  R.cuenta.debo.forEach(function(x){ v.push({d:x.f && x.f.slice(0,7)===M?+x.f.slice(8):(x.f?0:97), t:x.n+(x.p?' (a '+x.p+')':''), n:x.monto, f:'yo debo · '+ydVence(x), fn:function(){ ydFicha(x); }}); });
   return v.sort(function(a,b){ return a.d-b.d; });
 }
 
