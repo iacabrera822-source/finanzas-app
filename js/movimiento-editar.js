@@ -124,7 +124,8 @@ function abrirMov(o,modo){
     var b1=el('button','btn','Pagué por otros → Nuevo cobro'); b1.type='button';
     b1.addEventListener('click',function(){ porOtros=true; T='G'; pintarTipo(false); cat.focus(); });
     var b2=el('button','btn','Es pago de un cobro'); b2.type='button';
-    b2.addEventListener('click',function(){ cerrarCapas(); navSaltar('pen',function(){ CB.tab='deb'; CB.v='lista'; }); aviso('Elige el cobro y toca «Pagó».'); });
+    /* El panel «Registrar pago» se abre encima (sin cambiar de pestaña), con el monto y la cuenta donde llegó; al guardar se cierra todo */
+    b2.addEventListener('click',function(){ cbPagoAbrir({ef:true, monto:+String(mon.value).replace(/[^\d]/g,'')||'', cta:val(cta)===CTA_DEB?val(dst):''}); });
     bx.appendChild(b1); bx.appendChild(b2); mdeb.appendChild(bx);
   }
   function otra(sel,etq){

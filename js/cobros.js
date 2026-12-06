@@ -15,7 +15,7 @@ function cbId(p){ var s=''; for(var i=0;i<12;i++) s+=Math.floor(Math.random()*16
 function cbMonto(s){ var d=String(s==null?'':s).replace(/[^\d-]/g,''); return d&&d!=='-'?+d:0; }
 function cbIx(c){ return COLS.indexOf(c); }
 function cbIcon(c){ var k=sinT(c.cat+' '+c.n); for(var x in CB_ICON) if(k.indexOf(x)>=0) return CB_ICON[x]; return '🧾'; }
-function cbMovId(id){ for(var i=0;i<ALL.length;i++) if(ALL[i].m.id===id) return ALL[i]; return null; }
+function cbMovId(id){ if(!id) return null; for(var i=0;i<ALL.length;i++) if(ALL[i].m.id===id) return ALL[i]; return null; }
 function cbBase(id){ return String(id||'').replace(/-\d+$/,''); }
 
 /* ---------- modelo (lee la hoja «Cobros») ---------- */
@@ -25,7 +25,7 @@ function cbFilas(){
   return v.slice(1).map(function(r){ var o={}; enc.forEach(function(c,j){ o[c]=r[j]==null?'':String(r[j]).trim(); }); return o; }).filter(function(o){ return o.ID; });
 }
 function cbModelo(){
-  var F=cbFilas(), M={cobros:[], porId:{}, partes:{}, pers:[], persN:{}, ign:{}, usados:{}, tope:1000, topeFila:null};
+  var F=cbFilas(), M={cobros:[], porId:{}, partes:{}, pers:[], persN:{}, ign:{}, usados:{}, pagosMov:{}, tope:1000, topeFila:null};
   F.forEach(function(r){
     if(r.Tipo==='cobro'){ var nt=r.Nota||'', c={id:r.ID, n:r.Cobro, total:num(r.Monto)||0, f:fecha(r.Fecha)||FHOY, mov:r.Mov, cat:r['Categoría'], g:[], row:r,
       modo:/^sin pago/i.test(nt)?'sinpago':/por llegar/i.test(nt)?'espera':'', refl:/rebaja/i.test(nt)?'G':'I'}; M.cobros.push(c); M.porId[c.id]=c; }
@@ -36,7 +36,12 @@ function cbModelo(){
   F.forEach(function(r){ if(r.Tipo!=='parte') return; var c=M.porId[r.Cobro]; if(!c) return;
     var p={id:r.ID, c:c, n:r.Persona, toca:num(r.Monto)||0, pag:[], asu:[], row:r}; c.g.push(p); M.partes[p.id]=p; });
   F.forEach(function(r){ if(r.Tipo!=='pago' && r.Tipo!=='asumido') return; var p=M.partes[r.Parte]; if(!p) return;
-    (r.Tipo==='pago'?p.pag:p.asu).push({id:r.ID, m:num(r.Monto)||0, f:fecha(r.Fecha)||'', mov:r.Mov, nota:r.Nota, row:r}); if(r.Mov) M.usados[r.Mov]=1; });
+    var x={id:r.ID, m:num(r.Monto)||0, f:fecha(r.Fecha)||'', mov:r.Mov, nota:r.Nota, row:r, p:p};
+    (r.Tipo==='pago'?p.pag:p.asu).push(x); if(r.Mov) M.usados[r.Mov]=1;
+    /* pagosMov: qué pagos trae cada movimiento (y sus filas «solo en la app» de un pago mezclado con un cobro sin pago) */
+    if(r.Tipo==='pago' && r.Mov) [r.Mov].concat(cbInfoPago(r.Nota).extra).forEach(function(id){ M.usados[id]=1; (M.pagosMov[id]=M.pagosMov[id]||[]).push(x); }); });
+  /* Lo pagado de más se anota en el último pago de esa persona: «incluye $60 de más» */
+  Object.keys(M.partes).forEach(function(k){ var p=M.partes[k], ex=cbSum(p.pag)-p.toca; if(ex>0 && p.pag.length) p.pag[p.pag.length-1].demas=ex; });
   M.cobros.sort(function(a,b){ return a.f<b.f?1:a.f>b.f?-1:0; });
   return M;
 }
@@ -72,7 +77,15 @@ function cbBuscar(q){ var w=cbNorm(q).split(' ').filter(Boolean); if(!w.length) 
     return w.every(function(x){ return hay.some(function(y){ return y.indexOf(x)===0; }); }); }).slice(0,5); }
 
 /* ---------- transferencias que parecen pagos ---------- */
-function cbOrigen(o){ var m=/transferencia de\s+(.+?)(\s+[—-]\s|$)/i.exec(o.m.nota||''); return m?m[1].trim():(o.m.desc||o.m.nota||''); }
+function cbBancoNombre(o){ var re=/transferencia (?:recibida )?de\s+(.+?)(\s+[—-]\s|$)/i, m=re.exec(o.m.nota||'')||re.exec(o.m.desc||''); return m?m[1].replace(/\*/g,'').trim():''; }
+function cbOrigen(o){ return cbBancoNombre(o)||o.m.desc||o.m.nota||''; }
+function cbMontoMov(o){ return Math.abs(o&&o.monto||0); }
+function cbEsTrf(o){ return /transferencia/i.test((o.m.nota||'')+' '+(o.m.desc||'')); }
+function cbHaceDias(n){ var d=new Date(FHOY+'T12:00:00'); d.setDate(d.getDate()-n); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+/* Lo que puede ser el pago de un cobro (grupo 6): un ingreso o un reembolso (gasto negativo, p. ej. una transferencia que el bot
+   anotó como «reembolso»), en pesos, por revisar o ya confirmado, de cualquier cuenta menos «Me deben», no usado en otro pago */
+function cbPuedePago(o){ return !!(o && o.m.id && !o.pend && (o.m.moneda||'CLP')==='CLP' && o.fecha<=FHOY && o.m.cuenta!==CTA_DEB &&
+  ((o.m.tipoRaw==='I' && o.monto>0) || (o.m.tipoRaw==='G' && o.monto<0)) && !compraDe(o) && !cbM().usados[o.m.id]); }
 /* Por qué creo que la transferencia es de esa persona: '' (no la reconozco), 'Por su alias' (nombre con que llega del banco) o 'Por su nombre' */
 function cbConoce(n,orig){
   var k=cbNorm(orig); if(!k||!n) return ''; var P=cbPers(n);
@@ -81,20 +94,22 @@ function cbConoce(n,orig){
 }
 function cbAbiertas(){ var L=[]; cbM().cobros.forEach(function(c){ c.g.forEach(function(p){ if(!cbListo(p)) L.push(p); }); }); return L; }
 function cbSugerir(o,ya){
-  var orig=cbOrigen(o), T=cbM().tope, ab=cbAbiertas().filter(function(p){ return !ya || cbFalta(p)-(ya[p.id]||0)>0; });
+  var orig=cbOrigen(o), T=cbM().tope, mo=cbMontoMov(o), ab=cbAbiertas().filter(function(p){ return !ya || cbFalta(p)-(ya[p.id]||0)>0; });
   function fal(p){ return cbFalta(p)-((ya&&ya[p.id])||0); }
-  var nom=ab.filter(function(p){ return cbConoce(p.n,orig); }).sort(function(a,b){ return Math.abs(fal(a)-o.monto)-Math.abs(fal(b)-o.monto); });
+  var nom=ab.filter(function(p){ return cbConoce(p.n,orig); }).sort(function(a,b){ return Math.abs(fal(a)-mo)-Math.abs(fal(b)-mo); });
   if(nom.length) return {p:nom[0], por:cbConoce(nom[0].n,orig)};
-  var cal=ab.filter(function(p){ return Math.abs(fal(p)-o.monto)<=T; }), sn=cal.filter(function(p){ return !p.n; });
+  var cal=ab.filter(function(p){ return Math.abs(fal(p)-mo)<=T; }), sn=cal.filter(function(p){ return !p.n; });
   if(sn.length && orig) return {p:sn[0], por:'Calza el monto', nuevo:cbTitulo(orig)};
   if(cal.length===1 && cal[0].n) return {p:cal[0], por:'Calza el monto'};
   return null;
 }
-function cbIngresos(){ var M=cbM(); return ALL.filter(function(o){ return o.m.tipoRaw==='I' && (o.pendEst||o.rev) && o.m.id && o.monto>0 && o.fecha<=FHOY && !M.ign[o.m.id] && !M.usados[o.m.id]; }); }
+/* «Pagos por confirmar»: los por revisar que reconozco (o transferencias de un monto posible) y, de los últimos 30 días ya
+   confirmados, solo los que reconozco por el nombre (así se pasó el pago de Benjamín: llegó por pantallazo como «reembolso» y quedó confirmado) */
 function cbInbox(){
   var ab=cbAbiertas(); if(!ab.length) return [];
-  var max=Math.max.apply(null,ab.map(cbFalta))+cbM().tope;
-  return cbIngresos().map(function(o){ return {o:o, s:cbSugerir(o)}; }).filter(function(x){ return x.s || (/^transferencia de/i.test(x.o.m.nota||'') && x.o.monto<=max); });
+  var M=cbM(), max=Math.max.apply(null,ab.map(cbFalta))+M.tope, d=cbHaceDias(30);
+  return ALL.filter(function(o){ return (o.pendEst||o.rev||o.fecha>=d) && cbPuedePago(o) && !M.ign[o.m.id]; }).map(function(o){ return {o:o, s:cbSugerir(o)}; })
+    .filter(function(x){ var o=x.o; if(o.pendEst||o.rev) return x.s || (cbEsTrf(o) && cbMontoMov(o)<=max); return x.s && /^Por su/.test(x.s.por) && o.fecha>=x.s.p.c.f; });
 }
 
 /* ---------- pasos para el endpoint ---------- */
@@ -136,35 +151,56 @@ function cbPersonaFilas(nombre,banco,filas){
   if(banco && cbNorm(banco)!==cbNorm(P.n) && !P.al.some(function(a){ return cbNorm(a)===cbNorm(banco); }))
     filas.push(cbFilaRow(P.row,{Alias:P.al.concat([banco]).join(' | ')}));
 }
-/* Pago de una parte con una transferencia ya registrada (o) o con un monto nuevo (efectivo: monto + cuenta) */
-function cbPasosPago(p,o,monto,cuenta,nombreNuevo,pasos,filas,ya){
-  var c=p.c, real=nombreNuevo||p.n, nombre=real||cbNom(p), m=o?o.monto:monto, txt, sp=c.modo==='sinpago', sg=c.refl==='G'?-1:1, tp=c.refl==='G'?'Gasto':'Ingreso';
-  if(nombreNuevo && !p.n) filas.push(cbFilaRow(p.row,{Persona:nombreNuevo}));
-  if(o && sp){
-    pasos.push(pEditar(o,{'Ingreso/Gasto':tp, 'Categoría':c.cat, 'Subcategorías':'', 'CLP':sg*m, 'Importe':sg*m, 'Nota':'Pago de '+nombre+' · '+c.n, 'Estado':'Confirmado', 'Revisar':''}));
-    filas.push({ID:cbId('g'), Tipo:'pago', Cobro:c.id, Parte:p.id, Persona:nombre, Monto:m, Fecha:o.fecha, Mov:o.m.id, Nota:JSON.stringify(o.m.raw)});
-    cbPersonaFilas(real,cbOrigen(o),filas);
-  } else if(sp){
-    var idn=cbId('b');
-    pasos.push(pAgregar([cbNuevoMov({cuenta:cuenta, cat:c.cat, nota:'Pago de '+nombre+' · '+c.n, monto:sg*m, tipo:tp, id:idn})]));
-    filas.push({ID:cbId('g'), Tipo:'pago', Cobro:c.id, Parte:p.id, Persona:nombre, Monto:m, Fecha:FHOY, Mov:idn, Nota:'agregado'});
-    cbPersonaFilas(real,'',filas);
-  } else if(o){
-    pasos.push(pEditar(o,{'Ingreso/Gasto':'Dinero gastado', 'Cuenta':CTA_DEB, 'Categoría':o.m.cuenta, 'Subcategorías':c.n, 'Nota':'Pago de '+nombre+' · '+c.n, 'Estado':'Confirmado', 'Revisar':''}));
-    filas.push({ID:cbId('g'), Tipo:'pago', Cobro:c.id, Parte:p.id, Persona:nombre, Monto:m, Fecha:o.fecha, Mov:o.m.id, Nota:JSON.stringify(o.m.raw)});
-    cbPersonaFilas(real,cbOrigen(o),filas);
+/* Qué dice la Nota de una fila «pago» de la hoja «Cobros»: 'agregado' (se creó el movimiento), la fila original del movimiento
+   (para dejarlo como estaba al quitar el pago) o, si el pago trajo filas «solo en la app», {raw|a, x: [ids]} */
+function cbInfoPago(n){ var r={agregado:n==='agregado', raw:null, extra:[]}; n=String(n||'');
+  if(r.agregado || (n.charAt(0)!=='[' && n.charAt(0)!=='{')) return r;
+  try{ var j=JSON.parse(n); if(Array.isArray(j)) r.raw=j; else { r.raw=j.raw||null; r.agregado=!!j.a; r.extra=j.x||[]; } }catch(e){}
+  return r; }
+function cbUniq(L){ var s={}; return L.filter(function(x){ var k=cbNorm(x); if(!k||s[k]) return false; s[k]=1; return true; }); }
+function cbY(L){ return L.length<2?L.join(''):L.slice(0,-1).join(', ')+' y '+L[L.length-1]; }
+/* Título del pago: se respeta si lo escribiste tú; si solo trae el texto del banco, «Pago de Benjamín · Kine diciembre» */
+function cbNotaPropia(o){ var n=String(o&&o.m.nota||'').trim(); return !!n && cbNorm(n)!==cbNorm(o.m.desc) && !/^transferencia\b/i.test(n); }
+function cbNotaAuto(A){ return 'Pago de '+cbY(cbUniq(A.map(function(a){ return a.nom; })))+' · '+cbY(cbUniq(A.map(function(a){ return a.p.c.n; }))); }
+function cbNotaPago(o,A){ return o&&cbNotaPropia(o)?o.m.nota:cbNotaAuto(A); }
+/* Registrar un pago (grupo 6). R = {o: el movimiento que ya llegó (ingreso o reembolso) | null, monto y cuenta (si no hay movimiento),
+   A: [{p: parte, m: monto, nuevo: nombre para una parte sin nombre}], nota}. El pago queda en UNA fila con el monto real (el de la
+   cartola): traspaso desde «Me deben» a la cuenta donde llegó (Subcategoría = el cobro principal); quién pagó cuánto de qué cobro
+   va en la hoja «Cobros». Si todo es de cobros sin pago de una misma categoría, esa fila es el ingreso (o la rebaja) en su categoría.
+   Mezclado: lo de cada cobro sin pago entra a «Me deben» como ingreso/rebaja «solo en la app», para que el traspaso no la deje corta. */
+function cbPasosReparto(R,pasos,filas,ya){
+  ya=ya||{}; var o=R.o, M=o?cbMontoMov(o):R.monto, A=R.A, fch=o?o.fecha:FHOY, cta=o?o.m.cuenta:R.cuenta, idm=o?o.m.id:cbId('b'), extra=[], txt=[];
+  A.forEach(function(a){ a.real=a.nuevo||a.p.n; a.nom=a.real||cbNom(a.p); if(a.nuevo && !a.p.n) filas.push(cbFilaRow(a.p.row,{Persona:a.nuevo})); });
+  var nota=R.nota||cbNotaPago(o,A);
+  function sp(a){ return a.p.c.modo==='sinpago'; }
+  function kS(a){ return a.p.c.refl+'|'+a.p.c.cat; }
+  function sg(c){ return c.refl==='G'?{s:-1, t:'Gasto'}:{s:1, t:'Ingreso'}; }
+  var S=A.filter(sp), N=A.filter(function(a){ return !sp(a); }), ks=cbUniq(S.map(kS));
+  if(!N.length && ks.length===1){
+    var c=S[0].p.c, g=sg(c);
+    if(o) pasos.push(pEditar(o,{'Ingreso/Gasto':g.t, 'Categoría':c.cat, 'Subcategorías':'', CLP:g.s*M, Importe:g.s*M, Nota:nota, Estado:'Confirmado', Revisar:''}));
+    else pasos.push(pAgregar([cbNuevoMov({cuenta:cta, cat:c.cat, nota:nota, monto:g.s*M, tipo:g.t, id:idm})]));
   } else {
-    var idm=cbId('b');
-    pasos.push(pAgregar([cbNuevoMov({cuenta:CTA_DEB, cat:cuenta, sub:c.n, nota:'Pago de '+nombre+' · '+c.n, monto:m, tipo:'Dinero gastado', id:idm})]));
-    filas.push({ID:cbId('g'), Tipo:'pago', Cobro:c.id, Parte:p.id, Persona:nombre, Monto:m, Fecha:FHOY, Mov:idm, Nota:'agregado'});
-    cbPersonaFilas(real,'',filas);
+    var sub=(N[0]||A[0]).p.c.n;
+    if(o) pasos.push(pEditar(o,{'Ingreso/Gasto':'Dinero gastado', 'Cuenta':CTA_DEB, 'Categoría':o.m.cuenta, 'Subcategorías':sub, CLP:M, Importe:M, Nota:nota, Estado:'Confirmado', Revisar:''}));
+    else pasos.push(pAgregar([cbNuevoMov({cuenta:CTA_DEB, cat:cta, sub:sub, nota:nota, monto:M, tipo:'Dinero gastado', id:idm})]));
+    ks.forEach(function(k){ var L=S.filter(function(a){ return kS(a)===k; }), c=L[0].p.c, g=sg(c), id=cbId('b'); extra.push(id);
+      pasos.push(pAgregar([cbNuevoMov({fecha:fch, cuenta:CTA_DEB, cat:c.cat, nota:cbNotaAuto(L), monto:g.s*cbSum(L), tipo:g.t, id:id})])); });
   }
-  var fal=cbFalta(p)-((ya&&ya[p.id])||0), dif=fal-m; if(ya) ya[p.id]=(ya[p.id]||0)+m;
-  txt=cbDiferencia(c,p,dif,nombre,pasos,filas);
-  if(ya && txt && dif) ya[p.id]+=dif;
-  if(!txt) txt=dif>0?' · faltan '+pesos(dif):dif<0?' · pagó '+pesos(-dif)+' de más':'';
-  return nombre+(dif>0&&!/asumidos/.test(txt)?' pagó '+pesos(m):' ✓')+txt;
+  var info=extra.length?JSON.stringify(o?{raw:o.m.raw, x:extra}:{a:1, x:extra}):o?JSON.stringify(o.m.raw):'agregado';
+  A.forEach(function(a){ var p=a.p, c=p.c;
+    filas.push({ID:cbId('g'), Tipo:'pago', Cobro:c.id, Parte:p.id, Persona:a.nom, Monto:a.m, Fecha:fch, Mov:idm, Nota:info});
+    var dif=cbFalta(p)-(ya[p.id]||0)-a.m; ya[p.id]=(ya[p.id]||0)+a.m;
+    var t=cbDiferencia(c,p,dif,a.nom,pasos,filas); if(t && dif) ya[p.id]+=dif;
+    if(!t) t=dif>0?' · faltan '+pesos(dif):dif<0?' · pagó '+pesos(-dif)+' de más':'';
+    txt.push(a.nom+(dif>0&&!/asumidos/.test(t)?' pagó '+pesos(a.m):' ✓')+t); });
+  /* Aprende el nombre con que llega del banco solo si el pago es de una sola persona */
+  var reales=cbUniq(A.map(function(a){ return a.real||''; }));
+  if(reales.length===1 && A.every(function(a){ return a.real; })) cbPersonaFilas(reales[0],o?cbBancoNombre(o):'',filas); else reales.forEach(function(n){ cbPersonaFilas(n,'',filas); });
+  return A.length>1?'Pago repartido: '+txt.join(' · '):txt[0];
 }
+/* Un pago de una sola parte (Pagos por confirmar) */
+function cbPasosPago(p,o,monto,cuenta,nombreNuevo,pasos,filas,ya){ var m=o?cbMontoMov(o):monto; return cbPasosReparto({o:o, monto:m, cuenta:cuenta, A:[{p:p, m:m, nuevo:nombreNuevo}]},pasos,filas,ya); }
 /* Cambia lo que le toca a cada uno: ajusta en «Movimientos» la parte de otros y tu parte para que sigan sumando el gasto */
 function cbPasosMontos(c,nuevoTotal,pasos){
   if(c.modo==='espera' && nuevoTotal>c.total) throw new Error('Les cobrarías '+pesos(nuevoTotal-c.total)+' más de lo que pagaste.');
@@ -179,6 +215,28 @@ function cbPasosMontos(c,nuevoTotal,pasos){
     pasos.push(pEditar(d,{CLP:nuevoTotal, Importe:nuevoTotal}));
     pasos.push(pAgregar([cbNuevoMov({fecha:d.fecha, cuenta:d.m.cuenta, cat:c.cat, nota:c.n+' (tu parte)', monto:-delta, tipo:'Gasto', id:cbId('b')})])); }
   return '';
+}
+
+/* ---------- marcas en las filas y la ficha (grupo 6) ---------- */
+function cbPagosMov(o){ var P=o&&o.m&&o.m.id?cbM().pagosMov[o.m.id]||null:null;
+  /* fila «solo en la app» de un pago mezclado: solo los cobros sin pago de su categoría */
+  if(P && cbSoloApp(o)){ P=P.filter(function(x){ return x.p.c.modo==='sinpago' && x.p.c.cat===o.m.cat; }); if(!P.length) P=null; }
+  return P; }
+/* 2.ª línea de un pago: «💸 Kine diciembre · Benjamín» */
+function cbLineaPago(o){ var P=cbPagosMov(o); if(!P) return '';
+  return '💸 '+cbUniq(P.map(function(x){ return x.p.c.n; })).join(', ')+' · '+cbUniq(P.map(function(x){ return cbNom(x.p); })).join(', '); }
+/* Lo que el pago trajo de más («incluye $60 de más») */
+function cbDemas(o){ var P=cbPagosMov(o); return P?P.reduce(function(s,x){ return s+(x.mov===o.m.id&&x.demas||0); },0):0; }
+/* Filas de «Me deben» que no son traspasos (sobró, diferencia asumida, parte sin pago de un pago mezclado): no están en la cartola */
+function cbSoloApp(o){ return o.m.cuenta===CTA_DEB && o.m.tipoRaw!=='T'; }
+function cbIrCobro(c){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='det'; CB.sel=c.id; }); }
+/* «💸 Paga parte de: Kine diciembre (compra del 30 nov, $268.800)»: un botón por cobro, lleva a la compra (o al cobro) */
+function cbPagaParte(o){
+  var P=cbPagosMov(o), vis={}, L=[]; if(!P) return L;
+  P.forEach(function(x){ var c=x.p.c; if(vis[c.id]) return; vis[c.id]=1; var g=cbGasto(c), G=g&&compraDe(g);
+    L.push({t:'💸 Paga parte de: '+c.n+(G?' (compra del '+fechaCorta(G[0].fecha)+', '+pesos(Math.abs(cpTotal(G)))+')':g?' (gasto del '+fechaCorta(g.fecha)+', '+pesos(Math.abs(g.monto))+')':c.modo==='sinpago'?' (sin pago tuyo)':c.modo==='espera'?' (gasto por llegar)':''),
+      ir:function(){ if(G) shCompra(G); else cbIrCobro(c); }}); });
+  return L;
 }
 
 /* ---------- vista: pestaña Pendientes ---------- */
@@ -227,14 +285,14 @@ function cbAntiguos(){ var nom={}; cbM().cobros.forEach(function(c){ nom[c.n]=1;
 function cbItemPago(x){
   var o=x.o, s=x.s, r='<div class="cb-card cb-conmov">'+filaHTML(o,{fecha:true});
   if(s){ var nuevo=s.nuevo&&!s.p.n;
-    r+='<div class="cb-sug">'+cbIcon(s.p.c)+' <b>'+cbH(s.p.c.n)+'</b> · '+cbH(nuevo?s.nuevo:cbNom(s.p))+'<span class="cb-tag">'+s.por+(nuevo?' · nombre nuevo':'')+'</span>'+cbPrevia(s.p,o.monto)+'</div>'+
+    r+='<div class="cb-sug">'+cbIcon(s.p.c)+' <b>'+cbH(s.p.c.n)+'</b> · '+cbH(nuevo?s.nuevo:cbNom(s.p))+'<span class="cb-tag">'+s.por+(nuevo?' · nombre nuevo':'')+'</span>'+cbPrevia(s.p,cbMontoMov(o))+'</div>'+
       '<div class="cb-acts"><button class="btn pri" data-a="conf" data-x="'+cbH(o.m.id)+'">Confirmar</button><button class="btn" data-a="elegir" data-x="'+cbH(o.m.id)+'">Cambiar</button><button class="btn" data-a="noes" data-x="'+cbH(o.m.id)+'">No es deuda</button></div>';
   } else r+='<div class="cb-sug cb-mut">No sé de quién es.</div><div class="cb-acts"><button class="btn pri" data-a="elegir" data-x="'+cbH(o.m.id)+'">Elegir cobro</button><button class="btn" data-a="noes" data-x="'+cbH(o.m.id)+'">No es deuda</button></div>';
   return r+'</div>';
 }
 function cbPrevia(p,m,ya){
   var d=cbFalta(p)-((ya&&ya[p.id])||0)-m, T=cbM().tope;
-  if(!m||d===0) return '';
+  if(!(m>0)||d===0) return '';
   if(d>0 && d<=T) return '<div class="cb-note ok">Faltan '+pesos(d)+' → se asumen</div>';
   if(d<0 && -d<=T) return '<div class="cb-note ok">Sobran '+pesos(-d)+' → reembolso</div>';
   if(d>0) return '<div class="cb-note">Quedará debiendo '+pesos(d)+'</div>';
@@ -246,7 +304,7 @@ function vCbInbox(){
   var n=I.filter(function(x){ return x.s; }).length;
   if(n>=2) o+='<button class="btn pri cb-w" data-a="confTodos">Confirmar los '+n+' sugeridos</button>';
   I.forEach(function(x){ o+=cbItemPago(x); });
-  return o+'<div class="cb-mut">Al confirmar, la transferencia pasa a ser un traspaso desde «Me deben» (no cuenta como ingreso).</div>';
+  return o+'<div class="cb-mut">Al confirmar, el movimiento queda como pago del cobro: traspaso desde «Me deben» (no cuenta como ingreso) o, si el cobro no salió de tu bolsillo, ingreso o rebaja en su categoría. También aparecen los de los últimos 30 días ya confirmados que reconozco por el nombre.</div>';
 }
 function vCbDet(c){
   var g=cbGasto(c), t=cbTuParte(c), o=cbBarra(cbIcon(c)+' '+cbH(c.n),'<button class="btn" data-a="editC" aria-label="Editar cobro">✎</button>');
@@ -283,39 +341,103 @@ function shCbPersona(p){
   var c=p.c, o=cbCab(cbH(cbNom(p)),cbIcon(c)+' '+cbH(c.n)+' · le toca '+pesos(p.toca),'<button class="btn" data-a="editp" data-x="'+cbH(p.id)+'">Editar</button>');
   o+='<div class="cb-big2" style="margin:10px 0 2px">'+(cbListo(p)?'✓ Pagado':'Falta '+pesos(cbFalta(p)))+'</div>';
   if(p.pag.length||p.asu.length){ o+='<div class="cb-sec">Pagos</div>';
-    p.pag.forEach(function(x){ o+='<div class="cb-prow"><div class="t cb-num">'+pesos(x.m)+'<small>'+(x.f?fechaCorta(x.f):'')+(x.nota==='agregado'?' · efectivo u otro medio':' · transferencia')+'</small></div><button class="btn" data-a="quitarPago" data-x="'+cbH(x.id)+'">Quitar</button></div>'; });
+    p.pag.forEach(function(x){ var I=cbInfoPago(x.nota), mv=cbMovId(x.mov), rep=(cbM().pagosMov[x.mov]||[]).length>1;
+      o+='<div class="cb-prow"><div class="t cb-num">'+pesos(x.m)+'<small>'+(x.f?fechaCorta(x.f):'')+(mv?' · llegó a '+cbH(mv.m.cuenta===CTA_DEB?mv.m.cat:mv.m.cuenta):'')+(I.agregado?' · agregado a mano':'')+(rep?' · repartido':'')+(x.demas?' · '+pesos(x.demas)+' de más':'')+'</small></div>'+
+        (mv?'<button class="btn" data-a="mov" data-x="'+cbH(x.mov)+'">Ver</button>':'')+'<button class="btn" data-a="quitarPago" data-x="'+cbH(x.id)+'">Quitar</button></div>'; });
     p.asu.forEach(function(x){ o+='<div class="cb-prow"><div class="t cb-num">'+pesos(x.m)+'<small>'+(x.m>0?'Asumido por ti':'Reembolso (pagó de más)')+'</small></div><button class="btn" data-a="quitarAsu" data-x="'+cbH(x.id)+'">Quitar</button></div>'; }); }
   if(!cbListo(p)) o+='<div class="cb-acts" style="margin-top:14px">'+(p.n?'<button class="btn" data-a="rec" data-x="'+cbH(p.id)+'">💬 Recordar</button>':'<button class="btn" data-a="editp" data-x="'+cbH(p.id)+'">✏️ Ponerle nombre</button>')+
     '<button class="btn pri" style="flex:1" data-a="pagar" data-x="'+cbH(p.id)+'">Pagó</button></div><button class="btn cb-quiet cb-w" data-a="asumirP" data-x="'+cbH(p.id)+'">No me va a pagar: asumo '+pesos(cbFalta(p))+'</button>';
   cbHoja(o);
 }
-var CBP={p:null, pick:null, efm:'', cta:'Efectivo', q:''};
-function shCbPagar(p){
-  CBP.p=p; var f=cbFalta(p), T=cbM().tope, I=cbIngresos();
-  function cerca(L){ return L.slice().sort(function(a,b){ return Math.abs(a.monto-f)-Math.abs(b.monto-f); }).slice(0,8); }
-  if(CBP.pick==null){ var b=cerca(I).filter(function(x){ return Math.abs(x.monto-f)<=T; })[0]; CBP.pick=b?b.m.id:''; }
-  var o=cbCab('Pago de '+cbH(cbNom(p)),cbIcon(p.c)+' '+cbH(p.c.n)+' · falta '+pesos(f))+'<div class="cb-sec">¿Cuál transferencia?</div><div id="cbPgB"></div>';
-  o+='<button class="cb-opt" data-a="pick" data-x="ef" aria-pressed="'+(CBP.pick==='ef')+'"><span class="t">En efectivo u otro medio<small>Escribes el monto y dónde llegó</small></span></button>';
-  if(CBP.pick==='ef'){ var cs=cuentasMov().filter(function(n){ return n!==CTA_DEB; });
-    o+='<label class="cb-fld"><span>Monto</span><input id="cbEfm" data-in="efm" inputmode="numeric" value="'+cbH(CBP.efm)+'"></label>'+
-      '<label class="cb-fld"><span>Llegó a</span><select id="cbCta">'+cs.map(function(n){ return '<option'+(n===CBP.cta?' selected':'')+'>'+cbH(n)+'</option>'; }).join('')+'</select></label>'; }
-  var m=cbMontoPick();
-  o+='<div id="cbPrev">'+(m?cbPrevia(p,m):'')+'</div><div class="cb-acts pie-acc"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" data-a="okpag" id="cbOkPag"'+(m?'':' disabled')+'>Confirmar</button></div>';
-  var y=CAPAS.length&&CAPAS[CAPAS.length-1].clave==='pagar'?capaArriba():null, sc=y?y.scrollTop:0, box=cbHoja(o,'pagar');
-  buscadorMov(box.querySelector('#cbPgB'),{lista:I, inicial:cerca, texto:CBP.q, onTexto:function(v){ CBP.q=v; },
-    ayuda:'Transferencias por revisar: primero las que más se parecen a lo que falta. Escribe para buscar en todas.',
-    vacio:'No hay transferencias por revisar. Si te pagó de otra forma, elige «En efectivo u otro medio».',
-    sel:function(){ return CBP.pick; }, marca:function(x){ return Math.abs(x.monto-f)<=T?'calza':''; },
-    onPick:function(x){ CBP.pick=x.m.id; shCbPagar(p); }});
+/* ---------- Registrar pago: un solo panel (grupo 6) ----------
+   Se abre desde la persona de un cobro («Pagó»), desde un movimiento (ficha «Es pago de un cobro», Pagos por confirmar) o desde
+   el formulario (cuenta «Me deben»). Eliges el movimiento con el buscador único (cualquier ingreso o reembolso, por revisar o ya
+   confirmado) o «en efectivo», y de quién y de qué cobro es; se puede repartir entre personas o cobros (la 1.ª se lleva lo que queda). */
+var CBP={A:[]};
+function cbCandPago(){ return ALL.filter(cbPuedePago); }
+function cbPagoAbrir(x){
+  x=x||{}; CBP={o:x.o?x.o.m.id:x.ef?'ef':null, efm:x.monto?String(x.monto):'', cta:x.cta||'', q:'', A:[], nota:null, cambiar:false, add:false};
+  if(x.p) CBP.A.push({id:x.p.id, m:''});
+  else if(x.o && !x.sinSug) cbPgSugerir(x.o);
+  /* Desde la persona: si hay un movimiento suyo (por su nombre) o uno por revisar que calza, queda elegido */
+  if(x.p && CBP.o==null){ var f=cbFalta(x.p), T=cbM().tope, d=cbHaceDias(60), M=cbM();
+    var L=cbCandPago().filter(function(o){ return o.fecha>=d && !M.ign[o.m.id] && (cbConoce(x.p.n,cbOrigen(o)) || ((o.pendEst||o.rev) && Math.abs(cbMontoMov(o)-f)<=T)); });
+    L.sort(function(a,b){ return (cbConoce(x.p.n,cbOrigen(b))?1:0)-(cbConoce(x.p.n,cbOrigen(a))?1:0) || Math.abs(cbMontoMov(a)-f)-Math.abs(cbMontoMov(b)-f); });
+    if(L[0]){ CBP.o=L[0].m.id; var b=x.p.n?'':cbBancoNombre(L[0]); if(b) CBP.A[0].nuevo=cbTitulo(b); } }
+  shPago();
+}
+function cbPgSugerir(o){ var s=cbSugerir(o); if(s) CBP.A.push({id:s.p.id, m:'', nuevo:s.nuevo&&!s.p.n?s.nuevo:''}); }
+/* Lo elegido en el panel: movimiento, monto total y cada parte con su monto (la 1.ª, lo que queda) */
+function cbPgA(){
+  var o=CBP.o&&CBP.o!=='ef'?cbMovId(CBP.o):null, M=o?cbMontoMov(o):CBP.o==='ef'?cbMonto(CBP.efm):0;
+  var A=CBP.A.map(function(a){ return {p:cbP(a.id), m:cbMonto(a.m), nuevo:a.nuevo||''}; }).filter(function(a){ return a.p; });
+  if(A.length) A[0].m=M-A.slice(1).reduce(function(s,a){ return s+a.m; },0);
+  A.forEach(function(a){ a.nom=a.nuevo||a.p.n||cbNom(a.p); });
+  return {o:o, M:M, A:A};
+}
+function cbPgErr(R){ if(R.A.length>1 && R.M && R.A[0].m<=0) return 'Lo repartido suma más que el pago ('+pesos(R.M)+').'; if(R.A.slice(1).some(function(a){ return !a.m; })) return 'Escribe cuánto es de cada uno.'; return ''; }
+function cbPgListo(R){ return !!((R.o || CBP.o==='ef') && R.M>0 && R.A.length && R.A.every(function(a){ return a.m>0; })); }
+function shPago(){
+  var R=cbPgA(), o=R.o, T=cbM().tope, a0=R.A[0], h;
+  h=cbCab('Registrar pago',R.A.length===1?cbIcon(a0.p.c)+' '+cbH(a0.p.c.n)+' · '+cbH(a0.nom)+' · falta '+pesos(cbFalta(a0.p)):o?pesos(R.M)+' de '+cbH(cbOrigen(o)):'');
+  h+='<div class="cb-sec">¿Qué movimiento?</div>';
+  if(o && !CBP.cambiar) h+='<div class="cb-card cb-conmov">'+filaHTML(o,{fecha:true})+'<div class="cb-acts"><button class="btn cb-quiet" data-a="pgCambiar">Cambiar el movimiento</button></div></div>';
+  else {
+    h+='<div id="cbPgB"></div><button class="cb-opt" data-a="pick" data-x="ef" aria-pressed="'+(CBP.o==='ef')+'"><span class="t">En efectivo u otro medio<small>Escribes el monto y dónde llegó (se agrega el movimiento)</small></span></button>';
+    if(CBP.o==='ef'){ var cs=cuentasMov().filter(function(n){ return n!==CTA_DEB; }); if(cs.indexOf(CBP.cta)<0) CBP.cta=cs.indexOf('Efectivo')>=0?'Efectivo':cs[0]||'';
+      h+='<label class="cb-fld"><span>Monto</span><input id="cbEfm" data-in="efm" inputmode="numeric" value="'+cbH(CBP.efm)+'"></label>'+
+        '<label class="cb-fld"><span>Llegó a</span><select id="cbCta" data-in="cta">'+cs.map(function(n){ return '<option'+(n===CBP.cta?' selected':'')+'>'+cbH(n)+'</option>'; }).join('')+'</select></label>'; }
+  }
+  h+='<div class="cb-sec">¿De quién y de qué cobro?</div>';
+  if(R.A.length){ h+='<div class="cb-card cb-pgas">';
+    R.A.forEach(function(a,i){ var p=a.p, nv=a.nuevo&&!p.n;
+      h+='<div class="cb-prow"><span class="t">'+(nv?'<i>'+cbH(cbNom(p))+'</i> → '+cbH(a.nuevo):cbH(cbNom(p)))+'<small>'+cbIcon(p.c)+' '+cbH(p.c.n)+' · falta '+pesos(cbFalta(p))+'</small></span>';
+      if(R.A.length>1) h+=i===0?'<span class="cb-num" id="cbPg0">'+(R.M?pesos(a.m):'—')+'<small>lo que queda</small></span>':
+        '<input class="cb-pgin" data-in="pgm" data-i="'+i+'" inputmode="numeric" placeholder="$0" aria-label="Monto de '+cbH(a.nom)+'" value="'+cbH(CBP.A[i].m?fmt.format(cbMonto(CBP.A[i].m)):'')+'">';
+      h+='<button class="btn" data-a="pgQuitar" data-i="'+i+'" aria-label="Quitar a '+cbH(a.nom)+'">✕</button></div><div id="cbPgPv'+i+'">'+(R.M?cbPrevia(p,a.m):'')+'</div>'; });
+    h+='</div>';
+  }
+  if(!R.A.length || CBP.add) h+=cbPgPicker(R); else h+='<button class="btn cb-w" data-a="pgMas">+ Repartir con otra persona o cobro</button>';
+  if(R.A.length) h+='<label class="cb-fld"><span>Título del pago (así se ve en tus movimientos)</span><input id="cbPgNota" data-in="pgnota" autocomplete="off" value="'+cbH(CBP.nota!=null?CBP.nota:cbNotaPago(o,R.A))+'"></label>';
+  var er=cbPgErr(R);
+  h+='<div class="cb-note" id="cbPgErr"'+(er?'':' hidden')+'>'+cbH(er)+'</div>';
+  h+='<div class="cb-acts pie-acc"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn pri" data-a="okpag" id="cbOkPag"'+(cbPgListo(R)?'':' disabled')+'>Confirmar</button></div>';
+  var y=CAPAS.length&&CAPAS[CAPAS.length-1].clave==='pagar'?capaArriba():null, sc=y?y.scrollTop:0, box=cbHoja(h,'pagar'), bx=box.querySelector('#cbPgB');
+  if(bx){ var f=a0?cbFalta(a0.p):0, M=cbM();
+    buscadorMov(bx,{lista:cbCandPago(), texto:CBP.q, onTexto:function(v){ CBP.q=v; }, max:40,
+      inicial:function(L){ var d=cbHaceDias(60); L=L.filter(function(x){ return x.fecha>=d && !M.ign[x.m.id]; });
+        if(f) L=L.slice().sort(function(a,b){ return Math.abs(cbMontoMov(a)-f)-Math.abs(cbMontoMov(b)-f); }); return L.slice(0,8); },
+      ayuda:'Ingresos y reembolsos de los últimos 2 meses (por revisar o ya confirmados)'+(f?', primero los que más se parecen a lo que falta':'')+'. Escribe para buscar en todos.',
+      vacio:'No encuentro ingresos ni reembolsos recientes. Escribe para buscar, o elige «En efectivo u otro medio».',
+      sel:function(){ return CBP.o; }, marca:function(x){ return f&&Math.abs(cbMontoMov(x)-f)<=T?'calza':''; },
+      onPick:function(x){ CBP.o=x.m.id; CBP.cambiar=false; CBP.q=''; CBP.nota=null;
+        if(!CBP.A.length) cbPgSugerir(x); else if(CBP.A.length===1){ var p=cbP(CBP.A[0].id), b=cbBancoNombre(x); if(p && !p.n) CBP.A[0].nuevo=b?cbTitulo(b):''; }
+        shPago(); }}); }
   box.scrollTop=sc;
 }
-function cbMontoPick(){ if(!CBP.pick) return 0; if(CBP.pick==='ef') return cbMonto(CBP.efm); var x=cbMovId(CBP.pick); return x?x.monto:0; }
-function shCbElegir(id){
-  var x=cbMovId(id); if(!x) return; var s=cbSugerir(x), o=cbCab('¿Quién te pagó?',pesos(x.monto)+' de '+cbH(cbOrigen(x)));
-  cbM().cobros.filter(cbAbierto).sort(function(a,b){ return s&&a===s.p.c?-1:s&&b===s.p.c?1:0; }).forEach(function(c){
-    o+='<div class="cb-sec">'+cbIcon(c)+' '+cbH(c.n)+'</div>';
-    c.g.forEach(function(p){ if(cbListo(p)) return; o+='<button class="cb-opt" data-a="elige" data-x="'+cbH(p.id)+'" data-y="'+cbH(id)+'"><span class="t">'+(p.n?cbH(p.n):'<i>'+cbH(cbNom(p))+'</i> → '+cbH(cbTitulo(cbOrigen(x))))+'<small>falta '+pesos(cbFalta(p))+'</small></span></button>'; }); });
-  cbHoja(o+'<button class="btn cb-w" style="margin-top:10px" data-a="cerrar">Cancelar</button>');
+/* Elegir de quién es (o a quién más se le abona): las partes abiertas, por cobro; primero la sugerida y los cobros de la misma persona */
+function cbPgPicker(R){
+  var ya={}; CBP.A.forEach(function(a){ ya[a.id]=1; });
+  var s=R.o&&!R.A.length?cbSugerir(R.o):null, k0=R.A.length?cbNorm(R.A[0].p.n):'', T=cbM().tope;
+  var ref=!R.A.length?R.M:R.M-cbFalta(R.A[0].p)-R.A.slice(1).reduce(function(x,a){ return x+a.m; },0);
+  function rk(c){ return s&&c===s.p.c?0:k0&&c.g.some(function(p){ return cbNorm(p.n)===k0 && !cbListo(p) && !ya[p.id]; })?1:2; }
+  var cs=cbM().cobros.filter(cbAbierto).sort(function(a,b){ return rk(a)-rk(b); }), h='<div class="cb-pgpick">', n=0;
+  if(R.A.length) h+='<div class="cb-mut">¿A quién más le abonas parte de este pago?</div>';
+  cs.forEach(function(c){ var L=c.g.filter(function(p){ return !cbListo(p) && !ya[p.id]; }); if(!L.length) return;
+    if(k0) L.sort(function(a,b){ return (cbNorm(b.n)===k0?1:0)-(cbNorm(a.n)===k0?1:0); });
+    h+='<div class="cb-sec">'+cbIcon(c)+' '+cbH(c.n)+cbModoTxt(c)+'</div>';
+    L.forEach(function(p){ n++; var f=cbFalta(p), tag=s&&s.p===p?s.por:(ref>0&&Math.abs(f-ref)<=T?'calza':'');
+      h+='<button class="cb-opt" data-a="pgAdd" data-x="'+cbH(p.id)+'"><span class="t">'+(p.n?cbH(p.n):'<i>'+cbH(cbNom(p))+'</i>')+'<small>falta '+pesos(f)+'</small></span>'+(tag?'<span class="cb-tag">'+cbH(tag)+'</span>':'')+'</button>'; }); });
+  if(!n) h+='<div class="cb-mut">No hay '+(R.A.length?'más ':'')+'cobros abiertos.</div>';
+  if(CBP.add) h+='<button class="btn cb-quiet cb-w" data-a="pgMenos">No repartir más</button>';
+  return h+'</div>';
+}
+/* Al escribir montos: actualiza «lo que queda», las previas y el botón sin redibujar (no se pierde el foco) */
+function cbPgRefrescar(){
+  var R=cbPgA(), e=$('cbPg0'); if(e) e.innerHTML=(R.M?pesos(R.A[0].m):'—')+'<small>lo que queda</small>';
+  R.A.forEach(function(a,i){ var v=$('cbPgPv'+i); if(v) v.innerHTML=R.M?cbPrevia(a.p,a.m):''; });
+  var er=$('cbPgErr'), t=cbPgErr(R); if(er){ er.textContent=t; er.hidden=!t; }
+  var b=$('cbOkPag'); if(b) b.disabled=!cbPgListo(R);
 }
 function cbMsgPersona(n){
   var P=cbPers(n)||{}, L=cbPendDe(n), nom=P.ap||n.split(' ')[0];
@@ -478,22 +600,36 @@ var CBA={
   okTope:function(){ var v=+$('cbTope').value, M=cbM();
     return cbLote([pAux([M.topeFila?cbFilaRow(M.topeFila,{Monto:v}):{ID:'tope', Tipo:'ajuste', Monto:v, Nota:'Diferencias que se asumen solas'}])],'Tope de diferencias: '+(v?pesos(v):'nunca')); },
   persona:function(t,x){ var p=cbP(x); if(p) shCbPersona(p); },
-  pagar:function(t,x){ var p=cbP(x); if(!p) return; CBP.pick=null; CBP.efm=''; CBP.q=''; shCbPagar(p); },
-  pick:function(t,x){ CBP.pick=x; shCbPagar(CBP.p); },
-  okpag:function(){ var p=CBP.p, m=cbMontoPick(); if(!p||!m) return; var pasos=[], filas=[], o=CBP.pick==='ef'?null:cbMovId(CBP.pick);
-    if(!o && CBP.pick!=='ef') return; var txt=cbPasosPago(p,o,m,o?'':$('cbCta').value,'',pasos,filas); pasos.push(pAux(filas));
+  pagar:function(t,x){ var p=cbP(x); if(p) cbPagoAbrir({p:p}); },
+  pick:function(t,x){ CBP.o=x; CBP.cambiar=false; CBP.nota=null; shPago(); },
+  pgCambiar:function(){ CBP.cambiar=true; shPago(); },
+  pgMas:function(){ CBP.add=true; shPago(); },
+  pgMenos:function(){ CBP.add=false; shPago(); },
+  pgQuitar:function(t,x,i){ CBP.A.splice(i,1); CBP.add=false; shPago(); },
+  pgAdd:function(t,x){ var p=cbP(x); if(!p) return; var R=cbPgA(), a={id:x, m:''};
+    if(!R.A.length){ var b=R.o&&!p.n?cbBancoNombre(R.o):''; if(b) a.nuevo=cbTitulo(b); }
+    else { var f=cbFalta(p), rest=R.M-cbFalta(R.A[0].p)-R.A.slice(1).reduce(function(s,y){ return s+y.m; },0); a.m=String(rest>0?Math.min(f,rest):R.M?'':f); }
+    CBP.A.push(a); CBP.add=false; shPago(); },
+  okpag:function(){ var R=cbPgA(); if(!cbPgListo(R)) return; var pasos=[], filas=[], nt=String(CBP.nota||'').trim();
+    var txt=cbPasosReparto({o:R.o, monto:R.M, cuenta:R.o?'':CBP.cta, A:R.A, nota:nt},pasos,filas); pasos.push(pAux(filas));
     return cbLote(pasos,txt); },
   asumirP:function(t,x){ var p=cbP(x); if(!p) return; var pasos=[], filas=[], f=cbFalta(p), sp=p.c.modo==='sinpago', idm=sp?'':cbId('b'), n=p.n||cbNom(p);
     if(!sp) pasos.push(pAgregar([cbNuevoMov({cuenta:CTA_DEB, cat:p.c.cat, nota:'Asumido: '+n+' · '+p.c.n, monto:f, tipo:'Gasto', id:idm})]));
     filas.push({ID:cbId('a'), Tipo:'asumido', Cobro:p.c.id, Parte:p.id, Persona:n, Monto:f, Fecha:FHOY, Mov:idm}); pasos.push(pAux(filas));
     return cbLote(pasos,n+' ✓ · '+(sp?'dejaste de cobrar '+pesos(f):'asumiste '+pesos(f)+' en '+p.c.cat)); },
-  quitarPago:function(t,x){ var r=cbFilaDe(x), p=r&&cbP(r.Parte); if(!p) return; var pasos=[], ids=[x], o=cbMovId(r.Mov);
-    if(o){ if(r.Nota==='agregado') pasos.push(pBorrar(o)); else { var a=null; try{ a=JSON.parse(r.Nota); }catch(e){}
-      if(!a||a.length!==17){ aviso('No tengo cómo dejar la transferencia como estaba; edítala en Movimientos.','error'); return; }
-      var v=filaMov(a); v[0]=fecha(a[0])||o.fecha; pasos.push({accion:'editar', datos:{id:o.m.id, antes:o.m.raw, despues:v}}); } }
-    p.asu.forEach(function(y){ ids.push(y.id); var oa=cbMovId(y.mov); if(oa) pasos.push(pBorrar(oa)); });
+  /* Quitar un pago: el movimiento vuelve a como estaba (o se borra, si se agregó aquí), con las filas «solo en la app» y lo
+     asumido de esas personas. Si el movimiento pagaba a varios (repartido), se quitan todos sus pagos. */
+  quitarPago:function(t,x){ var r=cbFilaDe(x), p=r&&cbP(r.Parte); if(!p) return; var pasos=[], ids=[], I=cbInfoPago(r.Nota), o=cbMovId(r.Mov), partes={};
+    var G=r.Mov?cbFilas().filter(function(y){ return y.Tipo==='pago' && y.Mov===r.Mov; }):[r]; if(!G.length) G=[r];
+    if(o){ if(I.agregado) pasos.push(pBorrar(o)); else {
+      if(!I.raw||I.raw.length!==17){ aviso('No tengo cómo dejar el movimiento como estaba; edítalo en Movimientos.','error'); return; }
+      var v=filaMov(I.raw); v[0]=fecha(I.raw[0])||o.fecha; pasos.push({accion:'editar', datos:{id:o.m.id, antes:o.m.raw, despues:v}}); } }
+    I.extra.forEach(function(id){ var e=cbMovId(id); if(e) pasos.push(pBorrar(e)); });
+    G.forEach(function(y){ ids.push(y.ID); partes[y.Parte]=1; });
+    Object.keys(partes).forEach(function(k){ var q=cbP(k); if(q) q.asu.forEach(function(y){ ids.push(y.id); var oa=cbMovId(y.mov); if(oa) pasos.push(pBorrar(oa)); }); });
     pasos.push(pAuxBorrar(ids));
-    return cbLote(pasos,'Pago quitado'+(r.Nota==='agregado'?'':': la transferencia volvió a «Por revisar»')); },
+    var otros=cbUniq(G.filter(function(y){ return y.ID!==x; }).map(function(y){ var q=cbP(y.Parte); return (q&&q.n)||y.Persona; }));
+    return cbLote(pasos,'Pago quitado'+(otros.length?' (también '+cbY(otros)+': venía en el mismo movimiento)':'')+(I.agregado?'':': el movimiento quedó como antes')); },
   quitarAsu:function(t,x){ var r=cbFilaDe(x); if(!r) return; var pasos=[], o=cbMovId(r.Mov); if(o) pasos.push(pBorrar(o)); pasos.push(pAuxBorrar([x]));
     return cbLote(pasos,'Ya no está asumido'); },
   rec:function(t,x){ var p=cbP(x); if(p&&p.n) shCbRec(p.n); },
@@ -536,8 +672,7 @@ var CBA={
   confTodos:function(){ var pasos=[], filas=[], ya={}, n=0;
     cbInbox().forEach(function(x){ var s=cbSugerir(x.o,ya); if(!s) return; cbPasosPago(s.p,x.o,0,'',s.nuevo&&!s.p.n?s.nuevo:'',pasos,filas,ya); n++; });
     if(!n) return; pasos.push(pAux(filas)); return cbLote(pasos,n+' pagos confirmados'); },
-  elegir:function(t,x){ shCbElegir(x); },
-  elige:function(t,x){ var p=cbP(x), o=cbMovId(t.dataset.y); if(!p||!o) return; var pasos=[], filas=[], txt=cbPasosPago(p,o,0,'',p.n?'':cbTitulo(cbOrigen(o)),pasos,filas); pasos.push(pAux(filas)); return cbLote(pasos,txt); },
+  elegir:function(t,x){ var o=cbMovId(x); if(o) cbPagoAbrir({o:o, sinSug:true}); },
   noes:function(t,x){ return cbLote([pAux([{ID:cbId('i'), Tipo:'ignorar', Mov:x, Fecha:FHOY, Nota:'No es pago de un cobro'}])],'Listo: queda en «Por revisar» como ingreso normal'); },
   nuevo:function(){ shCbNuevoTipo(); },
   mov:function(t,x){ var o=cbMovId(x); if(o) ficha(o); },
@@ -594,7 +729,11 @@ function cbClic(e){
 function cbInput(e){
   var t=e.target, k=t.dataset.in;
   if(k && k.indexOf('pt')===0){ ptInput(t,k); return; }   /* panel de partes (partes.js) */
-  if(k==='efm'){ CBP.efm=t.value; var m=cbMontoPick(); $('cbPrev').innerHTML=m?cbPrevia(CBP.p,m):''; $('cbOkPag').disabled=!m; }
+  /* Registrar pago */
+  if(k==='efm'){ CBP.efm=t.value; cbPgRefrescar(); }
+  if(k==='cta') CBP.cta=t.value;
+  if(k==='pgnota') CBP.nota=t.value;
+  if(k==='pgm'){ var d=t.value.replace(/[^\d]/g,''); t.value=d?fmt.format(+d):''; CBP.A[+t.dataset.i].m=d; cbPgRefrescar(); }
   if(t.dataset.ac){ var box=$(t.id+'-ac'); if(!box) return; var v=t.value, L=cbBuscar(v), o='';
     L.forEach(function(n){ var P=cbPers(n); o+='<button class="cb-aci" data-a="acpick" data-x="'+cbH(n)+'" data-y="'+t.id+'"><b>'+cbH(n)+'</b>'+(P&&P.ap?' <span class="cb-mut">('+cbH(P.ap)+')</span>':'')+(P&&P.al.length?'<small>Banco: '+cbH(P.al.join(' · '))+'</small>':'')+'</button>'; });
     if(cbNorm(v) && !L.some(function(n){ return cbNorm(n)===cbNorm(v); })) o+='<div class="cb-mut">'+(L.length?'⚠️ Ya tienes gente parecida. Si es otra persona, sigue escribiendo.':'Persona nueva.')+'</div>';

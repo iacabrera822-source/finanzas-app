@@ -64,6 +64,12 @@ function shCompra(L){
     o+='<button class="cb-prow cb-tap" data-a="cpParte" data-x="'+cbH(x.m.id)+'"><span class="t">'+nm+'<small>'+det+'</small></span><span class="cb-num">'+pesos(Math.abs(x.monto))+'</span><span class="cb-go">›</span></button>';
   });
   o+='</div>';
+  /* Pagos del cobro: cada uno lleva a su movimiento (en la cuenta donde llegó, con el monto real) */
+  var PG=[]; if(c) c.g.forEach(function(p){ p.pag.forEach(function(x){ PG.push(x); }); });
+  if(PG.length){ o+='<div class="cb-sec">Pagos</div><div class="cb-card">';
+    PG.sort(function(a,b){ return a.f<b.f?1:a.f>b.f?-1:0; }).forEach(function(x){ var mv=cbMovId(x.mov);
+      o+='<'+(mv?'button class="cb-prow cb-tap" data-a="mov" data-x="'+cbH(x.mov)+'"':'div class="cb-prow"')+'><span class="t">💸 '+cbH(cbNom(x.p))+'<small>'+(x.f?fechaCorta(x.f):'')+(mv?' · '+cbH(mv.m.cuenta===CTA_DEB?mv.m.cat:mv.m.cuenta):'')+(x.demas?' · incluye '+pesos(x.demas)+' de más':'')+'</small></span><span class="cb-num">'+pesos(x.m)+'</span>'+(mv?'<span class="cb-go">›</span></button>':'</div>'); });
+    o+='</div>'; }
   if(c) o+='<div class="cb-mut" style="margin-top:8px">Todas las partes van en '+cbH(b.m.cuenta)+'. Cuando te paguen, ese dinero se anota aparte en la cuenta donde llegue.</div>';
   o+='<details class="fmd"><summary>Más detalles</summary><dl><dt>Texto del banco</dt><dd'+(b.m.desc?'':' class="vac"')+'>'+cbH(b.m.desc?ocTxt(b.m.desc):'—')+'</dd><dt>ID</dt><dd>'+cbH(cbBase(b.m.id))+'</dd></dl></details>';
   if(!aj) o+='<div class="pie2">'+((b.m.moneda||'CLP')!=='CLP'?'Las compras en otra moneda no se ajustan desde la app.':L.some(cpDeb)&&!c?'Tiene una parte en «Me deben» sin cobro: ajústala parte por parte (toca cada una).':'Esta compra no se puede ajustar aquí.')+'</div>';

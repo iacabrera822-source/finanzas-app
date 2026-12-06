@@ -42,6 +42,8 @@ function movimientos() {
   mov(3, 'Me deben', 'Linea de crédito BCI', 'Viaje playa', 'Pago de Amigo Uno · Viaje playa', 30000, 'Dinero gastado', { id: 'fc2' });
   mov(1, 'Linea de crédito BCI', '', '', 'Transferencia de AMIGA DOS PRUEBA', 30000, 'Ingreso', { id: 'fc3', estado: 'Pendiente' });
   mov(2, 'Lider BCI', 'Comida', 'Restaurant', 'Pizza con amigos', 24000, 'Gasto', { id: 'fc4' });
+  /* Un pago que llegó como «reembolso» (gasto negativo) y quedó confirmado: igual se reconoce (grupo 6) */
+  mov(2, 'Linea de crédito BCI', 'Deporte', '', 'Transferencia de Amiga Dos — reembolso deporte', -50000, 'Gasto', { id: 'fc5', desc: 'Transferencia recibida de Amiga Dos Prueba' });
   /* Una compra dividida en 3 categorías (mismo ID base): se ve como una sola fila de $57.630 */
   mov(4, 'Lider BCI', 'Hogar', 'Cocina', 'Licuadora (1/3 de $57.630)', 30000, 'Gasto', { id: 'fd1', desc: 'COMPRA TIENDA DE PRUEBA' });
   mov(4, 'Lider BCI', 'Hogar', 'Cocina', 'Sartén (2/3 de $57.630)', 17630, 'Gasto', { id: 'fd1-2', desc: 'COMPRA TIENDA DE PRUEBA' });

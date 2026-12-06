@@ -25,6 +25,7 @@ function ficha(o){
   if(!tr) par(dl,'Cuenta',m.cuenta);
   if(m.desc && sinT(m.desc).trim()!==sinT(m.nota).trim()) par(dl,'Descripción del banco',ocTxt(m.desc));
   var cu=cuotaDe(m.nota), dv=divDe(m.nota); if(cu) par(dl,'Cuotas',cu); if(dv) par(dl,'División',dv);
+  if(cbSoloApp(o)) par(dl,'Cartola','Solo en la app · no sale en la cartola');
   if(ext){
     var imp=Math.abs(m.importe||0);
     if(!m.importe) par(dl,'Tipo de cambio','Sin monto en '+m.moneda);
@@ -51,7 +52,9 @@ function ficha(o){
   if(G){ var bg=el('button','btn fanc','🧾 Parte de una compra de '+pesos(Math.abs(cpTotal(G)))+' · ver la compra'); bg.addEventListener('click',function(){ shCompra(G); }); box.appendChild(bg); }
   /* Me deben, por cobro: «Pagué por otros» y «Dividir» abren el mismo panel de partes (partes.js) */
   if(cbPuedeCobro(o) && !cbM().cobros.some(function(c){ return cbBase(c.mov)===cbBase(m.id); })){ var bo=el('button','btn fanc','🤝 Pagué por otros'); bo.addEventListener('click',function(){ nuevoCobro(o); }); box.appendChild(bo); }
-  if(m.tipoRaw==='I' && m.id && o.monto>0 && !cbM().usados[m.id] && cbAbiertas().length){ var bp=el('button','btn fanc','🤝 Es pago de un cobro'); bp.addEventListener('click',function(){ shCbElegir(m.id); }); box.appendChild(bp); }
+  /* Pago de un cobro: «Paga parte de…» lleva a la compra; un ingreso o reembolso que aún no lo es: «Es pago de un cobro» (un solo panel) */
+  cbPagaParte(o).forEach(function(x){ var b=el('button','btn fanc',x.t+' ›'); b.addEventListener('click',x.ir); box.appendChild(b); });
+  if(cbPuedePago(o) && cbAbiertas().length){ var bp=el('button','btn fanc','🤝 Es pago de un cobro'); bp.addEventListener('click',function(){ cbPagoAbrir({o:o}); }); box.appendChild(bp); }
   /* Dividir: solo gastos o ingresos en pesos con monto; si no se puede, se dice por qué. Si ya es parte de una compra: sus partes */
   var div=G?function(){ shCompra(G); }:(m.tipoRaw!=='T' && !ext && m.clp>0)?function(){ abrirPartes({o:o, puerta:'cats'}); }:null;
   if(!div) box.appendChild(el('div','pie2',m.tipoRaw==='T'?'Los traspasos no se dividen.':ext?'Los movimientos en otra moneda no se dividen.':m.clp<0?'Un reembolso no se divide.':'Un movimiento sin monto no se divide.'));

@@ -173,6 +173,9 @@ function tocable(r,o,fn){
 function etiquetas(s,o){
   if(o.pendEst||o.rev) s.appendChild(el('span','chip rev','Por revisar'));
   if(sinPesos(o)) s.appendChild(el('span','chip rev','Sin pesos')); else if(sinMonto(o)) s.appendChild(el('span','chip rev','Sin monto'));
+  /* Pagos de cobros (cobros.js): lo que trajo de más y lo que vive solo en «Me deben» */
+  var dm=cbDemas(o); if(dm>0) s.appendChild(el('span','chip','incluye '+pesos(dm)+' de más'));
+  if(cbSoloApp(o)) s.appendChild(el('span','chip','solo en la app'));
 }
 function catSub(o){ return o.cat+(o.sub?' · '+o.sub:''); }
 /* titulo(o): qué es, sin la nota (confirmaciones, avisos, Pendientes). En las filas y la ficha manda la nota: tituloNota(o). */
@@ -180,6 +183,7 @@ function titulo(o){ return o.tipo==='T'?('Traspaso: '+o.origen+' → '+o.destino
 function tituloNota(o){ return o.nota?ocTxt(o.nota):(o.tipo==='T'?'Traspaso':catSub(o)); }
 /* 2.ª línea: traspasos «Origen → Destino»; el resto Categoría · Sub (si el título ya es la nota) y, en Inversiones, de qué cuenta */
 function lineaSub(o){
+  var lp=cbLineaPago(o); if(lp) return lp;   /* pago de un cobro: «💸 Kine diciembre · Benjamín» */
   if(o.tipo==='T') return o.origen+' → '+o.destino;
   var p=[]; if(o.nota) p.push(catSub(o)); if(o.via) p.push(o.via); return p.join(' · ');
 }

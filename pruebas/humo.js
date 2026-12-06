@@ -118,7 +118,9 @@ function servidor() {
   if (await clicPrimera('#cbHost [data-a="inbox"]')) { await anotar('pagos-por-confirmar', '#vpen'); await page.click('#vBtn'); }
   if (await clicPrimera('#cbHost .cb-card[data-a="det"]')) {
     await anotar('cobro-detalle', '#vpen');
-    if (await clicPrimera('#cbHost [data-a="pagar"]')) { await anotar('cobro-pagar', '#fondo'); await cerrarFicha(); }
+    if (await clicPrimera('#cbHost [data-a="pagar"]')) { await anotar('cobro-pagar', '#fondo');
+      if (await clicPrimera('#fondo [data-a="pgMas"]')) await anotar('cobro-pagar-repartir', '#fondo');
+      await cerrarFicha(); }
     if (await clicPrimera('#cbHost .cb-pt')) { await anotar('cobro-persona', '#fondo'); await cerrarFicha(); }
     if (await clicPrimera('#cbHost [data-a="cpAjC"]')) { await anotar('cobro-ajustar-partes', '#fondo'); await cerrarFicha(); }
     await page.click('#vBtn');

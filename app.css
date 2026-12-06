@@ -350,6 +350,10 @@ a.btn.pri{color:var(--on-accent)}
 .cb-fld>span{font-size:13px;color:var(--muted)}
 .cb-fld input,.cb-fld select,.cb-inl input{width:100%;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .cb-inl{display:flex;gap:8px;align-items:center}
+/* Registrar pago (grupo 6): monto de cada parte al repartir */
+.cb-pgin{flex:none;width:110px;font-size:16px;padding:7px 9px;text-align:right;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.cb-pgas .cb-num small{display:block;font-size:11px;color:var(--muted);text-align:right}
+.cb-pgpick .cb-sec:first-child{margin-top:0}
 .cb-inl input{flex:1;min-width:0;width:auto}
 .cb-chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0;cursor:pointer}
 .cb-acl{display:flex;flex-direction:column;gap:4px;margin-top:6px}
