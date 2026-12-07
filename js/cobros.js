@@ -28,7 +28,7 @@ function cbModelo(){
       modo:/^sin pago/i.test(nt)?'sinpago':/por llegar/i.test(nt)?'espera':'', refl:/rebaja/i.test(nt)?'G':'I'}; M.cobros.push(c); M.porId[c.id]=c; }
     else if(r.Tipo==='persona'){ var p={id:r.ID, n:r.Persona, ap:r.Apodo, al:r.Alias?r.Alias.split(' | ').filter(Boolean):[], tel:r['Teléfono'], row:r}; M.pers.push(p); M.persN[cbNorm(p.n)]=p; }
     else if(r.Tipo==='ignorar') M.ign[r.Mov]=1;
-    else if(r.Tipo==='ajuste' && r.ID==='tope'){ M.tope=num(r.Monto)||1000; M.topeFila=r; }
+    else if(r.Tipo==='ajuste' && r.ID==='tope'){ var tp=num(r.Monto); M.tope=tp==null?1000:tp; M.topeFila=r;   /* 0 = «nunca» se asume sola una diferencia */ }
   });
   F.forEach(function(r){ if(r.Tipo!=='parte') return; var c=M.porId[r.Cobro]; if(!c) return;
     var p={id:r.ID, c:c, n:r.Persona, toca:num(r.Monto)||0, pag:[], asu:[], row:r}; c.g.push(p); M.partes[p.id]=p; });
