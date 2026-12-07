@@ -21,7 +21,7 @@ function ficha(o){
   /* Datos útiles */
   function par(dl,k,v){ dl.appendChild(el('dt',null,k)); dl.appendChild(el('dd',v===''?'vac':null,v===''?'—':v)); }
   var dl=el('dl'), dt=new Date(o.fecha+'T12:00:00');
-  par(dl,'Fecha',DIAS[dt.getDay()]+' '+dt.getDate()+' de '+MESES[dt.getMonth()]+' de '+dt.getFullYear());
+  par(dl,'Fecha',DIAS[dt.getDay()].replace(/^./,function(c){ return c.toUpperCase(); })+' '+dt.getDate()+' de '+MESES[dt.getMonth()].toLowerCase()+' de '+dt.getFullYear()+(m.hora?', '+m.hora:''));   /* hora: la del aviso del banco (PanelWeb manda «horas») */
   if(!tr) par(dl,'Cuenta',m.cuenta);
   fichaMesCont(dl,o);   /* «Cuenta en [nov] [dic] [ene]»: mes contable para Estadísticas y Plan (mes-contable.js) */
   if(m.desc && sinT(m.desc).trim()!==sinT(m.nota).trim()) par(dl,'Descripción del banco',ocTxt(m.desc));

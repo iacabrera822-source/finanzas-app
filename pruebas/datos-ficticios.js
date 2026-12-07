@@ -122,7 +122,9 @@ function responder(peticion) {
   if (w.tool !== 'get_values') return { escritura: true, payload: {} };
   var rango = (w.input && w.input.range) || '', v = valores(rango);
   if (!v) return { error: 'hoja', mensaje: 'Hoja desconocida: ' + rango.split('!')[0] };
-  return { payload: { values: v, firma: firma(v) } };
+  var out = { values: v, firma: firma(v) };
+  if (/^Movimientos/.test(rango)) out.horas = { 1: '13:23', 2: '09:05' };   /* hora del aviso (PanelWeb manda «horas» aparte) */
+  return { payload: out };
 }
 function valores(rango) { var hoja = String(rango).split('!')[0]; return hoja === 'Movimientos' ? movimientos() : aux(hoja); }
 function firma(v) { var s = JSON.stringify(v), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
