@@ -1,10 +1,17 @@
 /* Barra de estado, lectura de la planilla por el endpoint de Apps Script con token, y pedir el token. */
 /* ---------- Estado de la conexión ---------- */
-/* clase: 'on' | 'warn' | 'err' | ''. En advertencia o error el texto se muestra completo, en varias líneas (app.css). */
+/* clase: 'on' | 'sync' (actualizando: el punto late) | 'warn' | 'err' | ''. El estado es solo el punto del encabezado (Ignacio, 7-dic-2026):
+   tocarlo abre el globo con el mensaje y el botón. La línea amarilla aparece sola solo si es grave: un error, sin internet,
+   sin datos todavía, o más de ~2 min sin poder actualizar (ULT_OK). Un tropiezo suelto solo pone el punto amarillo y se reintenta solo. */
+var ULT_OK=0, GLOBO=false;
 function estado(clase,msg,boton){
-  $('eDot').className='dot'+(clase?' '+clase:''); $('eMsg').textContent=msg; $('estado').className='estado'+(clase?' '+clase:'');
-  var b=$('eBtn'); if(boton){ b.hidden=false; b.textContent=boton.t; b.onclick=boton.f; } else b.hidden=true;
+  $('eDot').className='dot'+(clase?' '+clase:''); $('eMsg').textContent=msg;
+  var b=$('eBtn'); if(boton){ b.hidden=false; b.textContent=boton.t; b.onclick=function(){ globo(false); boton.f(); }; } else b.hidden=true;
+  var grave=clase==='err' || (clase==='warn' && (navigator.onLine===false || !listo || Date.now()-ULT_OK>120000));
+  var e=$('estado'); e.className='estado'+(clase?' '+clase:'')+(grave?' linea':GLOBO?' globo':'');
+  $('eDotB').setAttribute('aria-label','Estado: '+msg);
 }
+function globo(on){ GLOBO=on; $('eDotB').setAttribute('aria-expanded',on); var e=$('estado'); if(!e.classList.contains('linea')) e.classList.toggle('globo',on); }
 var BTN_ACT={t:'Actualizar',f:actualizar}, BTN_REI={t:'Reintentar',f:actualizar}, ULT_LECTURA=0;
 var ERR_LEER='No pude leer la planilla. Toca Reintentar; si sigue, avísame.', SIN_RED='Sin conexión. Muestro lo último que cargué.';
 
@@ -21,7 +28,7 @@ function recibir(res,deCache){
   for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m){ if(hs[j]) m.hora=hs[j]; movs.push(m); } else malas++; }
   cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
   if(deCache){ estado('on','Guardado en el teléfono ('+hora(deCache)+') · revisando cambios…',BTN_ACT); return; }
-  ULT_LECTURA=Date.now(); anotarFirma(INPUT.range,res);
+  ULT_LECTURA=ULT_OK=Date.now(); anotarFirma(INPUT.range,res);
   estado('on','Actualizado '+hora(ULT_LECTURA)+' · '+movs.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);
 }
 
@@ -37,7 +44,7 @@ function fallo(err){
 
 function actualizar(){
   if(!PEDIR){ location.reload(); return; }
-  estado('warn','Actualizando…',null);
+  estado('sync','Actualizando…',null);
   releer(INPUT.range);
 }
 
@@ -53,9 +60,11 @@ function sondear(forzar){
   if(!forzar && Date.now()-Math.max(ULT_SONDEO,ULT_LECTURA)<SONDEO_MS-2000) return;
   SONDEANDO=true; ULT_SONDEO=Date.now();
   PEDIR('firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:rangosVigilados()}).then(function(r){
-    SONDEANDO=false; var f=(r&&r.payload&&r.payload.firmas)||{};
-    Object.keys(f).forEach(function(rg){ if(!f[rg]) return; if(!FIRMA[rg]){ FIRMA[rg]=f[rg]; return; } if(f[rg]!==FIRMA[rg]) releer(rg); });
-  },function(){ SONDEANDO=false; });   /* sin red o servidor antiguo: sigue con lo que tiene */
+    SONDEANDO=false; var f=(r&&r.payload&&r.payload.firmas)||{}, nada=true; ULT_OK=Date.now();
+    Object.keys(f).forEach(function(rg){ if(!f[rg]) return; if(!FIRMA[rg]){ FIRMA[rg]=f[rg]; return; } if(f[rg]!==FIRMA[rg]){ nada=false; releer(rg); } });
+    if(nada && $('eDot').classList.contains('warn')) estado('on','Al día '+hora(ULT_OK)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);   /* se recuperó solo */
+  },function(){ SONDEANDO=false;   /* sin red o Google lento: sigue con lo que tiene; el punto se pone amarillo y la línea solo si ya van ~2 min */
+    if(!$('eDot').classList.contains('err')) estado('warn',navigator.onLine===false?SIN_RED:'No pude revisar si hay cambios (desde las '+hora(ULT_OK||ULT_LECTURA)+'). Lo reintento solo.',BTN_REI); });
 }
 /* ---------- Leer hojas: una sola puerta ----------
    leerRango pide un rango; releer lo pide y lo deja puesto («Movimientos» pasa por recibir; las demás hojas por ponerLeida).
@@ -149,7 +158,7 @@ function desdeLocal(C){
 function sincronizar(C){
   var R=rangosVigilados(), mov=false; SONDEANDO=true; ULT_SONDEO=Date.now();
   function leer(rg){ if(rg===INPUT.range) mov=true; releer(rg); }
-  function fin(){ SONDEANDO=false; if(!mov){ ULT_LECTURA=Date.now(); estado('on','Al día '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT); } }   /* si se relee Movimientos, recibir() pone «Actualizado» */
+  function fin(){ SONDEANDO=false; if(!mov){ ULT_LECTURA=ULT_OK=Date.now(); estado('on','Al día '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT); } }   /* si se relee Movimientos, recibir() pone «Actualizado» */
   PEDIR('firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:R}).then(function(r){
     var f=(r&&r.payload&&r.payload.firmas)||{};
     R.forEach(function(rg){ if(!C[rg] || !f[rg] || f[rg]!==C[rg].p.firma) leer(rg); });

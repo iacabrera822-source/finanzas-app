@@ -96,6 +96,10 @@ function aux(hoja) {
       ['ID', 'Nombre', 'Objetivo', 'Fecha objetivo', 'Aporte mensual', 'Acumulado inicial', 'Buscar', 'Activa'],
       ['m1', 'Ahorro general', '3000000', '31/12/2027', '100000', '500000', '', 'Sí'],
       ['m2', 'Viaje', '1500000', '30/06/2027', '50000', '0', 'viaje', 'Sí']];
+    /* «Categorías» (categorias.js): orden fijo (Transporte antes que Comida), subcategorías ordenadas y una archivada */
+    case 'Categorías': return [['ID', 'Tipo', 'Categoría', 'Subcategoría', 'Orden', 'Estado'],
+      ['ct1', 'Gasto', 'Transporte', '', '1', ''], ['ct2', 'Gasto', 'Comida', '', '2', ''], ['ct3', 'Gasto', 'Deporte', '', '3', 'archivada'],
+      ['ct4', 'Gasto', 'Comida', 'Supermercado', '1', ''], ['ct5', 'Gasto', 'Comida', 'Restaurant', '2', '']];
     case 'Cobros': var f5 = dd(haceDias(5)), f3 = dd(haceDias(3)); return [
       ['ID', 'Tipo', 'Cobro', 'Parte', 'Persona', 'Monto', 'Fecha', 'Mov', 'Categoría', 'Apodo', 'Alias', 'Teléfono', 'Nota'],
       ['c1', 'cobro', 'Viaje playa', '', '', '120000', f5, 'fc1', 'Viajes', '', '', '', ''],

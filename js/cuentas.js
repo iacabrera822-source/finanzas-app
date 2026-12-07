@@ -160,7 +160,7 @@ function dCueDet(){
   cab.appendChild(seg); host.appendChild(cab);
 
   if(archivada(acc)) host.appendChild(el('div','note','Cuenta archivada: no aparece en Cuentas ni al elegir cuenta. Para desarchivarla, toca ✏️.'));
-  if(tarj && !D) host.appendChild(el('div','note','Sin día de facturación: agrupo por mes calendario. Ponlo con ✏️.'));
+  if(tarj && !D) avisoTop('Sin día de facturación','Agrupo por mes calendario en vez de por período de la tarjeta.',infoCta(acc).fila?{t:'Ponerlo',fn:function(){ fichaCuenta(infoCta(acc)); }}:null);   /* ⚠ del encabezado */
 
   function sumar(l){ var e=0,s=0,p=0; l.forEach(function(x){ if(x.v==null){p++;return;} if(x.v>=0) e+=x.v; else s+=-x.v; }); return {e:e,s:s,p:p}; }
   function tiles(t){
@@ -168,7 +168,7 @@ function dCueDet(){
     [[tarj?'Pagos':'Entradas',t.e,'i','+'],[tarj?'Cargos':'Salidas',t.s,'g','−'],['Neto',t.e-t.s,'','']].forEach(function(x){
       var sp=el('span'); sp.appendChild(el('small',null,x[0])); sp.appendChild(el('b',x[1]?x[2]:'',(x[3]&&x[1]?x[3]:'')+enMon(x[1],mon))); box.appendChild(sp); });
     host.appendChild(box);
-    if(t.p) host.appendChild(el('div','note',t.p+' movimiento'+(t.p>1?'s':'')+' en otra moneda sin convertir; no suman a estos totales.'));
+    if(t.p) avisoTop(t.p+' movimiento'+(t.p>1?'s':'')+' en otra moneda sin convertir','No suman a estos totales.');
   }
 
   if(CU.modo==='m'){

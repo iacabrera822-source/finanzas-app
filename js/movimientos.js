@@ -12,8 +12,8 @@ function dDetalle(){
   var filas=base.filter(pasa);
   /* Totales y aviso sin el filtro de tipo ni el del aviso: tocar «Gastos» no deja «Ingresos $0».
      Ingresos y gastos del mes van por mes contable (o.mc, igual que Estadísticas y Plan); la lista, en su fecha real. */
-  var t=totales(filas), mcIn=0, mcFuera=0;
-  if(!glob){ var tm=totales(ALL.filter(function(o){ if(o.mc!==clave && o.k!==clave) return false; if(!pasa(o)) return false; if(o.mc!==o.k && !o.pend){ if(o.mc===clave) mcIn++; else mcFuera++; } return o.mc===clave; })); t.I=tm.I; t.G=tm.G; }
+  var t=totales(filas), mcIn=[], mcFuera=[];
+  if(!glob){ var tm=totales(ALL.filter(function(o){ if(o.mc!==clave && o.k!==clave) return false; if(!pasa(o)) return false; if(o.mc!==o.k && !o.pend){ if(o.mc===clave) mcIn.push(o); else mcFuera.push(o); } return o.mc===clave; })); t.I=tm.I; t.G=tm.G; }
   if(!t.sm && !t.sp) filtroAv=false;
   filas=filas.filter(function(o){ return (tipoDet==='todo' || o.tipo===tipoDet) && (!filtroAv || o.pend); });
   var R=$('resumen'); R.innerHTML='';
@@ -22,22 +22,27 @@ function dDetalle(){
     b.setAttribute('aria-label',(on?'Quitar el filtro de ':'Ver solo ')+x[1].toLowerCase()+': '+pesos(x[2]));
     b.appendChild(el('span','k',x[1]+(on?' ✕':''))); b.appendChild(el('span','v '+x[3],pesos(x[2])));
     b.addEventListener('click',function(){ tipoDet=on?'todo':x[0]; dibujar(); }); R.appendChild(b); });
-  var bl=el('div','tt bal'); bl.appendChild(el('span','k',glob?'Resultados':'Balance'));
+  var bl=el(glob?'div':'button','tt bal'), bk=el('span','k',glob?'Resultados':'Balance'); bl.appendChild(bk);
+  if(!glob) bk.appendChild(el('span','inf',' ⓘ'));   /* se puede tocar: explica el balance y el mes contable (Ignacio, 7-dic-2026) */
   bl.appendChild(el('span','v',glob?filas.length.toLocaleString('es-CL')+' mov.':pesos(t.I-t.G))); R.appendChild(bl);
+  if(!glob){ bl.type='button'; bl.setAttribute('aria-label','Balance: '+pesos(t.I-t.G)+'. Toca para ver cómo se calcula'); bl.addEventListener('click',function(){ abrirBalance(t,mcIn,mcFuera); }); }
+  /* Sin monto / sin pesos: van al ⚠ del encabezado (avisoTop, dibujo.js); con el filtro puesto, una franja para quitarlo */
   var A=$('avisos'); A.innerHTML='';
   if(t.sm||t.sp){
+    var verlos={t:'Ver solo esos', fn:function(){ filtroAv=true; dibujar(); }};
+    if(t.sm) avisoTop(t.sm+(t.sm>1?' movimientos':' movimiento')+' sin monto','Le falta el monto: no suma a ningún total.',verlos);
+    if(t.sp) avisoTop(t.sp+' en otra moneda sin pesos','Tiene el monto en otra moneda pero falta cuánto fue en pesos.',verlos);
+  }
+  if(filtroAv){
     var p=[]; if(t.sm) p.push(t.sm+' sin monto'); if(t.sp) p.push(t.sp+' en otra moneda sin pesos');
-    var ba=el('button','avl'+(filtroAv?' on':''),(filtroAv?'Solo: ':'⚠ ')+p.join(' · ')+(filtroAv?' ✕':' ›')); ba.type='button'; ba.setAttribute('aria-pressed',filtroAv);
-    ba.title='No suman a los totales. Toca para '+(filtroAv?'ver todos los movimientos':'ver solo esos');
-    ba.addEventListener('click',function(){ filtroAv=!filtroAv; dibujar(); }); A.appendChild(ba);
+    var ba=el('button','avl on','Solo: '+p.join(' · ')+' ✕'); ba.type='button'; ba.setAttribute('aria-pressed','true');
+    ba.title='Toca para ver todos los movimientos'; ba.addEventListener('click',function(){ filtroAv=false; dibujar(); }); A.appendChild(ba);
   }
   if(filActivo()){
     var fc=el('div','filchip'), fb=el('button','avl on','Filtro: '+filTexto()); fb.type='button'; fb.addEventListener('click',filAbrir);
     var fx=el('button','avl on','✕'); fx.type='button'; fx.setAttribute('aria-label','Quitar el filtro'); fx.addEventListener('click',function(){ filLimpiar(); dibujar(); });
     fc.appendChild(fb); fc.appendChild(fx); A.appendChild(fc);
   }
-  if(mcIn||mcFuera) A.appendChild(el('div','note','Totales por mes contable'+(mcIn?': suman '+mcIn+' de otro mes':'')+(mcFuera?(mcIn?' y':':')+' no suman '+mcFuera+' que cuentan en otro':'')+'.'));
-  if(A.dataset.extra) A.appendChild(el('div','note',A.dataset.extra));
   var sc=$('schart'); sc.innerHTML='';
   if(glob && filas.length){
     var tipoG=t.G>=t.I?'G':'I';
@@ -272,3 +277,15 @@ function svgLinea(pts,color,prom,onSel,ref){  /* ref: {v, t} línea de referenci
   return svg;
 }
 function niceStep(x){ if(x<=0) return 1; var e=Math.pow(10,Math.floor(Math.log10(x))), f=x/e; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
+/* Tocar «Balance» (Ignacio, 7-dic-2026): cómo se calcula y qué es el mes contable, con los movimientos que este mes suma de otro
+   mes o que cuentan en otro. Reemplaza la franja amarilla «Totales por mes contable…» de arriba de la lista. */
+function abrirBalance(t,mcIn,mcFuera){
+  var box=hojaBase('Balance de '+nombre(clave),'Ingresos − Gastos del mes contable');
+  box.appendChild(el('p','balcuenta',pesos(t.I)+' − '+pesos(t.G)+' = '+pesos(t.I-t.G)));
+  box.appendChild(el('p','mcp','Mes contable: algunos movimientos cuentan en otro mes que el de su fecha (por ejemplo, el sueldo que llega a fin de mes cuenta en el siguiente), según tus reglas o lo que elegiste en su ficha («Cuenta en»). Así los totales muestran con qué plata viviste cada mes. En la lista se siguen viendo en su fecha real.'));
+  function lista(tit,l){ if(!l.length) return; box.appendChild(el('div','balsec',tit)); var c=el('div','lcard'); l.forEach(function(o){ c.appendChild(fila(o,{fecha:true, mc:true})); }); box.appendChild(c); }
+  lista('Suma '+mcIn.length+' de otro mes',mcIn);
+  lista('No suma '+mcFuera.length+' que cuenta'+(mcFuera.length>1?'n':'')+' en otro mes',mcFuera);
+  if(!mcIn.length && !mcFuera.length) box.appendChild(el('p','mcp','Este mes no hay movimientos que cuenten en otro mes.'));
+  botones(box,[[reglasMes().length?'Ver las reglas de mes contable':'Crear una regla de mes contable',function(){ if(reglasMes().length) abrirReglasMes(); else abrirReglaMes(null); }]]).style.marginTop='12px';
+}

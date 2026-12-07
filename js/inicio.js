@@ -33,9 +33,12 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 setInterval(sondear,5000);
 window.addEventListener('online',function(){ if(PEDIR) actualizar(); });
 window.addEventListener('offline',function(){ if(listo) estado('warn',SIN_RED,BTN_REI); });
-$('eMsg').addEventListener('click',function(){ $('estado').classList.toggle('abierto'); });   /* tocar el mensaje lo muestra completo */
+$('eDotB').addEventListener('click',function(e){ e.stopPropagation(); globo(!GLOBO); });   /* el punto de estado: abre o cierra el globo con el detalle y «Actualizar» */
+document.addEventListener('click',function(e){ if(GLOBO && !$('estado').contains(e.target)) globo(false); });
+$('bAv').addEventListener('click',abrirAvisos);
 
 /* Arranque */
+znIniciar();   /* zona de ingreso fija abajo: teclado de montos y grillas en vez del teclado y las listas del sistema (zona.js) */
 document.documentElement.classList.add('app');
 if('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function(){});
-var tk=leerToken(); if(tk){ estado('warn','Conectando con tu planilla…',null); iniciar(enchufeToken(tk)); } else { estado('','Falta conectar con tu planilla.',null); pedirToken(); }
+var tk=leerToken(); if(tk){ estado('sync','Conectando con tu planilla…',null); iniciar(enchufeToken(tk)); } else { estado('','Falta conectar con tu planilla.',null); pedirToken(); }

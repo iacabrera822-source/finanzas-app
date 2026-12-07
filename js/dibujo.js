@@ -42,26 +42,54 @@ function pintarRango(){
 
 /* ---------- Dibujo general ---------- */
 function ajustarClave(){ var ks=claves(); if(ks.indexOf(clave)<0) clave=ks.filter(function(k){return k<=KHOY;})[0]||ks[0]; }
-/* Flechas de mes con el nombre del mes al que llevan («‹ oct» / «dic ›»): no se confunden con «‹ Volver» */
 function etqMes(k,ref){ return MESC[+k.slice(5,7)-1]+(ref && k.slice(0,4)!==ref.slice(0,4)?' ’'+k.slice(2,4):''); }   /* «ene ’27»: no se lee como fecha */
-function flechasMes(a,b){ $('prev').textContent='‹'+(a?' '+a:''); $('next').textContent=(b?b+' ':'')+'›'; $('prev').setAttribute('aria-label','Anterior'+(a?': '+a:'')); $('next').setAttribute('aria-label','Siguiente'+(b?': '+b:'')); }
+/* Flechas simples pegadas al mes («‹ oct 2026 ›», Ignacio 7-dic-2026): la etiqueta para lectores dice a qué período llevan */
+function flechasMes(a,b){ $('prev').setAttribute('aria-label','Anterior'+(a?': '+a:'')); $('next').setAttribute('aria-label','Siguiente'+(b?': '+b:'')); }
 /* ---------- La barra de mes: una sola, en el encabezado (regla 6 del plan UX) ----------
    Cada vista con período la pide al dibujarse con barraMes({t, sub, cap, a, b, pv, nx, mover}): t título; sub línea chica bajo
    él; cap: título con mayúscula inicial (nombre de mes); a/b: a qué período llevan las flechas; pv/nx: si hay anterior/siguiente;
    mover(d): pasa al anterior (-1) o al siguiente (1). fijo:true = sin flechas ni deslizar. La usan Movimientos, Estadísticas,
-   Plan y el detalle de cuenta (mensual, anual y ciclo de tarjeta). Se cambia con las flechas o deslizando (navegacion.js). */
+   Plan y el detalle de cuenta (mensual, anual y ciclo de tarjeta). Se cambia con las flechas o deslizando (navegacion.js).
+   Va en la misma fila que el punto de estado, los íconos, el ⚠ y el ojo: un mes se muestra corto, «oct 2026». */
 var BM=null;
 function barraMes(op){ BM=op; }
 function pintarBarraMes(){
-  $('navbar').hidden=!BM; if(!BM) return;
-  var t=$('titulo'); t.textContent=BM.t; t.className=BM.cap?'cap':'';
+  var nb=$('navbar'), t=$('titulo'); nb.classList.toggle('sinmes',!BM); t.removeAttribute('aria-label');
+  if(!BM){ t.textContent=NOMV[vista]; t.className=''; $('tSub').hidden=true; return; }   /* sin período: el nombre de la pestaña */
+  var m=/^(\S+) (\d{4})$/.exec(BM.t), i=m?MESES.indexOf(m[1]):-1;
+  t.textContent=i>=0?MESC[i]+' '+m[2]:BM.t; t.className=i>=0?'':(BM.cap?'cap':'');
+  if(i>=0) t.setAttribute('aria-label',BM.t);
   $('tSub').textContent=BM.sub||''; $('tSub').hidden=!BM.sub;
   $('prev').style.visibility=$('next').style.visibility=BM.fijo?'hidden':'';
   $('prev').disabled=!BM.pv; $('next').disabled=!BM.nx;
   flechasMes(BM.pv?BM.a:'',BM.nx?BM.b:'');
-  /* si no cabe (p. ej. Movimientos con 🔍, filtro y 📅): «Diciembre 2026» → «Dic 2026» */
-  t.removeAttribute('aria-label');
-  if(t.scrollWidth>t.clientWidth+1){ var c=BM.t.replace(/^(\S{3})\S+ (\d{4})$/,'$1 $2'); if(c!==BM.t){ t.textContent=c; t.setAttribute('aria-label',BM.t); } }
+}
+/* El punto de estado, el ⚠ y el ojo van en la fila del mes; en una sub-pantalla sin período (p. ej. Pendientes › Me deben),
+   en la barra «‹ Volver», para no gastar una fila solo en ellos. */
+function pintarCabecera(){
+  var vb=$('vbar'), nb=$('navbar'), enV=!BM && !vb.hidden, dst=enV?vb:nb;
+  nb.hidden=enV;
+  if($('eDotB').parentNode!==dst) dst.insertBefore($('eDotB'),dst.firstChild);
+  if($('hDer').parentNode!==dst) dst.appendChild($('hDer'));
+  pintarAvisos();
+}
+/* ---------- Avisos (⚠ del encabezado) ----------
+   Lo que antes eran franjas amarillas arriba de la lista: cada vista los anota al dibujarse con avisoTop(t, p, acc) y el ⚠ con
+   número aparece solo si hay alguno; tocarlo abre un panel con cada aviso y su acción. */
+var AVISOS=[];
+function avisoTop(t,p,acc){ AVISOS.push({t:t, p:p||'', acc:acc||null}); }
+function pintarAvisos(){
+  var b=$('bAv'), n=AVISOS.length; b.hidden=!n; $('avNum').textContent=n;
+  b.setAttribute('aria-label',n?(n===1?'1 aviso':n+' avisos'):'Avisos');
+}
+function abrirAvisos(){
+  if(!AVISOS.length) return;
+  var box=hojaBase(AVISOS.length===1?'Aviso':'Avisos',vista==='det'?'No suman a los totales hasta que los arregles':'');
+  AVISOS.forEach(function(a){
+    var it=el('div','avitem'); it.appendChild(el('b',null,a.t)); if(a.p) it.appendChild(el('p',null,a.p));
+    if(a.acc){ var bt=el('button','btn',a.acc.t); bt.type='button'; bt.addEventListener('click',function(){ cerrarCapas(); a.acc.fn(); }); it.appendChild(bt); }
+    box.appendChild(it);
+  });
 }
 function mesIr(d){ if(!BM || BM.fijo || !(d<0?BM.pv:BM.nx)) return false; BM.mover(d); diaSel=null; dibujar(); window.scrollTo(0,0); return true; }
 function busquedaGlobal(){ return vista==='det' && $('q').value.trim()!=='' && $('glob').checked; }
@@ -72,7 +100,7 @@ function dibujar(){
   document.querySelectorAll('#bnav button').forEach(function(b){ if(b.dataset.v===vista) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   VISTAS.forEach(function(v){ $('v'+v).hidden=vista!==v; });
   var glob=busquedaGlobal(), det=vista==='det';
-  BM=null;
+  BM=null; AVISOS=[]; if($('avisos').dataset.extra) avisoTop($('avisos').dataset.extra);
   /* 🔍 despliega buscador y filtros; 📅 alterna lista/calendario. Solo en Movimientos. */
   $('filtros').hidden=!det || !buscaAb;
   $('bBus').hidden=!det; $('bCal').hidden=!det || glob; $('bFil').hidden=!det;

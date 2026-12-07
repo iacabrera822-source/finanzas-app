@@ -140,7 +140,10 @@ function confirmarCambio(titulo,lineas,ok,pie,op){
   bn.addEventListener('click',atras);
   bs.addEventListener('click',function(){
     bs.disabled=bn.disabled=true; bs.textContent=op.peligro?'Borrando…':'Guardando…'; er.hidden=true;
-    Promise.resolve().then(ok).then(function(){ cerrarCapas(); if(op.avisa!==false) aviso(op.hecho||('Guardado: '+titulo),true); },function(e){
+    Promise.resolve().then(ok).then(function(){
+      var nc=typeof op.cierra==='function'?op.cierra():op.cierra;   /* op.cierra: cuántas hojas cerrar (o una función que lo dice); por defecto, todas */
+      if(nc){ for(var k=0;k<nc && CAPAS.length;k++) capaCerrar(true); navSync(); } else cerrarCapas();
+      if(op.avisa!==false) aviso(op.hecho||('Guardado: '+titulo),true); if(op.luego) op.luego(); },function(e){
       bs.disabled=bn.disabled=false; bs.textContent='Reintentar';
       er.textContent=(op.peligro?'No se pudo borrar: ':'No se pudo guardar: ')+String(e&&e.message||e); er.hidden=false; });
   });

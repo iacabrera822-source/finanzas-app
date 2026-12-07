@@ -62,7 +62,7 @@ function servidor() {
     vistas[nombre] = await page.evaluate(function (s) {
       var e = document.querySelector(s); var t = document.getElementById('titulo');
       /* el título completo aunque en pantalla se acorte («Dic 2026») por el ancho: no depende de la letra instalada */
-      var conBarra = t && !document.getElementById('navbar').hidden;   /* sin barra de mes (p. ej. Pendientes) el título no se ve */
+      var nb = document.getElementById('navbar'), conBarra = t && !nb.hidden && !nb.classList.contains('sinmes');   /* sin barra de mes (p. ej. Pendientes) el título es solo el nombre de la pestaña */
       return (conBarra ? '[' + (t.getAttribute('aria-label') || t.textContent) + ']\n' : '') + (e ? e.innerText : '(no existe ' + s + ')');
     }, sel);
     await foto(nombre);
@@ -89,6 +89,14 @@ function servidor() {
   /* «Dividir» desde la ficha de un gasto: el mismo panel de partes */
   var gasto = await page.$('#dias .rowc:not(.compra) .amt.g');
   if (gasto) { await gasto.click(); if (await clicPrimera('#fondo .acc button:nth-child(2):not([disabled])')) await anotar('dividir', '#fondo'); await cerrarFicha(); }
+  /* Encabezado en 2 filas: los avisos van en el ⚠ (con «Ver solo esos») y el mes contable se explica al tocar «Balance» */
+  if (!(await page.isVisible('#bAv'))) errores.push('no se ve el ⚠ de avisos en movimientos');
+  else { await page.click('#bAv'); await anotar('avisos', '#fondo'); await page.locator('#fondo button', { hasText: 'Ver solo esos' }).first().click(); await anotar('movimientos-solo-avisos', '#vdet'); await page.click('#avisos .avl.on'); }
+  await page.click('#resumen .tt.bal'); await anotar('balance-mes-contable', '#fondo'); await cerrarFicha();
+  /* El estado es solo el punto: tocarlo abre el globo con el detalle y «Actualizar»; tocar fuera lo cierra */
+  if (await page.isVisible('#estado')) errores.push('el estado se ve sin tocar el punto (debería ser solo el punto verde)');
+  await page.click('#eDotB'); if (!(await page.isVisible('#estado #eBtn'))) errores.push('tocar el punto de estado no muestra «Actualizar»');
+  await page.click('#titulo'); if (await page.isVisible('#estado')) errores.push('el globo de estado no se cierra al tocar fuera');
   await page.click('#prev'); await anotar('movimientos-mes-anterior', '#vdet'); await page.click('#next');
   /* Filtro (embudo): mes, resumen y pestañas Ingresos / Gastos / Cuenta */
   if (await clicPrimera('#bFil')) {
@@ -97,6 +105,39 @@ function servidor() {
     await cerrarFicha();
   }
   await page.click('#fab'); await anotar('nuevo-movimiento', '#fondo'); await cerrarFicha();
+  /* Zona de ingreso fija abajo (zona.js): teclado de montos con calculadora; grilla de categorías con sus subcategorías al lado */
+  await page.click('#fab'); await page.waitForTimeout(200); var monto = '#fondo label.creal.big input';   /* el panel enfoca la Nota a los 50 ms */
+  await page.click(monto);
+  if (!(await page.isVisible('#zona .zkeys'))) errores.push('tocar el monto no abre el teclado propio');
+  else {
+    if ((await page.getAttribute(monto, 'inputmode')) !== 'none') errores.push('el monto sigue abriendo el teclado del celular');
+    var teclas = ['5', '7', '6', '3', '0', '÷', '3']; for (var q = 0; q < teclas.length; q++) await page.click('#zona .zk[data-k="' + teclas[q] + '"]');
+    await foto('zona-teclado'); var vm = await page.inputValue(monto); if (vm !== '19.210') errores.push('la calculadora del monto dio «' + vm + '» en vez de 19.210');
+    await page.click('#zona .zk.ok'); if (await page.isVisible('#zona')) errores.push('«Listo» no cierra el teclado de montos');
+  }
+  await page.locator('#fondo label.creal', { hasText: /^Categoría/ }).first().click();
+  if (!(await page.isVisible('#zona .zdos'))) errores.push('tocar «Categoría» no abre la grilla con subcategorías al lado');
+  else {
+    var izq = await page.$$eval('#zona .zcol:not(.der) .zop', function (L) { return L.map(function (b) { return b.textContent.replace(' ›', ''); }); });
+    if (izq[0] !== 'Transporte' || izq[1] !== 'Comida') errores.push('la grilla no sigue el orden fijo de Categorías (empieza con ' + izq.slice(0, 2).join(', ') + ')');
+    if (izq.indexOf('Deporte') >= 0) errores.push('una categoría archivada aparece en la grilla');
+    await page.locator('#zona .zcol:not(.der) .zop', { hasText: 'Comida' }).first().click();
+    await foto('zona-categorias'); if (!(await page.isVisible('#zona .zcol.der .zop'))) errores.push('al tocar una categoría no aparecen sus subcategorías a la derecha');
+    else {
+      await page.locator('#zona .zcol.der .zop', { hasText: 'Restaurant' }).first().click();
+      var cs = await page.evaluate(function () { var L = document.querySelectorAll('#fondo select'); return [].map.call(L, function (s) { return s.value; }).join('|'); });
+      if (cs.indexOf('Comida|Restaurant') < 0) errores.push('la grilla no dejó elegida Comida › Restaurant (quedó ' + cs + ')');
+      if (await page.isVisible('#zona')) errores.push('elegir la subcategoría no cierra la grilla');
+    }
+  }
+  await cerrarFicha();
+  /* Pantalla Categorías: desde el ✏️ de la grilla; la lista en su orden, archivadas aparte y el detalle con sus subcategorías */
+  await page.click('#fab'); await page.waitForTimeout(200);
+  await page.locator('#fondo label.creal', { hasText: /^Categoría/ }).first().click();
+  await page.click('#zona [aria-label="Editar categorías"]');
+  await anotar('categorias', '#fondo');
+  await page.locator('#fondo .ctt', { hasText: 'Comida' }).first().click(); await anotar('categoria-detalle', '#fondo');
+  await cerrarFicha();
 
   await page.click('#bnav button[data-v="est"]'); await anotar('estadisticas', '#vest');
   if (await clicPrimera('#lista .lrow')) { await anotar('estadisticas-categoria', '#vest'); await page.click('#vBtn'); }
@@ -295,6 +336,17 @@ function servidor() {
   await guardar('regla-de-mes', async function () {
     await p3.click('#fab.on'); await p3.click('#fondo .mcrow'); await p3.locator('#fondo select').last().selectOption('20'); await boton('Guardar').click();
   });
+  /* Categorías: renombrar cambia en un lote la hoja Categorías (con sus subcategorías), sus movimientos (también los antiguos:
+     «recategorizar») y los topes, fijos y cobros que la nombran; ordenar (≡ con flechas) guarda el orden del nivel */
+  await guardar('renombrar-categoria', async function () {
+    await p3.evaluate(function () { abrirCategorias('G'); });
+    await p3.locator('#fondo .cte[aria-label="Renombrar Comida"]').click();
+    await p3.locator('#fondo input[type=text]').last().fill('Comida rica'); await boton('Revisar cambio').click(); await boton('Renombrar').click();
+  });
+  await guardar('ordenar-categorias', async function () {
+    await p3.evaluate(function () { abrirCategorias('G'); });
+    await p3.focus('#fondo .ctmov[aria-label^="Mover Transporte"]'); await p3.keyboard.press('ArrowDown');
+  });
   await browser.close(); srv.close();
   if (GUARDAR) fs.writeFileSync(GUARDAR, JSON.stringify(vistas, null, 1));
   var nVistas = Object.keys(vistas).length, visto = {};
@@ -312,7 +364,7 @@ function servidor() {
     ['cuentas', 'BALANCE', '$6.107.420'],
     ['movimientos', 'Ingresos', '$2.330.000'],          /* sueldo + transferencia de $30.000 + bono del 28-nov que cuenta en diciembre (el adelantado cuenta en enero) */
     ['movimientos', 'Gastos', '$799.110'],              /* 500.000 + 45.990 + 18.500 + 10.000 + 150.000 + 12.990 + 30.000 + 24.000 − 50.000 + 57.630 */
-    ['movimientos', 'Balance', '$1.530.890'],
+    ['movimientos', 'Balance ⓘ', '$1.530.890'],
     ['me-deben', 'Te deben', '$200.000'],
     ['me-deben', 'Viaje playa', '$60.000'],             /* 3 partes de $30.000 de otros, pagó una */
     ['me-deben', 'Amigo Uno', '$90.000'],               /* antiguo: 4 × 30.000 − 30.000 que devolvió */

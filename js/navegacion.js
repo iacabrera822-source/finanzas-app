@@ -139,7 +139,7 @@ function tituloSub(v){
 }
 function pintarVolver(){
   var P=PILA[vista], top=P[P.length-1], vb=$('vbar');
-  if(vista==='det'?!(top && top.salto):(!top && !enSub(vista))){ vb.hidden=true; return; }   /* el 🔍 no lleva «‹ Volver» */
+  if(vista==='det'?!(top && top.salto):(!top && !enSub(vista))){ vb.hidden=true; pintarCabecera(); return; }   /* el 🔍 no lleva «‹ Volver» */
   vb.hidden=false;
   $('vBtn').textContent='‹ '+(top?(top.salto?NOMV[top.salto]:nombreFoto(vista,top.foto)):NOMV[vista]);
   $('vBtn').setAttribute('aria-label','Volver');
@@ -147,6 +147,7 @@ function pintarVolver(){
   $('vDer').innerHTML=(vista==='pen' && CB.tab==='deb' && CBBAR && CBBAR.der)||'';
   if(vista==='cue' && CU.sel && infoCta(CU.sel).fila){    /* ✏️ editar la cuenta abierta (crear = editar: fichaCuenta, cuentas-ficha.js) */
     var ed=el('button','btn','✏️'); ed.type='button'; ed.setAttribute('aria-label','Editar cuenta '+CU.sel); ed.addEventListener('click',function(){ fichaCuenta(infoCta(CU.sel)); }); $('vDer').appendChild(ed); }
+  pintarCabecera();
 }
 
 /* ---------- hojas apiladas ---------- */
