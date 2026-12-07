@@ -3,7 +3,10 @@
 'use strict';
 
 function dd(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
-function haceDias(n) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; }
+/* «Hoy» de la planilla ficticia: la prueba lo fija (fijarHoy) para que los números no cambien de un día a otro */
+var HOY = null;
+function fijarHoy(d) { HOY = d; }
+function haceDias(n) { var d = HOY ? new Date(HOY.getTime()) : new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; }
 function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function mesClave(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
 
@@ -132,4 +135,4 @@ function responder(peticion) {
 function valores(rango) { var hoja = String(rango).split('!')[0]; return hoja === 'Movimientos' ? movimientos() : aux(hoja); }
 function firma(v) { var s = JSON.stringify(v), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
 
-module.exports = { responder: responder };
+module.exports = { responder: responder, fijarHoy: fijarHoy };

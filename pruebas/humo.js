@@ -1,8 +1,12 @@
 /* Prueba de humo: abre la app con una planilla simulada (datos ficticios), recorre todas las
-   pestañas y vistas principales y falla si hay errores de JavaScript.
-   Uso:  node pruebas/humo.js [--guardar archivo.json] [--fotos carpeta]
-   --guardar  escribe el texto visible de cada vista (sirve para comparar antes/después de un cambio)
-   --fotos    guarda una captura por vista (solo cuando haga falta mirarlas) */
+   pestañas y vistas principales y falla si hay errores de JavaScript o si CAMBIA LO QUE SE VE
+   (textos y, sobre todo, números: saldos, totales, cobros) respecto de pruebas/esperado.json.
+   Para que los números no dependan del día, la prueba corre con una fecha fija (FECHA_FIJA).
+   Uso:  node pruebas/humo.js [--actualizar] [--hoy real|AAAA-MM-DD] [--guardar archivo.json] [--fotos carpeta]
+   --actualizar  el cambio en lo que se ve es a propósito: reescribe esperado.json (revisa su diff antes de commitear)
+   --hoy         corre con la fecha de hoy («real») u otra; ahí solo busca errores, no compara con esperado.json
+   --guardar     escribe el texto visible de cada vista en otro archivo
+   --fotos       guarda una captura por vista (solo cuando haga falta mirarlas) */
 'use strict';
 var http = require('http'), fs = require('fs'), path = require('path');
 var { chromium } = require('playwright');
@@ -12,6 +16,12 @@ var RAIZ = path.resolve(__dirname, '..');
 var args = process.argv.slice(2);
 function opcion(n) { var i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; }
 var GUARDAR = opcion('--guardar'), FOTOS = opcion('--fotos');
+var FECHA_FIJA = '2026-12-15', ESPERADO = path.join(__dirname, 'esperado.json');
+var HOY = opcion('--hoy') || FECHA_FIJA, ACTUALIZAR = args.indexOf('--actualizar') >= 0, COMPARAR = HOY === FECHA_FIJA;
+if (HOY !== 'real' && !/^\d{4}-\d{2}-\d{2}$/.test(HOY)) { console.error('--hoy debe ser «real» o AAAA-MM-DD'); process.exit(1); }
+if (HOY !== 'real') datos.fijarHoy(new Date(+HOY.slice(0, 4), +HOY.slice(5, 7) - 1, +HOY.slice(8, 10), 12));
+/* Texto de una vista, línea por línea (sin espacios de más): así el diff de esperado.json muestra justo el número que cambió */
+function lineas(t) { return String(t).split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
 var TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
@@ -30,7 +40,8 @@ function servidor() {
 (async function () {
   var srv = await servidor(), url = 'http://127.0.0.1:' + srv.address().port + '/';
   var browser = await chromium.launch();
-  var page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  var page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'America/Santiago' });
+  if (HOY !== 'real') await page.clock.setFixedTime(new Date(HOY + 'T12:00:00-03:00'));   /* la app cree que es ese día (los temporizadores siguen normales) */
   var errores = [], escrituras = 0, faltan = [], vistas = {};
   page.on('pageerror', function (e) { errores.push('pageerror: ' + e.message); });
   page.on('console', function (m) { if (m.type() === 'error') errores.push('console: ' + m.text()); });
@@ -51,7 +62,9 @@ function servidor() {
     await page.waitForTimeout(250);
     vistas[nombre] = await page.evaluate(function (s) {
       var e = document.querySelector(s); var t = document.getElementById('titulo');
-      return (t ? '[' + t.textContent + '] ' : '') + (e ? e.innerText : '(no existe ' + s + ')');
+      /* el título completo aunque en pantalla se acorte («Dic 2026») por el ancho: no depende de la letra instalada */
+      var conBarra = t && !document.getElementById('navbar').hidden;   /* sin barra de mes (p. ej. Pendientes) el título no se ve */
+      return (conBarra ? '[' + (t.getAttribute('aria-label') || t.textContent) + ']\n' : '') + (e ? e.innerText : '(no existe ' + s + ')');
     }, sel);
     await foto(nombre);
     /* el «+» solo donde agregar es natural (regla 1 del plan UX) */
@@ -178,10 +191,46 @@ function servidor() {
 
   await browser.close(); srv.close();
   if (GUARDAR) fs.writeFileSync(GUARDAR, JSON.stringify(vistas, null, 1));
-  var nVistas = Object.keys(vistas).length;
+  var nVistas = Object.keys(vistas).length, visto = {};
+  Object.keys(vistas).forEach(function (n) { visto[n] = lineas(vistas[n]); });
+  /* Anclas: números calculados A MANO desde datos-ficticios.js (no copiados de la app). Si la app deja de mostrarlos, el cálculo cambió.
+     Cada una: vista, etiqueta y el valor que debe venir en una de las 2 líneas siguientes. */
+  var ANCLAS = [
+    ['cuentas', 'Efectivo', '$10.000'],                 /* 50.000 inicial − 4 cargas de $10.000 */
+    ['cuentas', 'Linea de crédito BCI', '$6.362.040'],  /* 800.000 + 4 × (2.000.000 − 500.000 − 150.000 − 64.490 − 30.000) + 30.000 + 30.000 + 30.000 + 50.000 + 300.000 + 100.000 */
+    ['cuentas', 'Lider BCI', '$245.620'],               /* 4 × (45.990 + 18.500 + 12.990 − 5.990 − 64.490) + 15.990 + 30.000 + 90.000 + 24.000 + 57.630; la cuota futura no cuenta */
+    ['cuentas', 'Fintual', '$1.600.000'],               /* 1.000.000 + 4 traspasos de $150.000 */
+    ['cuentas', 'Me deben', '$200.000'],                /* 4 × 30.000 − 30.000 + 90.000 − 30.000 + 50.000 del cobro sin movimiento */
+    ['cuentas', 'CAPITAL', '$6.372.040'],               /* Efectivo + Linea de crédito BCI */
+    ['cuentas', 'A DEBER', '$264.620'],                 /* Lider BCI + US$ 20 × 950 */
+    ['cuentas', 'BALANCE', '$6.107.420'],
+    ['movimientos', 'Ingresos', '$2.330.000'],          /* sueldo + transferencia de $30.000 + bono del 28-nov que cuenta en diciembre (el adelantado cuenta en enero) */
+    ['movimientos', 'Gastos', '$799.110'],              /* 500.000 + 45.990 + 18.500 + 10.000 + 150.000 + 12.990 + 30.000 + 24.000 − 50.000 + 57.630 */
+    ['movimientos', 'Balance', '$1.530.890'],
+    ['me-deben', 'Te deben', '$200.000'],
+    ['me-deben', 'Viaje playa', '$60.000'],             /* 3 partes de $30.000 de otros, pagó una */
+    ['me-deben', 'Amigo Uno', '$90.000'],               /* antiguo: 4 × 30.000 − 30.000 que devolvió */
+    ['yo-debo', 'Yo debo 1', 'Debes $67.990 en 3 pendientes.']   /* 15.000 + 40.000 + 12.990 */
+  ];
+  if (COMPARAR) ANCLAS.forEach(function (x) {
+    var L = visto[x[0]] || [], ok = L.some(function (l, i) { return l === x[1] && (L[i + 1] === x[2] || L[i + 2] === x[2]); });
+    if (!ok) errores.push('número calculado a mano que ya no calza: en «' + x[0] + '», «' + x[1] + '» debería decir ' + x[2]);
+  });
+  if (COMPARAR && ACTUALIZAR && !errores.length) { fs.writeFileSync(ESPERADO, JSON.stringify(visto, null, 1) + '\n'); console.log('esperado.json actualizado: revisa su diff antes de commitear.'); }
+  else if (COMPARAR) {
+    var esp = fs.existsSync(ESPERADO) ? JSON.parse(fs.readFileSync(ESPERADO, 'utf8')) : {}, cambios = [];
+    Object.keys(esp).concat(Object.keys(visto)).filter(function (n, i, a) { return a.indexOf(n) === i; }).forEach(function (n) {
+      var a = esp[n], b = visto[n];
+      if (!a) { cambios.push('«' + n + '»: vista nueva, no está en esperado.json'); return; }
+      if (!b) { cambios.push('«' + n + '»: ya no se recorre'); return; }
+      var dif = []; for (var i = 0; i < Math.max(a.length, b.length) && dif.length < 4; i++) if (a[i] !== b[i]) dif.push('     línea ' + (i + 1) + ': antes «' + (a[i] === undefined ? '(nada)' : a[i]) + '» · ahora «' + (b[i] === undefined ? '(nada)' : b[i]) + '»');
+      if (dif.length) cambios.push('«' + n + '»:\n' + dif.join('\n'));
+    });
+    if (cambios.length) errores.push('cambió lo que se ve en ' + cambios.length + ' vista(s). Si es a propósito: node app/pruebas/humo.js --actualizar\n   ' + cambios.join('\n   '));
+  }
   console.log('Vistas recorridas: ' + nVistas + ' (' + Object.keys(vistas).join(', ') + ')');
   if (faltan.length) errores.push('archivos que no existen: ' + faltan.join(', '));
   if (escrituras) errores.push('la prueba intentó escribir en la planilla ' + escrituras + ' veces');
   if (errores.length) { console.log('FALLÓ:\n- ' + errores.join('\n- ')); process.exit(1); }
-  console.log('OK: sin errores.');
+  console.log('OK: sin errores' + (COMPARAR ? ' y todo se ve igual que en esperado.json (fecha fija ' + FECHA_FIJA + ').' : ' (fecha ' + HOY + ', sin comparar con esperado.json).'));
 })().catch(function (e) { console.error('FALLÓ: ' + e.message); process.exit(1); });
