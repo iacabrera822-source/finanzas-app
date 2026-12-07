@@ -4,8 +4,10 @@
 
 function dd(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
 /* «Hoy» de la planilla ficticia: la prueba lo fija (fijarHoy) para que los números no cambien de un día a otro */
-var HOY = null;
+var HOY = null, CAMBIO = false;
 function fijarHoy(d) { HOY = d; }
+/* Simula que la planilla cambió mientras la app estaba abierta: llega un movimiento y cambia un saldo inicial (cambian sus firmas) */
+function cambiar() { CAMBIO = true; }
 function haceDias(n) { var d = HOY ? new Date(HOY.getTime()) : new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; }
 function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function mesClave(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
@@ -56,6 +58,7 @@ function movimientos() {
   var hoy = haceDias(0), d28 = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 28, 12);
   mov(Math.round((hoy - d28) / 86400000), 'Linea de crédito BCI', 'Bonos', '', 'Bono de prueba', 300000, 'Ingreso', { id: 'fm1', mes: mesClave(hoy) });
   mov(0, 'Linea de crédito BCI', 'Bonos', '', 'Bono adelantado de prueba', 100000, 'Ingreso', { id: 'fm2', mes: mesClave(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1)) });
+  if (CAMBIO) mov(0, 'Efectivo', 'Comida', '', 'Movimiento que llegó después', 1234, 'Gasto', { id: 'fnuevo', fuente: 'Telegram' });
   return filas;
 }
 
@@ -65,7 +68,7 @@ function aux(hoja) {
     case 'Config': return [['Clave', 'Valor'], ['Dólar (USD)', '950']];
     case 'Cuentas': return [
       ['Cuenta', 'Grupo', 'Moneda', 'Saldo inicial', 'Fecha saldo inicial', 'Día facturación', 'Día pago', 'Cuenta de pago', 'Tarjeta pareja', 'Incluir en total', 'Oculta', 'Orden'],
-      ['Efectivo', 'Efectivo', 'CLP', '50000', '01/01/2026', '', '', '', '', 'Sí', '', '1'],
+      ['Efectivo', 'Efectivo', 'CLP', CAMBIO ? '60000' : '50000', '01/01/2026', '', '', '', '', 'Sí', '', '1'],
       ['Linea de crédito BCI', 'Cuentas', 'CLP', '800000', '01/01/2026', '', '', '', '', 'Sí', '', '2'],
       ['Lider BCI', 'Tarjetas de crédito', 'CLP', '0', '01/01/2026', '25', '5', 'Linea de crédito BCI', 'Lider BCI Dolares', 'Sí', '', '3'],
       ['Lider BCI Dolares', 'Tarjetas de crédito', 'USD', '-20', '01/01/2026', '25', '5', 'Linea de crédito BCI', 'Lider BCI', 'Sí', '', '3,5'],
@@ -135,4 +138,4 @@ function responder(peticion) {
 function valores(rango) { var hoja = String(rango).split('!')[0]; return hoja === 'Movimientos' ? movimientos() : aux(hoja); }
 function firma(v) { var s = JSON.stringify(v), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
 
-module.exports = { responder: responder, fijarHoy: fijarHoy };
+module.exports = { responder: responder, fijarHoy: fijarHoy, cambiar: cambiar };

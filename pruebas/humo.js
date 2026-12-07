@@ -53,7 +53,6 @@ function servidor() {
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resp) });
   });
   await page.addInitScript(function () {
-    window.__WEB = true;
     try { localStorage.setItem('finanzas.token', 'token-de-prueba-0123456789abcdef'); localStorage.removeItem('finanzas.privado'); } catch (e) {}
   });
 
@@ -68,7 +67,7 @@ function servidor() {
     }, sel);
     await foto(nombre);
     /* el «+» solo donde agregar es natural (regla 1 del plan UX) */
-    var conMas = /^(movimientos.*|modo-privado|estadisticas|estadisticas-ingresos|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas|yo-debo)$/.test(nombre);
+    var conMas = /^(movimientos.*|al-dia-sola-movimientos|modo-privado|estadisticas|estadisticas-ingresos|presupuestos-(topes|fijos|planeados|metas)|cuenta-detalle|cuenta-tarjeta|me-deben|pagos-por-confirmar|cobro-detalle|personas|yo-debo)$/.test(nombre);
     if (!(await page.isVisible('#fondo')) && (await page.isVisible('#fab')) !== conMas) errores.push((conMas ? 'no se ve' : 'sobra') + ' el «+» en ' + nombre);
   }
   async function clicPrimera(sel) { var e = await page.$(sel); if (e) { await e.click(); return true; } return false; }
@@ -188,6 +187,12 @@ function servidor() {
   await page.waitForFunction(function () { return /Al día|Actualizado/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
   await anotar('movimientos-reabrir-con-datos-guardados', '#vdet');
   if (escrituras !== antesRe) errores.push('volver a abrir intentó escribir');
+  /* Al día sola: la planilla cambia (un movimiento nuevo y un saldo inicial); el sondeo ve que cambiaron las firmas y relee solo eso */
+  datos.cambiar(); await page.evaluate(function () { sondear(true); });
+  try { await page.waitForFunction(function () { return /llegó después/.test(document.getElementById('dias').innerText); }, null, { timeout: 8000 }); }
+  catch (e) { errores.push('al día sola: el movimiento nuevo no apareció tras el sondeo'); }
+  await anotar('al-dia-sola-movimientos', '#vdet');
+  await page.click('#bnav button[data-v="cue"]'); await anotar('al-dia-sola-cuentas', '#vcue');
 
   await browser.close(); srv.close();
   if (GUARDAR) fs.writeFileSync(GUARDAR, JSON.stringify(vistas, null, 1));
@@ -210,7 +215,8 @@ function servidor() {
     ['me-deben', 'Te deben', '$200.000'],
     ['me-deben', 'Viaje playa', '$60.000'],             /* 3 partes de $30.000 de otros, pagó una */
     ['me-deben', 'Amigo Uno', '$90.000'],               /* antiguo: 4 × 30.000 − 30.000 que devolvió */
-    ['yo-debo', 'Yo debo 1', 'Debes $67.990 en 3 pendientes.']   /* 15.000 + 40.000 + 12.990 */
+    ['yo-debo', 'Yo debo 1', 'Debes $67.990 en 3 pendientes.'],  /* 15.000 + 40.000 + 12.990 */
+    ['al-dia-sola-cuentas', 'Efectivo', '$18.766']      /* tras el cambio: 60.000 inicial − 4 × 10.000 − 1.234 del movimiento nuevo */
   ];
   if (COMPARAR) ANCLAS.forEach(function (x) {
     var L = visto[x[0]] || [], ok = L.some(function (l, i) { return l === x[1] && (L[i + 1] === x[2] || L[i + 2] === x[2]); });
