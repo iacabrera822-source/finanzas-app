@@ -3,7 +3,9 @@ function mesesPlan(){ var r=[]; for(var k=-1;k<=12;k++){ var m=sumarMeses(KHOY,k
 /* Categorías de gasto (las más usadas primero) o de ingreso */
 function categoriasDe(tipo){ return ordenar(catalogo(tipo==='I'?'I':'G'),function(x){ return x.n; }); }
 function mediosPlan(){ return [['Tarjeta','Tarjeta (cualquiera)']].concat(SAL.filter(function(a){ return a.t==='tarjeta'||a.t==='cuenta'; }).map(function(a){ return [a.n,a.n]; })); }
-function leerMonto(i){ return String(i.value||'').replace(/[^\d]/g,''); }
+function leerMonto(i){ var n=pesosDe(i.value); return n==null?'':String(n); }
+/* Monto de un fijo: en pesos sin decimales; en UF/USD se lee como num() («1.500» = mil quinientos, «2,5» o «2.5» = dos y medio) y se guarda con coma decimal */
+function leerMontoMon(i,mo){ if(!mo || mo==='CLP') return leerMonto(i); var n=num(String(i.value||'').trim().replace(/[^\d.,]/g,'')); return (n==null || !(n>0))?'':String(n).replace('.',','); }
 function filaNueva(h,obj){ var c=cabe(h), r=[]; for(var i=0;i<ncolHoja(h);i++){ var v=obj[c[i]]; r.push(v==null?'':String(v)); } return r; }
 /* {op, det}: la fila con los cambios y el resumen legible; un número igual escrito distinto («100.000» = «100000») no cuenta como cambio */
 function cambiosHoja(h,id,cam,etq){
@@ -152,7 +154,7 @@ function abrirNuevoFijo(pre){
   function cats(){ var v=cat.value||pre.cat||''; cat.innerHTML=''; opciones(cat,[['','(sin categoría)']].concat(conValor(categoriasDe(tipo.value==='Ingreso'?'I':'G').map(function(c){ return [c,c]; }),pre.cat)),v); }
   tipo.addEventListener('change',function(){ cats(); if(tipo.value==='Ingreso' && /tarjeta/i.test(med.value)) med.value=primeraCuenta(); }); cats();
   fijarPie(botones(box,[['Agregar fijo',function(){
-    var mo=mnd?mnd.value:'CLP', n=nom.value.trim(), m=mo==='CLP'?leerMonto(mon):String(mon.value||'').trim().replace(/[^\d.,]/g,'').replace('.',','), d=String(dia.value||'').replace(/[^\d]/g,'');
+    var mo=mnd?mnd.value:'CLP', n=nom.value.trim(), m=leerMontoMon(mon,mo), d=String(dia.value||'').replace(/[^\d]/g,'');
     if(!n){ errorCampo(nom,'Falta el nombre.'); return; }
     if(!m || !(num(m)>0)){ errorCampo(mon,'Escribe el monto.'); return; }
     if(d && (+d<1 || +d>31)){ errorCampo(dia,'El día va de 1 a 31.'); return; }
@@ -172,7 +174,7 @@ function bloqueEditarFijo(host,x){
   var bus=campo(host,'Palabra para encontrarlo','text',f.Buscar);
   var fre=tieneCol('Fijos','Frecuencia')?opciones(campo(host,'Cada cuánto','select'),conValor(FRECS.slice(),f.Frecuencia),f.Frecuencia||'Mensual'):null;
   botones(host,[['Guardar cambios',function(){
-    var cam={Nombre:nom.value.trim()||f.Nombre, Monto:mone?mon.value.trim():leerMonto(mon), 'Día':String(dia.value||'').replace(/[^\d]/g,''), Medio:med.value, Buscar:bus.value.trim()};
+    var cam={Nombre:nom.value.trim()||f.Nombre, Monto:leerMontoMon(mon,mone), 'Día':String(dia.value||'').replace(/[^\d]/g,''), Medio:med.value, Buscar:bus.value.trim()};
     if(fre) cam.Frecuencia=fre.value;
     if(!cam.Monto){ errorCampo(mon,'Escribe el monto.'); return; }
     if(cam['Día'] && (+cam['Día']<1 || +cam['Día']>31)){ errorCampo(dia,'El día va de 1 a 31.'); return; }
@@ -233,7 +235,7 @@ function campoReal(box,valor,ayuda,etq){
   var i=document.createElement('input'); i.type='number'; i.inputMode='numeric'; i.placeholder=ayuda; if(valor!=null) i.value=Math.round(valor);
   w.appendChild(i); box.appendChild(w); return i;
 }
-function leerReal(i){ var v=String(i.value||'').replace(/[^\d-]/g,''); return v===''?null:+v; }
+function leerReal(i){ return pesosDe(i.value,true); }
 /* Gasto planeado (o reembolso esperado antiguo): solo los botones que cambian algo según su estado */
 function abrirItem(x,R){
   var cobro=x.tipo==='Por cobrar', hecho=cobro?'Recibido':'Hecho', tipoTxt=cobro?'Reembolso esperado':'Gasto planeado';
@@ -254,7 +256,8 @@ function abrirItem(x,R){
 }
 /* Fijo: ajuste solo para este mes, guardado como fila Tipo «Fijo» en la hoja Plan */
 function ajusteFijo(x,M,estado,marcas){
-  var nota=notaCon(x.fila?x.fila.Nota:'',Object.assign({fijo:x.f.ID},marcas));
+  var mk=Object.assign({fijo:x.f.ID},marcas), r0=x.fila?realDe(x.fila):null; if(!('real' in marcas) && !marcas.mov && r0!=null) mk.real=r0;   /* el monto de este mes que ya anotaste se conserva al marcarlo pagado (si lo asocias a un movimiento, manda el del movimiento) */
+  var nota=notaCon(x.fila?x.fila.Nota:'',mk);
   if(x.fila){ var antes=filaDePlan(x.fila), despues=antes.slice(); despues[8]=estado; despues[9]=nota; return {ops:[{id:x.fila.ID, antes:antes, despues:despues}], nuevas:[]}; }
   return {ops:[], nuevas:[['f-'+x.f.ID+'-'+M, M, 'Fijo', x.nombre, x.f['Categoría']||'', x.f['Subcategoría']||'', x.monto!=null?String(Math.round(x.monto)):'', x.f.Medio||'', estado, nota]]};
 }

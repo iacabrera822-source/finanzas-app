@@ -130,8 +130,9 @@ function ptValidar(R){
   if(P.modo!=='mov' && !cbLimpio(P.nom)) err='Ponle un nombre.';
   else if(!(P.total>0)) err=P.modo==='espera'?'Escribe cuánto pagaste.':'Escribe cuánto te deben.';
   else if(P.otros && !P.s.length) err='Agrega al menos una persona.';
+  else if(P.otros && !R.err && !(R.deb>0)) err='Así nadie te debe nada: pon cuánto paga cada uno.';
   else if(R.err) err=R.err;
-  if(!err && P.modo==='sinpago' && !P.cats[0].cat) err='Elige la categoría.';
+  if(!err && P.modo!=='mov' && !P.cats[0].cat) err='Elige la categoría.';   /* sin pago y gasto por llegar: el cobro necesita su categoría (ahí van las diferencias que se asumen) */
   if(!err && P.modo!=='sinpago' && R.tu>0){
     var resto=R.tu; P.cats.forEach(function(c,i){ if(i){ cm[i]=c.m||0; resto-=cm[i]; } }); cm[0]=resto;
     P.cats.forEach(function(c,i){ if(err) return; if(!c.cat) err='Elige la categoría'+(P.cats.length>1?' de la parte '+(i+1):'')+'.'; else if(i && !(c.m>0)) err='Pon el monto de la parte '+(i+1)+'.'; });
@@ -212,6 +213,7 @@ function ptPintar(){
     o+='<div class="cb-mut">'+(P.refl==='I'?'Por ejemplo una venta: será un ingreso el día que te paguen.':'Por ejemplo te devuelven parte de algo: restará de esa categoría el día que te paguen.')+' Hasta entonces no sale en Estadísticas.</div>';
   }
   if(P.modo!=='sinpago' && ptInc()) o+=ptSecCats();
+  else if(P.modo==='espera') o+=ptSel(0,'G',true);   /* gasto por llegar sin tu parte: igual necesita categoría */
   if(P.otros) o+=ptSecOtros();
   else if(P.modo==='mov' && P.tipo==='G') o+='<button class="btn cb-w" style="margin-top:12px" data-a="ptOtros">🤝 Otras personas pagan parte</button>';
   o+='<div class="cb-card" id="ptRes" style="margin-top:12px"></div>';

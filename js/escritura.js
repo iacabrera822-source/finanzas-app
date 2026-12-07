@@ -196,6 +196,8 @@ function campo(box,etq,tipo,valor,ph){
   if(ph) i.placeholder=ph; if(valor!=null && tipo!=='select') i.value=valor;
   w.appendChild(i); box.appendChild(w); return i;
 }
+/* Campo de monto: deja solo los dígitos y los muestra con puntos de miles mientras escribes; devuelve los dígitos */
+function ponerMiles(i){ var d=String(i.value||'').replace(/[^\d]/g,''); i.value=d?fmt.format(+d):''; return d; }
 function opciones(sel,lst,valor){ lst.forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; sel.appendChild(o); }); if(valor!=null) sel.value=valor; return sel; }
 function conValor(lst,v){ if(v && !lst.some(function(x){ return x[0]===v; })) lst.push([v,v]); return lst; }
 /* Guarda sin pantalla de confirmación: al terminar cierra las hojas y avisa con «Deshacer» */

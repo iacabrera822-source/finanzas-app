@@ -193,6 +193,15 @@ function servidor() {
   catch (e) { errores.push('al día sola: el movimiento nuevo no apareció tras el sondeo'); }
   await anotar('al-dia-sola-movimientos', '#vdet');
   await page.click('#bnav button[data-v="cue"]'); await anotar('al-dia-sola-cuentas', '#vcue');
+  /* La app queda abierta pasada la medianoche: «hoy» se pone al día solo (sin reabrirla) */
+  if (HOY !== 'real') {
+    var t0 = new Date(HOY + 'T12:00:00-03:00'), manana = new Date(+t0 + 24 * 3600000).toISOString().slice(0, 10);
+    await page.clock.setFixedTime(new Date(+t0 + 12.1 * 3600000));   /* 00:06 del día siguiente */
+    await page.evaluate(function () { sondear(true); });
+    var fh = await page.evaluate(function () { return FHOY; });
+    if (fh !== manana) errores.push('medianoche: «hoy» quedó en ' + fh + ' (debía ser ' + manana + ')');
+    await page.clock.setFixedTime(t0);
+  }
 
   /* Abierta desde un aviso de Telegram (#mov=ID): no usa lo guardado en el teléfono, baja todo y abre ese movimiento para editarlo */
   await page.goto('about:blank'); await page.goto(url + '#mov=fc4');
@@ -273,6 +282,11 @@ function servidor() {
   /* «Pago recibido» de un deudor antiguo (por persona): el traspaso lleva el nombre de la persona, si no no le baja la deuda */
   await p3.click('#bnav button[data-v="cue"]'); await p3.click('#bnav button[data-v="pen"]'); await p3.click('#penSeg button[data-t="deb"]');
   await guardar('pago-deudor-antiguo', async function () { await p3.locator('#cbHost [data-a="antiguo"]').first().click(); await boton('Registrar pago recibido').click(); await boton('Guardar').click(); });
+  /* cobro «sin pago» (Venta bicicleta): agregar una persona también sube el total del cobro */
+  await guardar('persona-en-cobro-sin-pago', async function () {
+    await p3.evaluate(function () { CB.sel = 'c2'; shCbEditP(cbM().porId.c2, null); });
+    await p3.fill('#cbPnom', 'Amigo Uno'); await p3.fill('#cbPtoca', '20000'); await p3.click('#fondo [data-a="okp"]');
+  });
   /* marcar pagado un fijo del Plan (el teléfono escribe la hoja Plan y anota en Cambios) */
   await p3.click('#bnav button[data-v="pre"]'); await p3.locator('#preCont .ptab', { hasText: 'Fijos' }).click();
   await guardar('fijo-pagado', async function () { await p3.locator('#vpre .rowc', { hasText: 'Gimnasio' }).locator('button').first().click(); });

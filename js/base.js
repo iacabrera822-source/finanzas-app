@@ -24,6 +24,8 @@ var $=function(id){return document.getElementById(id);};
 var fmt=new Intl.NumberFormat('es-CL',{maximumFractionDigits:0});
 var fmtD=new Intl.NumberFormat('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2});
 var hoy=new Date(), KHOY=hoy.getFullYear()+'-'+('0'+(hoy.getMonth()+1)).slice(-2), FHOY=KHOY+'-'+('0'+hoy.getDate()).slice(-2);
+/* Si la app queda abierta pasada la medianoche, «hoy» se pone al día (lo llama sondear cada pocos segundos). true = cambió */
+function hoyAlDia(){ var d=new Date(), k=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2), f=k+'-'+('0'+d.getDate()).slice(-2); if(f===FHOY) return false; var kv=KHOY; KHOY=k; FHOY=f; return kv; }
 /* Modo privado (ojo): oculta los montos y deja los porcentajes. Se recuerda en este equipo. */
 var PRIV=false, OCU='•••'; try{ PRIV=localStorage.getItem('finanzas.privado')==='1'; }catch(e){}
 function pct(a,b){ return b?Math.round(a/b*100)+'%':'—'; }
@@ -127,6 +129,8 @@ function tablaObj(v){
     var o={}; h.forEach(function(k,i){ o[k]=r[i]==null?'':String(r[i]).trim(); }); return o; });
 }
 /* Una hoja auxiliar ya leída (Cuentas, Fijos, Plan, Metas, Cobros) como lista de objetos; vacía si aún no llega */
+/* Monto escrito a mano («$ 1.500», «-2.000») → número; null si no hay dígitos. neg: respeta un «-» adelante. La única lectura de montos en pesos */
+function pesosDe(s,neg){ var t=String(s==null?'':s), d=t.replace(/[^\d]/g,''); return d?(neg && /^\s*-/.test(t)?-1:1)*(+d):null; }
 function hojaObj(h){ return AUXD[h]?tablaObj(AUXD[h]):[]; }
 var SINSUB='Sin subcategoría';
 function cfgUSD(){ var v=AUXD.Config; if(v) for(var i=0;i<v.length;i++){ if(/usd/i.test(String(v[i][0]||''))){ var n=num(v[i][1]); if(n) return n; } } return null; }

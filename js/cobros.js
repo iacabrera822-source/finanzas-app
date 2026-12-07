@@ -11,7 +11,7 @@ var CB_ICON={viaje:'✈️',vuelo:'✈️',comida:'🍔',restaurant:'🍔',regal
 function cbNorm(x){ return sinT(x).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function cbTitulo(s){ return String(s||'').toLowerCase().replace(/(^|\s)\S/g,function(x){ return x.toUpperCase(); }).trim(); }
 function cbId(p){ var s=''; for(var i=0;i<12;i++) s+=Math.floor(Math.random()*16).toString(16); return p+s; }
-function cbMonto(s){ var d=String(s==null?'':s).replace(/[^\d-]/g,''); return d&&d!=='-'?+d:0; }
+function cbMonto(s){ return pesosDe(s,true)||0; }
 function cbIx(c){ return COLS.indexOf(c); }
 function cbIcon(c){ var k=sinT(c.cat+' '+c.n); for(var x in CB_ICON) if(k.indexOf(x)>=0) return CB_ICON[x]; return '🧾'; }
 
@@ -61,6 +61,8 @@ function cbSinMov(){ return cbM().cobros.reduce(function(a,c){ return a+(c.modo=
 /* Movimientos del cobro: la parte de otros (traspaso a «Me deben» con Subcategoría = cobro) y tu parte (mismo ID base) */
 function cbMovsDeben(c){ return ALL.filter(function(o){ return o.m.tipoRaw==='T' && o.m.cat===CTA_DEB && o.m.cuenta!==CTA_DEB && o.m.sub===c.n; }); }
 function cbMovsDelCobro(c){ return ALL.filter(function(o){ return o.m.tipoRaw==='T' && o.m.sub===c.n && (o.m.cat===CTA_DEB || o.m.cuenta===CTA_DEB); }); }
+/* El siguiente ID libre de una compra dividida: base-2, base-3… */
+function cbIdParte(b){ var n=1; ALL.forEach(function(o){ var id=o.m.id||''; if(cbBase(id)===b){ var k=+(id.slice(b.length+1)||1); if(k>n) n=k; } }); return b+'-'+(n+1); }
 function cbTuParte(c){ var b=cbBase(c.mov); if(!b) return null; return ALL.filter(function(o){ return o.m.id && cbBase(o.m.id)===b && o.m.tipoRaw==='G'; })[0]||null; }
 function cbGasto(c){ return cbMovId(c.mov)||cbTuParte(c)||cbMovsDeben(c)[0]||null; }
 function cbNombres(){
@@ -199,6 +201,7 @@ function cbPasosPago(p,o,monto,cuenta,nombreNuevo,pasos,filas,ya){ var m=o?cbMon
 /* Cambia lo que le toca a cada uno: ajusta en «Movimientos» la parte de otros y tu parte para que sigan sumando el gasto */
 function cbPasosMontos(c,nuevoTotal,pasos){
   if(c.modo==='espera' && nuevoTotal>c.total) throw new Error('Les cobrarías '+pesos(nuevoTotal-c.total)+' más de lo que pagaste.');
+  if(c.modo==='sinpago'){ if(nuevoTotal!==c.total) pasos.push(pAux([cbFilaRow(c.row,{Monto:nuevoTotal})])); return ''; }   /* sin pago: el total del cobro es lo que te deben */
   if(c.modo) return '';
   var D=cbMovsDeben(c); if(D.length!==1) return 'No ajusté los montos en «Movimientos» (el cobro tiene '+D.length+' movimientos hacia «Me deben»).';
   var d=D[0], delta=nuevoTotal-d.monto; if(!delta) return '';
@@ -208,7 +211,7 @@ function cbPasosMontos(c,nuevoTotal,pasos){
     pasos.push(nt===0?pBorrar(t):pEditar(t,{CLP:nt, Importe:nt})); }
   else { if(delta>0) throw new Error('Les cobrarías '+pesos(delta)+' más que el gasto.');
     pasos.push(pEditar(d,{CLP:nuevoTotal, Importe:nuevoTotal}));
-    pasos.push(pAgregar([cbNuevoMov({fecha:d.fecha, cuenta:d.m.cuenta, cat:c.cat, nota:c.n+' (tu parte)', monto:-delta, tipo:'Gasto', id:cbId('b')})])); }
+    pasos.push(pAgregar([cbNuevoMov({fecha:d.fecha, cuenta:d.m.cuenta, cat:c.cat, nota:c.n+' (tu parte)', monto:-delta, tipo:'Gasto', id:cbIdParte(cbBase(c.mov||d.m.id))})])); }   /* mismo ID base que la compra: así la próxima vez se encuentra como «tu parte» */
   return '';
 }
 
@@ -720,7 +723,7 @@ function cbInput(e){
   if(k==='efm'){ CBP.efm=t.value; cbPgRefrescar(); }
   if(k==='cta') CBP.cta=t.value;
   if(k==='pgnota') CBP.nota=t.value;
-  if(k==='pgm'){ var d=t.value.replace(/[^\d]/g,''); t.value=d?fmt.format(+d):''; CBP.A[+t.dataset.i].m=d; cbPgRefrescar(); }
+  if(k==='pgm'){ var d=ponerMiles(t); CBP.A[+t.dataset.i].m=d; cbPgRefrescar(); }
   if(t.dataset.ac){ var box=$(t.id+'-ac'); if(!box) return; var v=t.value, L=cbBuscar(v), o='';
     L.forEach(function(n){ var P=cbPers(n); o+='<button class="cb-aci" data-a="acpick" data-x="'+cbH(n)+'" data-y="'+t.id+'"><b>'+cbH(n)+'</b>'+(P&&P.ap?' <span class="cb-mut">('+cbH(P.ap)+')</span>':'')+(P&&P.al.length?'<small>Banco: '+cbH(P.al.join(' · '))+'</small>':'')+'</button>'; });
     if(cbNorm(v) && !L.some(function(n){ return cbNorm(n)===cbNorm(v); })) o+='<div class="cb-mut">'+(L.length?'⚠️ Ya tienes gente parecida. Si es otra persona, sigue escribiendo.':'Persona nueva.')+'</div>';

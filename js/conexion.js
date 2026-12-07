@@ -48,6 +48,7 @@ var FIRMA={}, LEYENDO=0, SONDEO_MS=30000, ULT_SONDEO=0, SONDEANDO=false;
 function anotarFirma(rg,res){ var p=res&&res.payload; if(p && typeof p==='object' && p.firma){ FIRMA[rg]=p.firma; localGuardar(rg,p); } }
 function rangosVigilados(){ return [INPUT.range,'Config!A1:D20'].concat(HOJAS_AUX.map(function(h){ return h+'!A1:Z'; })); }
 function sondear(forzar){
+  var kv=hoyAlDia(); if(kv && listo){ if(clave===kv) clave=KHOY; if(PM.mes===kv) PM.mes=KHOY; recalcSaldos(); dibujar(); }   /* pasó la medianoche: lo del mes actual sigue en el mes actual */
   if(!PEDIR || !listo || SONDEANDO || LEYENDO || document.visibilityState==='hidden' || navigator.onLine===false) return;
   if(!forzar && Date.now()-Math.max(ULT_SONDEO,ULT_LECTURA)<SONDEO_MS-2000) return;
   SONDEANDO=true; ULT_SONDEO=Date.now();

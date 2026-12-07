@@ -68,7 +68,7 @@ function abrirMov(o,modo){
   var mon=document.createElement('input'); mon.type='text'; mon.inputMode='numeric'; mon.placeholder='$0'; mon.autocomplete='off';
   if(m && m.clp!=null) mon.value=fmt.format(Math.abs(Math.round(m.clp)));
   mw.appendChild(mon); box.appendChild(mw);
-  mon.addEventListener('input',function(){ var d=mon.value.replace(/[^\d]/g,''); mon.value=d?fmt.format(+d):''; });
+  mon.addEventListener('input',function(){ ponerMiles(mon); });
   var cat=campo(box,'Categoría','select'), sub=campo(box,'Subcategoría','select');
   var dst=campo(box,'Hacia la cuenta','select');
   /* «Me deben» se lleva por cobro: en vez de escribir la persona, se va al flujo de cobros */
@@ -121,7 +121,7 @@ function abrirMov(o,modo){
     b1.addEventListener('click',function(){ porOtros=true; T='G'; pintarTipo(false); cat.focus(); });
     var b2=el('button','btn','Es pago de un cobro'); b2.type='button';
     /* El panel «Registrar pago» se abre encima (sin cambiar de pestaña), con el monto y la cuenta donde llegó; al guardar se cierra todo */
-    b2.addEventListener('click',function(){ cbPagoAbrir({ef:true, monto:+String(mon.value).replace(/[^\d]/g,'')||'', cta:val(cta)===CTA_DEB?val(dst):''}); });
+    b2.addEventListener('click',function(){ cbPagoAbrir({ef:true, monto:pesosDe(mon.value)||'', cta:val(cta)===CTA_DEB?val(dst):''}); });
     bx.appendChild(b1); bx.appendChild(b2); mdeb.appendChild(bx);
   }
   function otra(sel,etq){
@@ -179,7 +179,7 @@ function abrirMov(o,modo){
   if(fijo) mon.disabled=true;
   if(extranjera) seg.querySelectorAll('button').forEach(function(b){ b.disabled=true; });
   var acc=botones(box,[['Cancelar',atras],[ed?'Revisar cambios':'Guardar',function(){
-    var monto=+(mon.value.replace(/[^\d]/g,'')||0);
+    var monto=pesosDe(mon.value)||0;
     if(!fijo && !monto){ errorCampo(mon,'Falta el monto.'); return; }
     if(!fec.value){ errorCampo(fec,'Falta la fecha.'); return; }
     var vCta=val(cta), vDst=val(dst), vCat=val(cat), vSub=val(sub);

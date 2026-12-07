@@ -225,7 +225,7 @@ function cuadrarSaldo(a){
   function leer(){ var t=String(i.value||'').replace(/[^\d,.]/g,''); if(!t) return null; var n=num(dec?t:t.replace(/[.,]/g,'')); return n==null?null:n; }
   function calc(){ var v=leer(); if(v==null) return null; var real=tj?(sg.checked?v:-v):(sg.checked?-v:v); return {real:real, dif:Math.round((real-a.s)*100)/100}; }
   function pintar(){
-    if(!dec){ var d=i.value.replace(/[^\d]/g,''); i.value=d?fmt.format(+d):''; }
+    if(!dec) ponerMiles(i);
     res.innerHTML=''; var c=calc(); if(!c){ res.appendChild(el('div',null,'Escribe el saldo que muestra el banco.')); return; }
     if(!Math.round(c.dif*100)){ res.appendChild(el('div',null,'Cuadra: no hay nada que ajustar.')); return; }
     var m=Math.abs(c.dif);

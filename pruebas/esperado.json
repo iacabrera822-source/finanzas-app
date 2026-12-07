@@ -1937,9 +1937,13 @@
   "{\"tool\":\"panel\",\"input\":{\"accion\":\"agregar\",\"datos\":{\"filas\":[[\"2026-12-15\",\"Me deben\",\"Linea de crédito BCI\",\"Amigo Uno\",\"Pago de Amigo Uno\",\"90000\",\"Dinero gastado\",\"\",\"90000\",\"CLP\",\"\",\"\",\"\",\"\",\"\",\"\",\"Confirmado\"]]}}}",
   "aviso: Guardado: Pago de Amigo Uno $90.000 · Deshacer · ✕"
  ],
+ "guardar-persona-en-cobro-sin-pago": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"lote\",\"datos\":{\"pasos\":[{\"accion\":\"guardarAux\",\"datos\":{\"hoja\":\"Cobros\",\"filas\":[[\"c2\",\"cobro\",\"Venta bicicleta\",\"\",\"\",\"70000\",\"12/12/2026\",\"\",\"Otros ingresos\",\"\",\"\",\"\",\"Sin pago · ingreso\"]]}},{\"accion\":\"guardarAux\",\"datos\":{\"hoja\":\"Cobros\",\"filas\":[[\"pad912fee8284\",\"parte\",\"c2\",\"\",\"Amigo Uno\",\"20000\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]]}}]}}}",
+  "aviso: Guardado · Deshacer · ✕"
+ ],
  "guardar-fijo-pagado": [
   "{\"tool\":\"append_values\",\"input\":{\"spreadsheetId\":\"1KkKHs9Emc5SIoj2vLTW_fLIUDNy3LB0ulzc67mAPCJE\",\"range\":\"Plan!A1\",\"values\":[[\"f-fx4-2026-12\",\"2026-12\",\"Fijo\",\"Gimnasio\",\"Deporte\",\"\",\"25000\",\"Linea de crédito BCI\",\"Hecho\",\"fijo:fx4\"]]}}",
-  "{\"tool\":\"append_values\",\"input\":{\"spreadsheetId\":\"1KkKHs9Emc5SIoj2vLTW_fLIUDNy3LB0ulzc67mAPCJE\",\"range\":\"Cambios!A1\",\"values\":[[\"2026-12-15 12:00\",\"wmxotvmo0n41\",\"aux\",\"Plan:f-fx4-2026-12\",\"null\",\"[\\\"f-fx4-2026-12\\\",\\\"2026-12\\\",\\\"Fijo\\\",\\\"Gimnasio\\\",\\\"Deporte\\\",\\\"\\\",\\\"25000\\\",\\\"Linea de crédito BCI\\\",\\\"Hecho\\\",\\\"fijo:fx4\\\"]\",\"\"]]}}",
+  "{\"tool\":\"append_values\",\"input\":{\"spreadsheetId\":\"1KkKHs9Emc5SIoj2vLTW_fLIUDNy3LB0ulzc67mAPCJE\",\"range\":\"Cambios!A1\",\"values\":[[\"2026-12-15 12:00\",\"wmxotvmo0xya\",\"aux\",\"Plan:f-fx4-2026-12\",\"null\",\"[\\\"f-fx4-2026-12\\\",\\\"2026-12\\\",\\\"Fijo\\\",\\\"Gimnasio\\\",\\\"Deporte\\\",\\\"\\\",\\\"25000\\\",\\\"Linea de crédito BCI\\\",\\\"Hecho\\\",\\\"fijo:fx4\\\"]\",\"\"]]}}",
   "aviso: Pagado: Gimnasio · Deshacer · ✕"
  ],
  "guardar-regla-de-mes": [
