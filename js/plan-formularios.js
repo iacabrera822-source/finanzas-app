@@ -98,7 +98,8 @@ function abrirNuevo(M,tipo0){
 function bloqueEditar(box,p,conMes){
   var ed=plegable(box,'Editar');
   var nom=campo(ed,'Nombre','text',p.Nombre), mon=campo(ed,'Monto planeado','number',num(p.Monto)!=null?Math.round(num(p.Monto)):'','sin monto');
-  var mes=conMes?opciones(campo(ed,'Mes','select'),mesesPlan(),p.Mes):null;
+  var ms=mesesPlan(); if(conMes && p.Mes && !ms.some(function(x){ return x[0]===p.Mes; })) ms.unshift([p.Mes,nombre(p.Mes)]);   /* su propio mes, aunque sea antiguo: si no está en la lista, el selector quedaba vacío y al guardar perdía el mes */
+  var mes=conMes?opciones(campo(ed,'Mes','select'),ms,p.Mes):null;
   botones(ed,[['Guardar cambios',function(){
     var antes=filaDePlan(p), despues=antes.slice(); despues[3]=nom.value.trim()||p.Nombre; despues[6]=leerMonto(mon); if(mes) despues[1]=mes.value;
     var det=[]; if(despues[3]!==antes[3]) det.push('Nombre: '+antes[3]+' → '+despues[3]);
