@@ -10,7 +10,7 @@ function filaDePlan(p){ return PLAN_COLS.map(function(c){ return p[c]==null?'':S
 function nroFila(h,id){ var v=filasHoja(h); for(var i=1;i<v.length;i++) if(v[i][0]===id) return i+1; return 0; }
 function buscarRango(x){ if(!x || typeof x!=='object') return null; if(typeof x.updatedRange==='string') return x.updatedRange; for(var k in x){ var r=buscarRango(x[k]); if(r) return r; } return null; }
 /* llamar(tool,input): una petición al endpoint (conexion.js) → promesa con su payload */
-function llamar(tool,input){ if(!PEDIR) return Promise.reject(new Error('No hay conexión con Google Sheets.')); return PEDIR(tool,input).then(function(res){ return res&&res.payload; }); }
+function llamar(tool,input){ if(!PEDIR) return Promise.reject(new Error('No hay conexión con Google Sheets.')); return PEDIR(tool,input).then(function(res){ if(tool!=='get_values') HIST=null; return res&&res.payload; }); }   /* tras escribir, «Últimos cambios» (pendientes.js) se vuelve a pedir */
 function ahoraTxt(){ var d=new Date(); return FHOY+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function nuevoCambio(){ return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
 function refrescarHoja(h){ var rg=h+'!A1:Z'; return leerRango(rg).then(function(res){ ponerLeida(rg,res); }); }

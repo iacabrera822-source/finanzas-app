@@ -16,6 +16,7 @@ function recibir(res,deCache){
   if(!v){ estado('err','La planilla respondió en un formato que no reconozco. Toca Reintentar; si sigue, avísame.',BTN_REI); return; }
   var hd=(v[0]||[]).map(function(x){return String(x).trim();});
   for(var i=0;i<COLS.length;i++){ if(hd[i]!==COLS[i]){ estado('err','Las columnas de «Movimientos» no son las esperadas («'+(hd[i]||'vacía')+'» en vez de «'+COLS[i]+'»). No muestro datos para no equivocarme. Avísame.',BTN_REI); return; } }
+  if(!deCache) HIST=null;   /* llegaron movimientos nuevos (de la app o del bot): «Últimos cambios» se vuelve a pedir */
   var movs=[], malas=0, hs=(res&&res.payload&&res.payload.horas)||{};   /* hora de cada fila que la tiene (bot/src/PanelWeb.js): va aparte para no cambiar los valores */
   for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m){ if(hs[j]) m.hora=hs[j]; movs.push(m); } else malas++; }
   cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
