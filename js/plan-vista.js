@@ -376,7 +376,7 @@ function pPlaneados(host,R,M){
 function pMetas(host,R,M){
   PRE_FAB={t:'+ Meta', fn:abrirNuevaMeta};
   if(!R.metas.length){ host.appendChild(vacio('Crea una meta para apartar plata cada mes en Fintual.','+ Meta',abrirNuevaMeta)); return; }
-  var mdef=R.metas.filter(function(x){ return /general/.test(sinT(x.m.ID+' '+x.m.Nombre)); })[0]||R.metas[0], pals=R.metas.filter(function(x){ return x!==mdef && x.m.Buscar; }).map(function(x){ return '«'+x.m.Buscar+'» → '+x.m.Nombre; }).join(', ');
+  var mdef=R.metaDef, pals=R.metas.filter(function(x){ return x!==mdef && x.m.Buscar; }).map(function(x){ return '«'+x.m.Buscar+'» → '+x.m.Nombre; }).join(', ');
   var bm=caja(host,'Metas de ahorro','Lo que traspasas a Fintual cuenta para tus metas.');
   bm.h.appendChild(el('span','n',PRIV?pct(R.ahorroHecho,R.ahorroPlan)+' del plan':pesos(R.ahorroHecho)+' de '+pesos(R.ahorroPlan)));
   var ca=plegable(bm.c,'¿Cómo se asignan?','enGrp');

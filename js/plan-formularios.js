@@ -20,11 +20,6 @@ function cambiosHoja(h,id,cam,etq){
 }
 
 /* ---------- Topes (hoja Plan, Tipo «Presupuesto») ---------- */
-function presupX(p,M){
-  var g=0, movs=[];
-  ALL.forEach(function(o){ if(o.mc===M && o.tipo==='G' && !o.pend && o.cat===p['Categoría'] && (!p['Subcategoría'] || o.sub===p['Subcategoría'])){ g+=o.monto; movs.push(o); } });
-  return {p:p, monto:num(p.Monto)||0, gastado:g, movs:movs};
-}
 function abrirTope(M,pre){
   pre=pre||{};
   var box=hojaBase('Nuevo tope','Te aviso si vas gastando más rápido de lo que alcanza.');

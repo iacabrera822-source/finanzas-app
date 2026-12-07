@@ -56,7 +56,7 @@ function quitarFiltros(){ $('q').value=''; filLimpiar(); tipoDet='todo'; filtroA
    por cuenta agrupadas como en Cuentas, y si mirar lo que entra, lo que sale o ambos). Abajo: traspasos y origen. Al cerrar, la lista y los
    totales de Movimientos muestran solo lo filtrado; el filtro se mantiene al cambiar de mes hasta quitarlo (✕ o «Limpiar»).
    FIL.I / FIL.G: null = todas · {cat:true | {sub:true}} = solo esas. FIL.ctas: null = todas · {cuenta:true}. */
-var FIL, FILV={tab:'G', abiertas:{}}, SINSUB='Sin subcategoría';
+var FIL, FILV={tab:'G', abiertas:{}};
 function filLimpiar(){ FIL={I:null, G:null, ctas:null, dir:'ambas', fte:'', vtr:true}; }
 filLimpiar();
 function filActivo(){ return !!(FIL.I||FIL.G||FIL.ctas||FIL.fte||!FIL.vtr); }

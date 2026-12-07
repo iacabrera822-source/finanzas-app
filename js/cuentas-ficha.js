@@ -64,7 +64,7 @@ function filaAdm(a,arch){
   if(det) b.appendChild(el('small','ns',det));
   r.addEventListener('click',function(){ fichaCuenta(a); }); r.appendChild(b);   /* toda la fila (nombre, saldo o ✏️) abre la ficha */
   if(arch){ var d=el('button','btn','Desarchivar'); d.type='button'; d.addEventListener('click',function(e){ e.stopPropagation(); desarchivar(a,d); }); r.appendChild(d); }
-  else { var tj=a.t==='tarjeta', v=tj?Math.abs(a.s||0):(a.s||0); r.appendChild(el('span','n'+(a.s<0?' neg2':''),(!tj&&v<0?'−':'')+(a.m==='CLP'?pesos(Math.abs(v)):simb(a.m)+cifra(Math.abs(v))))); r.appendChild(el('span','go','✏️')); }
+  else { var tj=a.t==='tarjeta', v=tj?Math.abs(a.s||0):(a.s||0); r.appendChild(el('span','n'+(a.s<0?' neg2':''),(!tj&&v<0?'−':'')+enMon(Math.abs(v),a.m))); r.appendChild(el('span','go','✏️')); }
   return r;
 }
 function desarchivar(a,btn){

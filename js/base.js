@@ -126,6 +126,9 @@ function tablaObj(v){
   return v.slice(1).filter(function(r){ return r && r.length && String(r[0]||'').trim(); }).map(function(r){
     var o={}; h.forEach(function(k,i){ o[k]=r[i]==null?'':String(r[i]).trim(); }); return o; });
 }
+/* Una hoja auxiliar ya leída (Cuentas, Fijos, Plan, Metas, Cobros) como lista de objetos; vacía si aún no llega */
+function hojaObj(h){ return AUXD[h]?tablaObj(AUXD[h]):[]; }
+var SINSUB='Sin subcategoría';
 function cfgUSD(){ var v=AUXD.Config; if(v) for(var i=0;i<v.length;i++){ if(/usd/i.test(String(v[i][0]||''))){ var n=num(v[i][1]); if(n) return n; } } return null; }
 var CTA_DEB='Me deben';
 function cbMovId(id){ if(!id) return null; for(var i=0;i<ALL.length;i++) if(ALL[i].m.id===id) return ALL[i]; return null; }

@@ -17,7 +17,7 @@ function reglaDe(p){
   return {p:p, txt:mcNorm(p.Nombre), cat:mcNorm(p['Categoría']), sub:mcNorm(p['Subcategoría']), dia:dia, dir:/^ant/i.test(p.Medio||'')?-1:1,
     activa:!/paus/i.test(p.Estado||'') && dia>=1 && dia<=31 && !!(mcNorm(p.Nombre)||mcNorm(p['Categoría']))};
 }
-function reglasMes(){ return (AUXD.Plan?tablaObj(AUXD.Plan):[]).filter(function(p){ return p.Tipo===REGLA_MES; }).map(reglaDe); }
+function reglasMes(){ return hojaObj('Plan').filter(function(p){ return p.Tipo===REGLA_MES; }).map(reglaDe); }
 /* x: {fecha, cat, sub, desc, nota} */
 function reglaCalza(r,x){
   if(!r.activa) return false;
@@ -81,7 +81,7 @@ function btnReglasMes(host){
 }
 /* Regla sugerida del sueldo: la categoría de tus ingresos fijos activos, desde el día 25 (Ignacio, 6-dic-2026) */
 function reglaSugerida(){
-  var f=(AUXD.Fijos?tablaObj(AUXD.Fijos):[]).filter(function(x){ return x.Tipo==='Ingreso' && si(x.Activo) && x['Categoría']; })[0];
+  var f=hojaObj('Fijos').filter(function(x){ return x.Tipo==='Ingreso' && si(x.Activo) && x['Categoría']; })[0];
   return f?{cat:f['Categoría'], sub:f['Subcategoría']||'', txt:'', dia:25, dir:1}:null;
 }
 function tarjetaSugerida(host){

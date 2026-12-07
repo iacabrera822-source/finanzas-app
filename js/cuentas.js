@@ -68,7 +68,7 @@ function dCuentas(){
       var suma=enTotal(a), row=el('button','arow'+(suma?'':' nosuma')); row.type='button';
       var nm=el('span',null,a.n); if(!suma) nm.appendChild(el('small','ns',inclCta(a)?'no suma: falta el dólar en Config':'no suma al total')); row.appendChild(nm);
       /* Tarjetas: monto sin signo + «por pagar»/«a favor». El resto: saldo negativo con «−» (no solo el color) */
-      var tj=g[0]==='tarjeta', ng=a.s<0 && !tj, v=el('span','n',(ng?'−':'')+(a.m==='CLP'?pesos(Math.abs(a.s)):simb(a.m)+cifra(Math.abs(a.s))));
+      var tj=g[0]==='tarjeta', ng=a.s<0 && !tj, v=el('span','n',(ng?'−':'')+enMon(Math.abs(a.s),a.m));
       if(a.s===0) v.classList.add('zero'); else if(tj){ v.classList.add(a.s<0?'neg2':'pos'); v.appendChild(el('small',null,a.s<0?'por pagar':'a favor')); } else { v.classList.add(a.s>0?'pos':'neg2'); if(ng) v.appendChild(el('small',null,g[0]==='cobrar'?'les debes':'en contra')); }
       if(suma && a.m!=='CLP' && a.s) v.appendChild(el('small',null,'≈ '+pesos(Math.abs(enPesos(a,a.s)))));
       if(a.sinConv) v.appendChild(el('small',null,a.sinConv+' sin convertir'));
@@ -123,7 +123,9 @@ function efecto(o,acc,mon){
   if(m.cuenta===acc) return m.tipoRaw==='I'?v:-v;
   return v; /* traspaso que entra */
 }
-function movsCuenta(acc){ return ALL.filter(function(o){ return o.m.cuenta===acc || (o.m.tipoRaw==='T' && o.m.cat===acc); }); }
+/* ¿El movimiento toca esta cuenta? Sale o entra de ella, o es un traspaso que le llega */
+function tocaCuenta(o,n){ return o.m.cuenta===n || (o.m.tipoRaw==='T' && o.m.cat===n); }
+function movsCuenta(acc){ return ALL.filter(function(o){ return tocaCuenta(o,acc); }); }
 
 function dCueDet(){
   var acc=CU.sel, inf=infoCta(acc), mon=inf.m||'CLP', tarj=inf.t==='tarjeta', D=tarj?(inf.dFac||0):0;
