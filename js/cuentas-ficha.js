@@ -13,11 +13,23 @@ function botInfo(){
   return BOTI;
 }
 /* «Sincronización»: Transacciones (avisos por correo) y Estado de cuenta (PDF mensual), en verde si el bot la registra y en naranjo si no */
+/* Tocar la fila muestra (o esconde) qué significa cada una; se recuerda mientras la ficha está abierta (se repinta al llegar la lista del bot) */
 function pintarSync(box,n,v){
   box.innerHTML=''; box.hidden=!v; if(!v) return;
-  box.appendChild(el('span','sync-t','Sincronización'));
-  [['Transacciones',v.avisos.indexOf(n)>=0],['Estado de cuenta',(v.estados||[]).indexOf(n)>=0]].forEach(function(x){
+  var tr=v.avisos.indexOf(n)>=0, ec=(v.estados||[]).indexOf(n)>=0;
+  box.appendChild(el('span','sync-t','Sincronización ⓘ'));
+  [['Transacciones',tr],['Estado de cuenta',ec]].forEach(function(x){
     var p=el('span','sync '+(x[1]?'on':'off'),x[0]); p.setAttribute('aria-label',x[0]+(x[1]?': conectado':': no conectado')); box.appendChild(p); });
+  box.setAttribute('role','button'); box.tabIndex=0; box.setAttribute('aria-expanded',box._ab?'true':'false');
+  if(box._ab){ var a=el('div','sync-ayuda');
+    a.appendChild(el('div',null,tr?'Transacciones ✓: el bot anota solo lo que el banco avisa por correo. Puede faltar algo (por ejemplo, una transferencia que te hacen sin poner tu email).'
+      :'Transacciones: el bot no recibe correos de esta cuenta que sepa leer; sus movimientos se anotan a mano'+(ec?' o salen del estado de cuenta.':'.')));
+    a.appendChild(el('div',null,ec?'Estado de cuenta ✓: cada mes el bot lee la cartola, la compara con tus movimientos y te deja en «Por revisar» lo que faltó.'
+      :'Estado de cuenta: el bot no lee la cartola de esta cuenta, así que lo que falte no se detecta solo.'));
+    box.appendChild(a); }
+  if(!box._clic){ box._clic=1; var tog=function(){ box._ab=!box._ab; pintarSync(box,box._n,box._v); };
+    box.addEventListener('click',tog); box.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } }); }
+  box._n=n; box._v=v;
 }
 /* El bot la registra (lista del Apps Script o, si no llegó, algún movimiento suyo vino de un correo o estado de cuenta) */
 function botLaUsa(n){

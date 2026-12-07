@@ -126,7 +126,7 @@ function servidor() {
   /* ⚙️ Administrar: lista, ficha de una cuenta (editar) y cuenta nueva */
   if (await clicPrimera('#cueNota .cue-adm')) {
     await anotar('cuentas-administrar', '#fondo');
-    if (await clicPrimera('#fondo .adm-n')) { await anotar('cuenta-editar', '#fondo'); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    if (await clicPrimera('#fondo .adm-n')) { await anotar('cuenta-editar', '#fondo'); await page.click('#fondo .cta-sync'); await anotar('cuenta-sincronizacion', '#fondo'); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
     if (await clicPrimera('#fondo .cta-nueva')) { await anotar('cuenta-nueva', '#fondo'); }
     await cerrarFicha();
   }

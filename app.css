@@ -544,7 +544,10 @@ details.pld.grupo .pldet .pli{padding-left:46px}
 .adm-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .ficha .cta-per{margin:8px 0 2px}
 .cta-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px;font-size:12.5px}
+.cta-sync{cursor:pointer}
 .cta-sync .sync-t{color:var(--muted);margin-right:2px}
+.sync-ayuda{flex-basis:100%;color:var(--muted);line-height:1.35}
+.sync-ayuda div+div{margin-top:4px}
 .sync{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-weight:600}
 .sync::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
 .sync.on{color:var(--ingreso);background:color-mix(in srgb,var(--ingreso) 14%,transparent)}
