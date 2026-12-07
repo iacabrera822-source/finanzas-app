@@ -1,13 +1,12 @@
 /* Agregar, editar, copiar, dividir y borrar movimientos (pasan por PanelApi.gs). */
 /* ---------- Agregar / editar / copiar / borrar movimientos (solo en la app: pasan por PanelApi.gs con el candado del bot) ---------- */
-var PIE_MOV=null, VOLVER_ED='← Volver a editar';  /* confirmarCambio usa el pie común (PIE_DESHACER) */
+var VOLVER_ED='← Volver a editar';
 function catalogo(tipo){
   var c={}, desde=sumarMeses(KHOY,-24);
   ALL.forEach(function(o){ if(o.m.tipoRaw!==tipo || !o.m.cat || o.k<desde) return;
     var x=c[o.m.cat]=c[o.m.cat]||{n:0,subs:{}}; x.n++; if(o.m.sub) x.subs[o.m.sub]=(x.subs[o.m.sub]||0)+1; });
   return c;
 }
-function ordenar(obj,f){ return Object.keys(obj).sort(function(a,b){ return f(obj[b])-f(obj[a]) || a.localeCompare(b); }); }
 function cuentasMov(){
   var c={}, desde=sumarMeses(KHOY,-12);
   SAL.forEach(function(a){ c[a.n]=c[a.n]||0; });
@@ -28,8 +27,7 @@ function selConOtra(sel,lst,valor,vacio,sinOtra){
 function campoDe(sel){ var i=sel.parentNode.querySelector('input.otra'); return (sel.value==='__otra' && i && !i.hidden)?i:sel; }
 function filaMov(v){ var r=[]; for(var i=0;i<17;i++) r.push(v[i]==null?'':String(v[i])); return r; }
 function guardarMov(accion,datos,desc){
-  return llamar('panel',{accion:accion,datos:datos}).then(function(r){
-    ULT={mov:true, c:r&&r.cambio, desc:desc}; actualizar();
+  return panelGuardar(accion,datos,desc).then(function(r){
     if(TG_ABIERTO && window.Telegram && Telegram.WebApp){ setTimeout(function(){ try{ Telegram.WebApp.close(); }catch(e){} },1500); }
     return r;
   });
@@ -45,7 +43,6 @@ function abrirDesdeEnlace(){
 /* Compra en USD que el bot pasa a pesos a diario hasta que se paga la tarjeta (bot/src/Code.js abiertaUSD): no se toca su CLP a mano
    (congelarPagoUSD necesita encontrarla «abierta», con Tipo de cambio vacío). */
 function botConvierte(m){ return m.moneda==='USD' && /d[oó]lares/i.test(m.cuenta) && /^(Correo|Aviso)/.test(m.fuente) && !m.tc && (m.tipoRaw==='G'||m.tipoRaw==='I'); }
-function fechaISO(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 /* Resumen de cambios en palabras: «Monto: $24.000 → $25.000» (sin Importe/Moneda/Tipo de cambio, que siguen al monto) */
 function difMov(antes,despues,T){
   var NOM=['Fecha',T==='T'?'Desde':'Cuenta',T==='T'?'Hacia':'Categoría','Subcategoría','Nota','Monto','Tipo','Descripción'];
@@ -207,7 +204,7 @@ function abrirMov(o,modo){
       var dif=difMov(m.raw,v,T); if(tc!=null) dif.push('Tipo de cambio: '+cifra(tc)+' por '+m.moneda+' (queda fijado)');
       if(!dif.length && !o.pendEst && !o.rev){ aviso('No cambiaste nada.'); return; }
       var lin=dif.length?dif:['Sin cambios en los datos.']; if(o.pendEst||o.rev) lin.push('Queda confirmado (sale de Pendientes).');
-      confirmarCambio('Guardar cambios',lin,function(){ return guardarMov('editar',{id:m.id,antes:m.raw,despues:v},'edición de '+desc); },PIE_MOV,{volver:VOLVER_ED});
+      confirmarCambio('Guardar cambios',lin,function(){ return guardarMov('editar',{id:m.id,antes:m.raw,despues:v},'edición de '+desc); },null,{volver:VOLVER_ED});
       return;
     }
     var nc=cuo?+cuo.value:1;
@@ -218,7 +215,7 @@ function abrirMov(o,modo){
         var mk=k===nc-1?monto-base*(nc-1):base, f=v.slice();
         f[0]=yy+'-'+('0'+mm).slice(-2)+'-'+('0'+dia).slice(-2); f[4]=nb+' (cuota '+(k+1)+'/'+nc+')'; f[5]=f[8]=String(mk); f[10]='Cuota programada'; filas.push(f); }
       var lc=['Compra de '+pesos(monto)+' en '+nc+' cuotas de '+pesos(base)+(monto-base*nc?(' (la última de '+pesos(monto-base*(nc-1))+')'):''), 'Desde '+fechaCorta(filas[0][0])+' hasta '+fechaCorta(filas[nc-1][0])+' · '+v[1], 'Categoría: '+v[2]+(v[3]?' · '+v[3]:''), 'Nota de cada cuota: «'+filas[0][4]+'»…'];
-      confirmarCambio('Agregar compra en cuotas',lc,function(){ return guardarMov('agregar',{filas:filas},nc+' cuotas de '+nb+' agregadas'); },PIE_MOV,{volver:VOLVER_ED});
+      confirmarCambio('Agregar compra en cuotas',lc,function(){ return guardarMov('agregar',{filas:filas},nc+' cuotas de '+nb+' agregadas'); },null,{volver:VOLVER_ED});
       return;
     }
     /* Nuevo y Copiar: directo, con «Guardado: …» y Deshacer */
@@ -243,5 +240,3 @@ function borrarMov(o){
     function(){ return guardarMov('borrar',{id:m.id,antes:m.raw},titulo(o)+' borrado'); },
     null,{etiqueta:'Borrar', peligro:true, hecho:'Borrado: '+titulo(o)});
 }
-$('fab').addEventListener('click',fabClic);
-$('fab2').addEventListener('click',pagarTarjeta);

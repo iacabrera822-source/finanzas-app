@@ -8,16 +8,8 @@ function estado(clase,msg,boton){
 var BTN_ACT={t:'Actualizar',f:actualizar}, BTN_REI={t:'Reintentar',f:actualizar}, ULT_LECTURA=0;
 var ERR_LEER='No pude leer la planilla. Toca Reintentar; si sigue, avísame.', SIN_RED='Sin conexión. Muestro lo último que cargué.';
 
-function valoresDe(res){
-  var p=res&&res.payload;
-  if(p===undefined && res && res.content && res.content[0] && typeof res.content[0].text==='string'){ try{ p=JSON.parse(res.content[0].text); }catch(e){ p=null; } }
-  if(typeof p==='string'){ try{ p=JSON.parse(p); }catch(e){ return null; } }
-  if(!p) return null;
-  if(Array.isArray(p.values)) return p.values;
-  if(p.content && Array.isArray(p.content.values)) return p.content.values;
-  if(p.result && Array.isArray(p.result.values)) return p.result.values;
-  return null;
-}
+/* Toda respuesta del endpoint llega como {payload}; una lectura trae payload.values (bot/src/PanelWeb.js) */
+function valoresDe(res){ var p=res&&res.payload; return p && Array.isArray(p.values)?p.values:null; }
 
 function recibir(res,deCache){
   var v=valoresDe(res);
@@ -43,9 +35,9 @@ function fallo(err){
 }
 
 function actualizar(){
-  if(!MCP){ location.reload(); return; }
+  if(!PEDIR){ location.reload(); return; }
   estado('warn','Actualizando…',null);
-  LEYENDO++; MCP.callTool(SRV,TOOL,INPUT).then(function(r){ LEYENDO--; recibir(r); },function(e){ LEYENDO--; fallo(e); });
+  releer(INPUT.range);
 }
 
 /* ---------- Al día sola (casi en tiempo real) ----------
@@ -55,28 +47,31 @@ var FIRMA={}, LEYENDO=0, SONDEO_MS=30000, ULT_SONDEO=0, SONDEANDO=false;
 function anotarFirma(rg,res){ var p=res&&res.payload; if(p && typeof p==='object' && p.firma){ FIRMA[rg]=p.firma; localGuardar(rg,p); } }
 function rangosVigilados(){ return [INPUT.range,'Config!A1:D20'].concat(HOJAS_AUX.map(function(h){ return h+'!A1:Z'; })); }
 function sondear(forzar){
-  if(!MCP || !listo || SONDEANDO || LEYENDO || document.visibilityState==='hidden' || navigator.onLine===false) return;
+  if(!PEDIR || !listo || SONDEANDO || LEYENDO || document.visibilityState==='hidden' || navigator.onLine===false) return;
   if(!forzar && Date.now()-Math.max(ULT_SONDEO,ULT_LECTURA)<SONDEO_MS-2000) return;
   SONDEANDO=true; ULT_SONDEO=Date.now();
-  MCP.callTool(SRV,'firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:rangosVigilados()}).then(function(r){
+  PEDIR('firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:rangosVigilados()}).then(function(r){
     SONDEANDO=false; var f=(r&&r.payload&&r.payload.firmas)||{};
     Object.keys(f).forEach(function(rg){ if(!f[rg]) return; if(!FIRMA[rg]){ FIRMA[rg]=f[rg]; return; } if(f[rg]!==FIRMA[rg]) releer(rg); });
   },function(){ SONDEANDO=false; });   /* sin red o servidor antiguo: sigue con lo que tiene */
 }
+/* ---------- Leer hojas: una sola puerta ----------
+   leerRango pide un rango; releer lo pide y lo deja puesto («Movimientos» pasa por recibir; las demás hojas por ponerLeida).
+   Lo usan el arranque, «Actualizar», el sondeo y, tras guardar, refrescarHoja (escritura.js). */
+function leerRango(rg){ return PEDIR('get_values',{spreadsheetId:INPUT.spreadsheetId, range:rg}); }
+function ponerHoja(rg,v){ var h=rg.split('!')[0]; AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); }
+function ponerLeida(rg,res){ var v=valoresDe(res); if(!v) return; anotarFirma(rg,res); ponerHoja(rg,v); dibujar(); }
 function releer(rg){
   LEYENDO++;
-  MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:rg}).then(function(r){
-    LEYENDO--;
-    if(rg===INPUT.range){ recibir(r); return; }
-    var v=valoresDe(r); if(!v) return; anotarFirma(rg,r);
-    var h=rg.split('!')[0]; if(h==='Config') AUXD.Config=v; else { AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); }
-    if(listo) dibujar();
-  },function(e){ LEYENDO--; if(rg===INPUT.range) fallo(e); });
+  leerRango(rg).then(function(r){ LEYENDO--; if(rg===INPUT.range) recibir(r); else ponerLeida(rg,r); },function(e){ LEYENDO--; if(rg===INPUT.range) fallo(e); });
 }
 
 function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Reintentar» arriba o vuelve a abrir la app.'; }
 
-/* ---------- Enchufe: endpoint de Apps Script con token ---------- */
+/* ---------- Enchufe: endpoint de Apps Script con token ----------
+   enchufeToken(token) devuelve la función que hace las peticiones: PEDIR(tool,input) → promesa con {payload}.
+   PEDIR es null mientras no haya token. Para escribir se usa llamar() (escritura.js), que devuelve el payload. */
+var PEDIR=null;
 function leerToken(){ try{ return localStorage.getItem(TOKEN_KEY)||''; }catch(e){ return ''; } }
 function guardarToken(t){ try{ if(t) localStorage.setItem(TOKEN_KEY,t); else localStorage.removeItem(TOKEN_KEY); }catch(e){} }
 /* POST text/plain para evitar el preflight de CORS */
@@ -97,13 +92,7 @@ function enchufeToken(tok){
         return {payload:r.payload};
       });
   }
-  return {
-    callTool:function(srv,tool,input){ return run(tool,input); },
-    watchTool:function(srv,tool,input,handler){
-      LEYENDO++; run(tool,input).then(function(r){ LEYENDO--; if(input && input.range) anotarFirma(input.range,r); handler({type:'data',result:r}); },function(e){ LEYENDO--; handler({type:'error',error:e}); });
-      return {unsubscribe:function(){}};
-    }
-  };
+  return run;
 }
 function pedirToken(msg){
   var c=$('cargando'); c.hidden=false; c.innerHTML='';
@@ -115,7 +104,7 @@ function pedirToken(msg){
   ok.addEventListener('click',function(){
     var t=i.value.trim(); if(t.length<20){ nota.textContent='Ese token se ve incompleto.'; return; }
     ok.disabled=true; ok.textContent='Probando…'; nota.textContent='';
-    enchufeToken(t).callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:'Config!A1:B2'}).then(function(){
+    enchufeToken(t)('get_values',{spreadsheetId:INPUT.spreadsheetId, range:'Config!A1:B2'}).then(function(){
       guardarToken(t); c.innerHTML=''; c.textContent='Cargando tus movimientos…'; iniciar(enchufeToken(t));
     },function(e){ ok.disabled=false; ok.textContent='Conectar'; nota.textContent=(e&&e.message==='token no válido')?'El token no es válido.':'No pude conectar: '+((e&&e.message)||e); });
   });
@@ -150,7 +139,7 @@ function localLeer(){
 /* Dibuja con lo guardado; devuelve true si había Movimientos */
 function desdeLocal(C){
   var mov=C[INPUT.range]; if(!mov) return false;
-  rangosVigilados().forEach(function(rg){ var x=C[rg]; if(!x || rg===INPUT.range) return; var h=rg.split('!')[0]; if(h==='Config') AUXD.Config=x.p.values; else AUXD[h]=x.p.values; FIRMA[rg]=x.p.firma; });
+  rangosVigilados().forEach(function(rg){ var x=C[rg]; if(!x || rg===INPUT.range) return; ponerHoja(rg,x.p.values); FIRMA[rg]=x.p.firma; });
   FIRMA[INPUT.range]=mov.p.firma; recibir({payload:mov.p},mov.t);
   return listo;
 }
@@ -159,30 +148,19 @@ function sincronizar(C){
   var R=rangosVigilados(), mov=false; SONDEANDO=true; ULT_SONDEO=Date.now();
   function leer(rg){ if(rg===INPUT.range) mov=true; releer(rg); }
   function fin(){ SONDEANDO=false; if(!mov){ ULT_LECTURA=Date.now(); estado('on','Al día '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT); } }   /* si se relee Movimientos, recibir() pone «Actualizado» */
-  MCP.callTool(SRV,'firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:R}).then(function(r){
+  PEDIR('firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:R}).then(function(r){
     var f=(r&&r.payload&&r.payload.firmas)||{};
     R.forEach(function(rg){ if(!C[rg] || !f[rg] || f[rg]!==C[rg].p.firma) leer(rg); });
     fin();
   },function(){ R.forEach(leer); fin(); });
 }
-function iniciar(m){
-  MCP=m;
-  if(/mov=/.test(ENLACE) || !window.indexedDB){ iniciarRed(m); return; }
+function iniciar(pedir){
+  PEDIR=pedir;
+  if(/mov=/.test(ENLACE) || !window.indexedDB){ iniciarRed(); return; }
   localAbrir().then(localLeer).then(function(C){
     var ok=false; try{ ok=desdeLocal(C); }catch(e){ console.warn(e); }
-    if(ok) sincronizar(C); else iniciarRed(m);
+    if(ok) sincronizar(C); else iniciarRed();
   });
 }
-function iniciarRed(m){
-  m.watchTool(SRV,TOOL,INPUT,function(ev){ if(ev.type==='data') recibir(ev.result); else fallo(ev.error); });
-  m.watchTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:'Config!A1:D20'},function(ev){
-    if(ev.type!=='data') return; var v=valoresDe(ev.result); if(v){ AUXD.Config=v; if(listo&&vista==='pre') dibujar(); }
-  });
-  HOJAS_AUX.forEach(function(h){
-    m.watchTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'},function(ev){
-      if(ev.type!=='data') return;                 /* si falla, el panel sigue con lo que tenga */
-      var v=valoresDe(ev.result); if(!v) return;
-      AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); if(listo) dibujar();
-    });
-  });
-}
+/* Sin datos guardados: baja todas las hojas */
+function iniciarRed(){ rangosVigilados().forEach(releer); }

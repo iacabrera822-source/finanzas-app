@@ -4,13 +4,9 @@
    (lo que cargas este mes y pagas el próximo). Solo escribe en la hoja «Plan», con confirmación,
    respaldo en «Cambios» y deshacer. Nunca toca «Movimientos». */
 var PM={mes:null}, AHORRO_DESDE='2026-11';
-var RX_TILDES=new RegExp('['+String.fromCharCode(0x300)+'-'+String.fromCharCode(0x36f)+']','g');
-function sinT(s){ return String(s||'').toLowerCase().normalize('NFD').replace(RX_TILDES,''); }
 function textoMov(o){ return sinT(o.m.nota+' '+o.m.desc); }
-function compacto(s){ return sinT(s).replace(/[^a-z0-9ñ]/g,''); }
 function alternativas(b){ return String(b||'').split('|').map(compacto).filter(Boolean); }
 function calzaBuscar(alts,o){ if(!alts.length) return false; var t=compacto(o.m.nota+' '+o.m.desc); return alts.some(function(a){ return t.indexOf(a)>=0; }); }
-function cfgUSD(){ var v=AUXD.Config; if(v) for(var i=0;i<v.length;i++){ if(/usd/i.test(String(v[i][0]||''))){ var n=num(v[i][1]); if(n) return n; } } return null; }
 /* Clave de un movimiento: su ID; si no tiene, fecha|monto|cuenta (sin espacios, para que la nota la conserve entera) */
 function claveMov(o){ return o.m.id || (o.fecha+'|'+o.m.clp+'|'+compacto(o.m.cuenta)); }
 function movPorClave(k){
@@ -35,15 +31,14 @@ function montoCLP(f,UF,USD){
   return m;
 }
 function esTarjetaMedio(m){ return /tarjeta/i.test(m||'') || infoCta(m).t==='tarjeta'; }
-/* Un fijo se busca en su mes contable (o.mc): el sueldo que llega el 28 cuenta para el mes siguiente por su regla (mes-contable.js) */
-function enVentana(f,o,M){ return o.mc===M; }
 /* Lo que entró o salió en el mes K (hasta el día «hasta») pero cuenta en otro mes: su efecto en las cuentas no es de K y se aparta
    (ingreso +, gasto −). Generaliza el «sueldo adelantado» de antes; un gasto pagado por adelantado se devuelve. */
 function deOtroMes(K,hasta){ return ALL.filter(function(o){ return o.k===K && o.mc!==K && !o.pend && (o.tipo==='G'||o.tipo==='I') && o.fecha<=hasta; }); }
 function aparteDe(l){ return l.reduce(function(s,o){ return s+(o.tipo==='I'?o.monto:-o.monto); },0); }
+/* Un fijo se busca en su mes contable (o.mc): el sueldo que llega el 28 cuenta para el mes siguiente por su regla (mes-contable.js) */
 function candidatoFijo(f,M,usados,o){
   var tipo=f.Tipo==='Ingreso'?'I':'G';
-  if(usados.has(o) || o.tipo!==tipo || o.pend || o.monto<=0 || o.fecha>FHOY || !enVentana(f,o,M)) return false;
+  if(usados.has(o) || o.tipo!==tipo || o.pend || o.monto<=0 || o.fecha>FHOY || o.mc!==M) return false;
   if(f._soloMedio && o.m.cuenta!==f.Medio) return false;          /* mismo texto en varias tarjetas: debe ser su tarjeta */
   return true;
 }
@@ -102,7 +97,7 @@ function saldoAl(a,f){
 }
 function finDeMes(M){ var y=+M.slice(0,4), m=+M.slice(5,7); return M+'-'+('0'+dim(y,m)).slice(-2); }
 /* Cómo cerró realmente un mes pasado: cuentas − lo apartado para otro mes − deuda de tarjetas */
-function cierreMes(M,fijos,USD){
+function cierreMes(M){
   var f=finDeMes(M), cuentas=0, deuda=0;
   SAL.forEach(function(a){
     if(!enTotal(a)) return;                       /* qué suma: regla única de Cuentas (cuentas.js); dólares convertidos */
@@ -115,7 +110,7 @@ function cierreMes(M,fijos,USD){
 /* Recorrido diario de «cuentas − tarjetas − lo apartado para otro mes» (lo mismo que cierreMes, día a día)
    de los meses desde..hasta. Un solo recorrido de ALL: parte del saldo de hoy y retrocede día a día deshaciendo lo de cada día.
    Devuelve {'2026-11':[día 1, día 2, … último]} (los días posteriores a hoy quedan en null). */
-function curvasMeses(desde,hasta,fijos){
+function curvasMeses(desde,hasta){
   var cs=[], ix={}, ef={}, ini=desde+'-01', out={}, sl={};
   SAL.forEach(function(a){
     if((a.t!=='cuenta' && a.t!=='tarjeta') || !enTotal(a)) return;     /* qué suma: la misma regla que cierreMes y «Hoy tienes» */
@@ -142,7 +137,7 @@ function curvasMeses(desde,hasta,fijos){
 }
 /* Datos de «Cómo vas vs. otros meses» para el mes M (en curso: al día de hoy y cierre proyectado R.sobra; pasado: su cierre) */
 function datosVs(M,R){
-  var fijos=AUXD.Fijos?tablaObj(AUXD.Fijos):[], actual=M===KHOY, C=curvasMeses(sumarMeses(M,-6),M,fijos);
+  var actual=M===KHOY, C=curvasMeses(sumarMeses(M,-6),M);
   var v=C[M], N=actual?+FHOY.slice(8):v.length, meses=[];
   for(var k=1;k<=6;k++){ var K=sumarMeses(M,-k), w=C[K], n=Math.min(N,w.length); meses.push({M:K, v:w, n:n, al:w[n-1], cie:w[w.length-1]}); }
   var yo={M:M, v:v, n:N, al:v[N-1], cie:actual&&R?Math.round(R.sobra):v[v.length-1], proy:actual};
@@ -254,7 +249,7 @@ function planMes(M){
   c.pagos=R.tarjetas.filter(function(x){ return x.esteMes && x.vieja>0; });
   c.cobrar=R.cobrar.filter(function(x){ return x.estado==='pendiente'; });
   c.punt=R.puntuales.filter(function(x){ return x.estado==='pendiente' && !x.tarjeta; });
-  c.debo=typeof ydDelMes==='function'?ydDelMes(M):[];      /* «Yo debo» pendiente de este mes (yo-debo.js): sale de la cuenta, como un planeado */
+  c.debo=ydDelMes(M);      /* «Yo debo» pendiente de este mes (yo-debo.js): sale de la cuenta, como un planeado */
   c.pres=R.presup.filter(function(x){ return !x.tarjeta && x.monto>x.gastado; });
   /* El ahorro no compensa entre metas: lo que pusiste de más en una no cubre lo que falta en otra */
   R.metas.forEach(function(x){ x.falta=Math.max(0,x.plan-x.mes); });

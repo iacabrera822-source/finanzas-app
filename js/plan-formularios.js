@@ -1,27 +1,9 @@
-/* Formularios del plan: topes, gastos planeados, postergados, fijos (nuevo/editar/pausar) y metas (nueva/editar). */
-/* ---------- Campos ---------- */
-function campo(box,etq,tipo,valor,ph){
-  var w=el('label','creal'); w.appendChild(el('span',null,etq));
-  var i=document.createElement(tipo==='select'?'select':'input'); if(tipo!=='select'){ i.type=tipo; if(tipo==='number') i.inputMode='numeric'; }
-  if(ph) i.placeholder=ph; if(valor!=null && tipo!=='select') i.value=valor;
-  w.appendChild(i); box.appendChild(w); return i;
-}
-function opciones(sel,lst,valor){ lst.forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; sel.appendChild(o); }); if(valor!=null) sel.value=valor; return sel; }
+/* Formularios del plan: topes, gastos planeados, postergados, fijos (nuevo/editar/pausar) y metas (nueva/editar); fichas de un ítem y de un fijo. */
 function mesesPlan(){ var r=[]; for(var k=-1;k<=12;k++){ var m=sumarMeses(KHOY,k); r.push([m,nombre(m)+(k===0?' (este mes)':k===1?' (próximo)':'')]); } return r; }
 /* Categorías de gasto (las más usadas primero) o de ingreso */
 function categoriasDe(tipo){ return ordenar(catalogo(tipo==='I'?'I':'G'),function(x){ return x.n; }); }
 function mediosPlan(){ return [['Tarjeta','Tarjeta (cualquiera)']].concat(SAL.filter(function(a){ return a.t==='tarjeta'||a.t==='cuenta'; }).map(function(a){ return [a.n,a.n]; })); }
-function conValor(lst,v){ if(v && !lst.some(function(x){ return x[0]===v; })) lst.push([v,v]); return lst; }
-function leerMonto(i){ var v=String(i.value||'').replace(/[^\d]/g,''); return v===''?'':v; }
-/* Guarda sin pantalla de confirmación: al terminar cierra las hojas y avisa con «Deshacer» */
-function guardarDirecto(btn,fn,txt){
-  var t0=btn?btn.textContent:''; if(btn){ btn.disabled=true; btn.textContent=btn.classList.contains('chk')?'…':'Guardando…'; }
-  return Promise.resolve().then(fn).then(function(){ cerrarCapas(); aviso(txt,true); },
-    function(e){ if(btn){ btn.disabled=false; btn.textContent=t0; } aviso('No se pudo guardar: '+String(e&&e.message||e),'error'); });
-}
-/* Filas de hojas con columnas por nombre (Fijos, Metas): una columna que no existe se ignora */
-function cabe(h){ return ((AUXD[h]&&AUXD[h][0])||[]).map(function(x){ return String(x).trim(); }); }
-function tieneCol(h,c){ return cabe(h).indexOf(c)>=0; }
+function leerMonto(i){ return String(i.value||'').replace(/[^\d]/g,''); }
 function filaNueva(h,obj){ var c=cabe(h), r=[]; for(var i=0;i<ncolHoja(h);i++){ var v=obj[c[i]]; r.push(v==null?'':String(v)); } return r; }
 /* {op, det}: la fila con los cambios y el resumen legible; un número igual escrito distinto («100.000» = «100000») no cuenta como cambio */
 function cambiosHoja(h,id,cam,etq){
@@ -98,8 +80,7 @@ function copiarPresupuestos(prev,M,btn){
 }
 
 /* ---------- Gastos planeados y postergados ---------- */
-function abrirNuevo(M,tipo0,pre){
-  if(tipo0==='Presupuesto') return abrirTope(M,pre);
+function abrirNuevo(M,tipo0){
   var box=hojaBase('Gasto planeado','Lo descuento de «Te sobran» hasta que aparezca el gasto.');
   var tipo=opciones(campo(box,'¿Para cuándo?','select'),[['Puntual','Para un mes'],['Postergado','Algún día (sin mes)']],tipo0==='Postergado'?'Postergado':'Puntual');
   var nom=campo(box,'Nombre','text','','Ej.: Regalo de navidad para papá');
@@ -243,4 +224,80 @@ function abrirNuevaMeta(){
     guardarDirecto(this,function(){ return escribirHoja('Metas',[],[filaNueva('Metas',o)],'meta '+n); },'Meta agregada: '+n);
   }]])).lastChild.classList.add('pri');
   nom.focus();
+}
+/* ---------- Ítems del Plan y fijos: fichas y cambios de estado ---------- */
+function cambiarItem(x,cambios,titulo,detalle){
+  var antes=filaDePlan(x.p), despues=antes.slice();
+  Object.keys(cambios).forEach(function(k){ despues[PLAN_COLS.indexOf(k)]=cambios[k]; });
+  confirmarCambio(titulo,detalle,function(){ return escribirPlan([{id:x.p.ID, antes:antes, despues:despues}],[],titulo); });
+}
+/* Campo «monto real» (opcional): para cuando lo que costó no es el movimiento completo o no hay movimiento */
+function campoReal(box,valor,ayuda,etq){
+  var w=el('label','creal'); w.appendChild(el('span',null,etq||'Monto real (opcional)'));
+  var i=document.createElement('input'); i.type='number'; i.inputMode='numeric'; i.placeholder=ayuda; if(valor!=null) i.value=Math.round(valor);
+  w.appendChild(i); box.appendChild(w); return i;
+}
+function leerReal(i){ var v=String(i.value||'').replace(/[^\d-]/g,''); return v===''?null:+v; }
+/* Gasto planeado (o reembolso esperado antiguo): solo los botones que cambian algo según su estado */
+function abrirItem(x,R){
+  var cobro=x.tipo==='Por cobrar', hecho=cobro?'Recibido':'Hecho', tipoTxt=cobro?'Reembolso esperado':'Gasto planeado';
+  var box=hojaBase(x.p.Nombre,tipoTxt+' · '+pesos(x.monto)+' · '+nombre(x.p.Mes)+(x.mov?' · '+(x.estado==='detectado'?'parece ser':'asociado a')+': '+ocTxt(x.mov.nota||x.mov.cat):''));
+  var ir=campoReal(box,realDe(x.p),'vacío = monto del movimiento'), b=[];
+  if(x.estado!=='hecho') b.push(['Marcar '+hecho.toLowerCase(),function(){ var r=leerReal(ir); cambiarItem(x,{Estado:'Hecho', Nota:notaCon(x.p.Nota,{mov:x.mov?claveMov(x.mov):null, real:r})},x.p.Nombre+': '+hecho.toLowerCase(),['Estado: '+(x.p.Estado||'—')+' → Hecho'].concat(r!=null?['Monto real: '+pesos(r)+' (planeado '+pesos(x.monto)+')']:[])); }]);
+  if(x.estado!=='descartado') b.push(['Descartar',function(){ cambiarItem(x,{Estado:'Descartado'},x.p.Nombre+': descartado',['Estado: '+(x.p.Estado||'—')+' → Descartado','Deja de contar en el plan.']); }]);
+  if(x.estado==='hecho'||x.estado==='descartado') b.push(['Volver a pendiente',function(){ cambiarItem(x,{Estado:'Pendiente', Nota:notaCon(x.p.Nota,{})},x.p.Nombre+': pendiente',['Estado: '+(x.p.Estado||'—')+' → Pendiente','Se quita la asociación y el monto real.']); }]);
+  botones(box,b);
+  bloqueEditar(box,x.p,true);
+  var as=plegable(box,'Asociar a otro movimiento');
+  buscadorMov(as,{filtro:cobro?R.esMovCobro:R.esMovPunt, mes:x.p.Mes, onPick:function(o){
+    var r=leerReal(ir);
+    cambiarItem(x,{Estado:'Hecho', Nota:notaCon(x.p.Nota,{mov:claveMov(o), real:r})},x.p.Nombre+': asociado',
+      ['Asociar a: '+(o.nota||o.cat)+' ('+pesos(o.monto)+', '+fechaCorta(o.fecha)+')','Estado: '+(x.p.Estado||'—')+' → Hecho',
+       'Monto que cuenta: '+pesos(r!=null?r:Math.abs(o.monto))+' (planeado '+pesos(x.monto)+')']);
+  }});
+}
+/* Fijo: ajuste solo para este mes, guardado como fila Tipo «Fijo» en la hoja Plan */
+function ajusteFijo(x,M,estado,marcas){
+  var nota=notaCon(x.fila?x.fila.Nota:'',Object.assign({fijo:x.f.ID},marcas));
+  if(x.fila){ var antes=filaDePlan(x.fila), despues=antes.slice(); despues[8]=estado; despues[9]=nota; return {ops:[{id:x.fila.ID, antes:antes, despues:despues}], nuevas:[]}; }
+  return {ops:[], nuevas:[['f-'+x.f.ID+'-'+M, M, 'Fijo', x.nombre, x.f['Categoría']||'', x.f['Subcategoría']||'', x.monto!=null?String(Math.round(x.monto)):'', x.f.Medio||'', estado, nota]]};
+}
+/* Sin confirmación: un toque, aviso con «Deshacer» */
+function marcarFijo(x,M,estado,marcas,txt,btn){
+  var a=ajusteFijo(x,M,estado,marcas);
+  return guardarDirecto(btn,function(){ return escribirPlan(a.ops,a.nuevas,txt); },txt);
+}
+/* Hoja del fijo: estado → acciones principales → plegados (otro monto, asociar, editar) → pausar */
+function abrirFijo(x,R){
+  var M=R.M, I=x.tipo==='I', pag=I?'recibido':'pagado', mesN=mesCorto(M);
+  var est={pagado:I?'Recibido':'Pagado', pendiente:atrasado(x,M)?'Atrasado':'Pendiente', omitido:'No toca este mes', pausado:'Pausado', no:'No toca este mes', falto:'No lo encontré'}[x.estado]||x.estado;
+  var box=hojaBase(x.nombre,(x.monto!=null?pesos(x.monto):'¿?')+(x.orig?' ('+x.orig+')':'')+' · '+(I?'ingreso':'gasto')+' fijo'+(x.dia?' · día '+x.dia:'')+(x.f.Medio?' · '+x.f.Medio:''));
+  var st=el('div','fest'); st.appendChild(el('span',null,mesN+': ')); st.appendChild(chipE(est+(x.aj?' (a mano)':''),x.estado==='pagado'?'ok':(x.estado==='pendiente'||x.estado==='falto')?(atrasado(x,M)?'mal':'rev'):null)); box.appendChild(st);
+  if(x.mov){ var vm=el('button','btn fanc','Ver movimiento: '+ocTxt(x.mov.nota||x.mov.cat)+' · '+fechaCorta(x.mov.fecha)); vm.addEventListener('click',function(){ ficha(x.mov); }); box.appendChild(vm); }
+  var pendiente=x.estado==='pendiente'||x.estado==='falto';
+  if(pendiente && x.parecido){
+    var pa=el('div','info pav'); pa.appendChild(el('span',null,'¿Es este? '+ocTxt(x.parecido.nota||x.parecido.cat)+' · '+fechaCorta(x.parecido.fecha)+' · '+pesos(x.parecido.monto)));
+    var si1=el('button','btn','Sí, es este'); si1.addEventListener('click',function(){ marcarFijo(x,M,'Hecho',{mov:claveMov(x.parecido)},(I?'Recibido: ':'Pagado: ')+x.nombre,si1); }); pa.appendChild(si1); box.appendChild(pa);
+  }
+  var b=[];
+  if(pendiente) b.push(['Marcar '+pag,function(){ marcarFijo(x,M,'Hecho',{},(I?'Recibido: ':'Pagado: ')+x.nombre,this); }],
+    ['Este mes no toca',function(){ marcarFijo(x,M,'Descartado',{},x.nombre+': no toca en '+mesN,this); }]);
+  else if(x.aj==='hecho') b.push(['Volver a pendiente',function(){ marcarFijo(x,M,'Pendiente',{},x.nombre+': pendiente',this); }]);
+  else if(x.aj==='descartado') b.push(['Sí toca este mes',function(){ marcarFijo(x,M,'Pendiente',{},x.nombre+': vuelve a '+mesN,this); }]);
+  if(b.length){ var ac=botones(box,b); ac.classList.add('grande'); if(pendiente) ac.firstChild.classList.add('pri'); }
+  if(x.t!=='pausado' && x.estado!=='no'){
+    var om=plegable(box,(I?'Recibido':'Pagado')+' con otro monto');
+    var ir=campoReal(om,x.aj?x.real:(x.ajMonto?x.monto:null),'Ej.: '+(x.monto!=null?Math.round(x.monto):''),'Monto de '+mesN);
+    var bo=[['Marcar '+pag+' con este monto',function(){ var r=leerReal(ir); if(r==null){ errorCampo(ir,'Escribe el monto.'); return; } marcarFijo(x,M,'Hecho',{mov:x.mov?claveMov(x.mov):null, real:r},x.nombre+': '+pag+' '+pesos(r),this); }]];
+    if(pendiente) bo.push(['Solo cambiar lo que espero',function(){ var r=leerReal(ir); if(r==null){ errorCampo(ir,'Escribe el monto.'); return; } marcarFijo(x,M,'Pendiente',{real:r},x.nombre+': este mes '+pesos(r),this); }]);
+    botones(om,bo);
+    var as=plegable(box,'Asociar a otro movimiento');
+    buscadorMov(as,{filtro:function(o){ return I?o.tipo==='I':(o.tipo==='G' && o.monto>0); }, mes:M, onPick:function(o){
+      marcarFijo(x,M,'Hecho',{mov:claveMov(o)},x.nombre+': '+pag+' con '+(o.nota||o.cat)+' ('+fechaCorta(o.fecha)+')');
+    }});
+  }
+  bloqueEditarFijo(plegable(box,'Editar fijo'),x);
+  var ab=el('div','acc-borrar'), pz=el('button','btn',si(x.f.Activo)?'Pausar este fijo':'Reanudar este fijo'); pz.type='button';
+  pz.addEventListener('click',function(){ pausarFijo(x,pz); }); ab.appendChild(pz); box.appendChild(ab);
+  if(x.t==='pausado') box.appendChild(el('div','ffec','Pausado: no cuenta en el plan hasta que lo reanudes.'));
 }

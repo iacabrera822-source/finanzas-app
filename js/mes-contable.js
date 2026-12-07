@@ -46,9 +46,7 @@ function pasoMes(o,K){ var v=filaMov(o.m.raw); v[0]=o.fecha; v[12]=K; return {ac
 function pasoRegla(fila){ return {accion:'guardarAux', datos:{hoja:'Plan', columnas:PLAN_COLS, filas:[fila]}}; }
 function mcLote(pasos,desc,bt){
   var t0=bt?bt.textContent:''; if(bt){ bt.disabled=true; bt.textContent='Guardando…'; }
-  return llamar('panel',{accion:'lote',datos:{pasos:pasos}}).then(function(r){
-    ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:['Plan']}; actualizar(); return refrescarHoja('Plan');
-  }).then(function(){ cerrarCapas(); dibujar(); aviso(desc,true); },
+  return guardarLote(pasos,desc,['Plan']).then(function(){ cerrarCapas(); dibujar(); aviso(desc,true); },
     function(e){ if(bt){ bt.disabled=false; bt.textContent=t0; } aviso('No se pudo guardar: '+(e&&e.message||e),'error'); });
 }
 /* ---------- Ficha: «Cuenta en [nov] [dic] [ene]» ---------- */

@@ -4,10 +4,10 @@
                           op.quieto: no sube al principio (el buscador 🔍 de Movimientos también es un paso).
      navSaltar(v,fn)      salta a otra pestaña (v) y entra a lo que fn deja; atrás regresa a la pestaña de origen.
      navSoltar()          tras borrar lo que se estaba viendo: cierra las hojas y sale de la sub-pantalla sin pasar por ella al ir atrás.
-     capaAbrir(box,op)    abre una hoja (.ficha) sobre las demás (la anterior queda oculta, no se borra). op: {clave, borrador}
+     capaAbrir(box,op)    abre una hoja (.ficha) sobre las demás (la anterior queda oculta, no se borra). op: {clave}
                           · clave: si la hoja de arriba tiene la misma clave, se reemplaza (redibujo de la misma hoja).
-                          · borrador(): al cerrar con atrás, null si no hay cambios o una función que reabre lo escrito.
-     capaBorrador(fn)     pone el borrador() de la hoja de arriba.   capaArriba(): la hoja (.ficha) visible.
+     capaBorrador(fn)     pone el borrador de la hoja de arriba: fn() se llama al cerrarla con atrás y devuelve null si no hay
+                          cambios o una función que reabre lo escrito.   capaArriba(): la hoja (.ficha) visible.
      cerrarCapas()        cierra todas las hojas (al guardar con éxito), sin borradores.
      capasReservar()      como cerrarCapas, pero guarda la entrada de historial de la hoja para la próxima que se abra sola (sin toque),
                           p. ej. «Pagué por otros» tras recargar: así atrás también la cierra. reservaSoltar() la devuelve si al final no se abre.
@@ -153,9 +153,9 @@ function pintarVolver(){
 function capaArriba(){ var c=CAPAS[CAPAS.length-1]; return c?c.box:null; }
 function capaAbrir(box,op){
   op=op||{}; var f=$('fondo'), top=CAPAS[CAPAS.length-1];
-  if(op.clave && top && top.clave===op.clave){ f.replaceChild(box,top.box); top.box=box; if(op.borrador) top.borrador=op.borrador; arrastre(box); return box; }
+  if(op.clave && top && top.clave===op.clave){ f.replaceChild(box,top.box); top.box=box; arrastre(box); return box; }
   if(top) top.box.hidden=true;
-  CAPAS.push({box:box, clave:op.clave||'', borrador:op.borrador||null, foco:document.activeElement});
+  CAPAS.push({box:box, clave:op.clave||'', borrador:null, foco:document.activeElement});
   f.appendChild(box); f.hidden=false; document.body.style.overflow='hidden'; arrastre(box);
   RESERVA=0; navSync();          /* usa la entrada reservada, o agrega una si hubo toque (si no, se agrega en el próximo) */
   return box;
@@ -172,7 +172,6 @@ function capaCerrar(silencio){
 function cerrarCapas(){ while(CAPAS.length) capaCerrar(true); navSync(); }
 function capasReservar(){ var tenia=HN>RESERVA+pasosDe(vista); while(CAPAS.length) capaCerrar(true); if(tenia) RESERVA=1; navSync(); }
 function reservaSoltar(){ if(RESERVA){ RESERVA=0; navSync(); } }
-function cerrarFicha(){ cerrarCapas(); }   /* nombre antiguo */
 /* Borrador de un formulario: valores de sus campos y de sus selectores .seg */
 function formFoto(box){
   return {seg:[].map.call(box.querySelectorAll('.seg'),function(s){ var b=s.querySelector('[aria-pressed=true]'); return b?(b.dataset.t||b.textContent):''; }),

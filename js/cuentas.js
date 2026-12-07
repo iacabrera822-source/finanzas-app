@@ -2,12 +2,6 @@
 /* ---------- Cuentas ---------- */
 var GRUPOS=[['efectivo','Efectivo'],['cuenta','Cuentas'],['tarjeta','Tarjetas de crédito'],['cobrar','Me deben'],['inversion','Inversiones']];
 var GMAP={'efectivo':'efectivo','cuentas':'cuenta','tarjetas de crédito':'tarjeta','tarjetas de credito':'tarjeta','inversiones':'inversion','por cobrar':'cobrar'};
-/* Tabla de una hoja (encabezado + filas) -> lista de objetos por nombre de columna */
-function tablaObj(v){
-  var h=(v[0]||[]).map(function(x){return String(x).trim();});
-  return v.slice(1).filter(function(r){ return r && r.length && String(r[0]||'').trim(); }).map(function(r){
-    var o={}; h.forEach(function(k,i){ o[k]=r[i]==null?'':String(r[i]).trim(); }); return o; });
-}
 /* Saldo de cada cuenta = saldo inicial (hoja «Cuentas») + movimientos posteriores hasta hoy (sin cuotas futuras).
    Sin «Fecha saldo inicial» (cuentas creadas en la app: parten en $0) suman todos sus movimientos, también los que se carguen con fecha anterior.
    Las archivadas (columna Oculta) quedan aparte en SALARCH: no se muestran ni se eligen, pero su historial sigue. */
@@ -20,7 +14,7 @@ function recalcSaldos(){
   var todas=filas.map(function(f){
     var n=f['Cuenta'], mon=f['Moneda']||'CLP', s0=num(f['Saldo inicial'])||0, f0=fecha(f['Fecha saldo inicial'])||'0000-00-00', s=s0, sc=0, nm=0;
     (idx[n]||[]).forEach(function(o){ nm++; if(o.fecha<=f0 || o.fecha>FHOY) return; var e=efecto(o,n,mon); if(e==null) sc++; else s+=e; });
-    var on=num(f['Orden']), ex=n===CTA_DEB && typeof cbSinMov==='function'?cbSinMov():0; s+=ex;   /* cobros sin movimiento (cobros.js) */
+    var on=num(f['Orden']), ex=n===CTA_DEB?cbSinMov():0; s+=ex;   /* cobros sin movimiento (cobros.js) */
     return {n:n, t:GMAP[(f['Grupo']||'').toLowerCase()]||'cuenta', m:mon, s:Math.round(s*100)/100, s0:s0, f0:f0,
       dFac:+f['Día facturación']||0, dPago:+f['Día pago']||0, pago:f['Cuenta de pago']||'', incl:si(f['Incluir en total']),
       oculta:si(f['Oculta']), orden:on==null?999:on, extra:ex, sinConv:sc, nMov:nm, pareja:f['Tarjeta pareja']||'', d4:f['Últimos 4']||'', fila:f};
@@ -107,7 +101,6 @@ function pagarTarjeta(){
   abrirMov({titulo:'Pagar '+acc, ayuda:'Revisa el monto: parte con todo lo que debes hoy (sin cuotas futuras). Si el bot ya registró este pago desde el correo, no lo agregues de nuevo.',
     m:{tipoRaw:'T', cuenta:desde, cat:acc, sub:'', nota:'Pago tarjeta '+acc, clp:inf.s<0?Math.round(-inf.s):null, moneda:'CLP', desc:''}},'prefill');
 }
-function dim(y,m){ return new Date(y,m,0).getDate(); }
 /* Periodo de facturación (clave = mes en que cierra) */
 function perDe(f,D){
   if(!D) return f.slice(0,7);
@@ -228,3 +221,4 @@ function filaCta(o,x,acc,mon){
   mt.small=x.saldo!=null?'saldo '+enMon(x.saldo,mon):o.fecha>FHOY?'futuro':'';
   return fila(o,{monto:mt});
 }
+function irCuenta(n){ navSaltar('cue',function(){ CU.sel=n; CU.modo='m'; CU.per=null; CU.anio=null; }); }

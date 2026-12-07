@@ -8,15 +8,12 @@ var CB={tab:'rev', v:'lista', sel:null, sald:false, ocupado:false}, CBM=null;
 var CB_ICON={viaje:'✈️',vuelo:'✈️',comida:'🍔',restaurant:'🍔',regalo:'🎁',salida:'🍻',carrete:'🍻',super:'🛒',transporte:'🚕',uber:'🚕'};
 
 /* ---------- utilidades ---------- */
-function cbH(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(x){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
 function cbNorm(x){ return sinT(x).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function cbTitulo(s){ return String(s||'').toLowerCase().replace(/(^|\s)\S/g,function(x){ return x.toUpperCase(); }).trim(); }
 function cbId(p){ var s=''; for(var i=0;i<12;i++) s+=Math.floor(Math.random()*16).toString(16); return p+s; }
 function cbMonto(s){ var d=String(s==null?'':s).replace(/[^\d-]/g,''); return d&&d!=='-'?+d:0; }
 function cbIx(c){ return COLS.indexOf(c); }
 function cbIcon(c){ var k=sinT(c.cat+' '+c.n); for(var x in CB_ICON) if(k.indexOf(x)>=0) return CB_ICON[x]; return '🧾'; }
-function cbMovId(id){ if(!id) return null; for(var i=0;i<ALL.length;i++) if(ALL[i].m.id===id) return ALL[i]; return null; }
-function cbBase(id){ return String(id||'').replace(/-\d+$/,''); }
 
 /* ---------- modelo (lee la hoja «Cobros») ---------- */
 function cbFilas(){
@@ -130,9 +127,7 @@ function cbLote(pasos,desc,despues,callado){
   /* El botón tocado (cbClic lo deja en CB.btn) se desactiva y dice «Guardando…»; sin botón, aviso */
   var bt=(!callado && CB.btn && CB.btn.tagName==='BUTTON')?CB.btn:null, bt0=bt?bt.innerHTML:'';
   CB.ocupado=true; if(bt){ bt.disabled=true; bt.textContent='Guardando…'; } else if(!callado) aviso('Guardando…');
-  return llamar('panel',{accion:'lote',datos:{pasos:pasos}}).then(function(r){
-    ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:['Cobros']}; actualizar(); return refrescarHoja('Cobros');
-  }).then(function(){ CB.ocupado=false; CBM=null; if(despues) despues(); cerrarCapas(); dibujar(); aviso(desc,true); },
+  return guardarLote(pasos,desc,['Cobros']).then(function(){ CB.ocupado=false; CBM=null; if(despues) despues(); cerrarCapas(); dibujar(); aviso(desc,true); },
     function(e){ CB.ocupado=false; if(bt){ bt.disabled=false; bt.innerHTML=bt0; } if(!callado) aviso('No se pudo guardar: '+(e&&e.message||e),'error'); throw e; });
 }
 /* Diferencia chica tras un pago: si falta ≤ tope se asume (gasto desde «Me deben»); si sobra ≤ tope, reembolso (gasto negativo) */
@@ -240,14 +235,6 @@ function cbPagaParte(o){
 }
 
 /* ---------- vista: pestaña Pendientes ---------- */
-function dPenSeg(){
-  var nI=cbInbox().length, nR=ALL.filter(function(o){ return o.pendEst||o.rev; }).length, s=$('penSeg'), nD=ydPend().filter(function(x){ return x.f && x.f<=FHOY; }).length;
-  s.innerHTML='<button data-t="rev" aria-pressed="'+(CB.tab==='rev')+'">Por revisar'+(nR?' <span class="cb-badge">'+nR+'</span>':'')+'</button>'+
-    '<button data-t="deb" aria-pressed="'+(CB.tab==='deb')+'">Me deben'+(nI?' <span class="cb-badge">'+nI+'</span>':'')+'</button>'+
-    '<button data-t="debo" aria-pressed="'+(CB.tab==='debo')+'">Yo debo'+(nD?' <span class="cb-badge">'+nD+'</span>':'')+'</button>';   /* yo-debo.js; insignia = vencen hoy o vencidos */
-  ['penRes','penNota','penDias','penHist'].forEach(function(id){ if(CB.tab!=='rev') $(id).hidden=true; else if(id==='penRes'||id==='penHist') $(id).hidden=false; });
-  $('cbHost').hidden=CB.tab!=='deb'; $('ydHost').hidden=CB.tab!=='debo';
-}
 function dCobros(){
   CBM=null; CBBAR=null; dPenSeg(); dYoDebo(); if(CB.tab!=='deb'){ pintarVolver(); return; }
   var host=$('cbHost'), c=CB.sel&&cbM().porId[CB.sel];
@@ -592,7 +579,6 @@ function cbNombreUnico(n){ var M=cbM(), k=n, i=2; while(M.cobros.some(function(c
 function cbP(id){ return cbM().partes[id]; }
 function cbFilaDe(id){ var r=null; cbFilas().forEach(function(x){ if(x.ID===id) r=x; }); return r; }
 var CBA={
-  volver:function(){ atras(); },
   det:function(t,x){ navEntrar(function(){ CB.v='det'; CB.sel=x; }); },
   inbox:function(){ navEntrar(function(){ CB.v='inbox'; }); },
   sald:function(){ CB.sald=!CB.sald; dCobros(); },

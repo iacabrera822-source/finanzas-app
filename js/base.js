@@ -1,6 +1,5 @@
-/* Configuración, formatos de números y fechas, lectura de filas de «Movimientos» y carga de datos. */
+/* Configuración, formatos de números y fechas, lectura de filas de «Movimientos», carga de datos y utilidades de toda la app (al final). */
 /* ---------- Conexión ---------- */
-var SRV='Google Sheets', TOOL='get_values';
 var TG_ABIERTO=false, ENLACE=location.hash||'';      /* se guarda antes de que el panel reescriba la dirección */
 if(/mov=/.test(ENLACE)){                              /* abierto desde Telegram: su SDK permite cerrar la ventana al guardar */
   var tgs=document.createElement('script'); tgs.src='https://telegram.org/js/telegram-web-app.js';
@@ -18,7 +17,7 @@ var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 var VISTAS=['det','est','pre','cue','pen'];
 var AUXD={}, fuenteSal='', HOJAS_AUX=['Cuentas','Fijos','Plan','Metas','Cobros'];
 var ALL=[], SAL=[], vista='det', clave='', tipoDet='todo', tipoEst='G';
-var TRAS_CARGA=null, estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false, MCP=null;
+var TRAS_CARGA=null, estCat=null, estSub=null, rango={modo:'12',desde:'',hasta:''}, listo=false;
 var E={modo:'mes', anc:'', desde:'', hasta:''};           /* rango de Estadísticas */
 var CU={sel:null, modo:'m', per:null, anio:null};          /* detalle de cuenta */
 var $=function(id){return document.getElementById(id);};
@@ -110,3 +109,24 @@ function cargar(movs, avisos){
   dibujar();
   if(TRAS_CARGA){ var f=TRAS_CARGA; TRAS_CARGA=null; try{ f(); }catch(e){ console.warn(e); } }   /* p. ej. abrir «Pagué por otros» del gasto recién guardado */
 }
+/* ---------- Utilidades de toda la app: texto, fechas, hojas y movimientos ---------- */
+var RX_TILDES=new RegExp('['+String.fromCharCode(0x300)+'-'+String.fromCharCode(0x36f)+']','g');
+function sinT(s){ return String(s||'').toLowerCase().normalize('NFD').replace(RX_TILDES,''); }
+function compacto(s){ return sinT(s).replace(/[^a-z0-9ñ]/g,''); }
+function cbH(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(x){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }); }
+function ordenar(obj,f){ return Object.keys(obj).sort(function(a,b){ return f(obj[b])-f(obj[a]) || a.localeCompare(b); }); }
+function mesesEntre(a,b){ var r=[], y=+a.slice(0,4), m=+a.slice(5,7); while(true){ var k=y+'-'+('0'+m).slice(-2); if(k>b) break; r.push(k); m++; if(m>12){m=1;y++;} if(r.length>600) break; } return r; }
+function sumarMeses(k,n){ var y=+k.slice(0,4), m=+k.slice(5,7)+n; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} return y+'-'+('0'+m).slice(-2); }
+function dim(y,m){ return new Date(y,m,0).getDate(); }
+function fechaISO(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function fechaCorta(f){ var d=new Date(f+'T12:00:00'); return d.getDate()+' '+MESC[d.getMonth()]; }
+/* Tabla de una hoja (encabezado + filas) -> lista de objetos por nombre de columna */
+function tablaObj(v){
+  var h=(v[0]||[]).map(function(x){return String(x).trim();});
+  return v.slice(1).filter(function(r){ return r && r.length && String(r[0]||'').trim(); }).map(function(r){
+    var o={}; h.forEach(function(k,i){ o[k]=r[i]==null?'':String(r[i]).trim(); }); return o; });
+}
+function cfgUSD(){ var v=AUXD.Config; if(v) for(var i=0;i<v.length;i++){ if(/usd/i.test(String(v[i][0]||''))){ var n=num(v[i][1]); if(n) return n; } } return null; }
+var CTA_DEB='Me deben';
+function cbMovId(id){ if(!id) return null; for(var i=0;i<ALL.length;i++) if(ALL[i].m.id===id) return ALL[i]; return null; }
+function cbBase(id){ return String(id||'').replace(/-\d+$/,''); }

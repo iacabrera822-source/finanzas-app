@@ -137,7 +137,7 @@ function ptValidar(R){
     P.cats.forEach(function(c,i){ if(err) return; if(!c.cat) err='Elige la categoría'+(P.cats.length>1?' de la parte '+(i+1):'')+'.'; else if(i && !(c.m>0)) err='Pon el monto de la parte '+(i+1)+'.'; });
     if(!err && resto<=0) err='Las partes suman más que '+(P.otros?'tu parte':'el total')+' ('+pesos(R.tu)+').';
   }
-  if(!err && P.modo==='mov' && !P.otros && P.cats.length<2 && !(P.L && (P.L.length>1 || P.c))) err='Agrega otra parte para dividir.';
+  if(!err && P.modo==='mov' && !P.otros && P.cats.length<2 && !(P.L && P.L.length>1)) err='Agrega otra parte para dividir.';
   return {cm:cm, err:err};
 }
 function ptEtq(){ return (PT.L||PT.c)?'Guardar':PT.otros?'Crear cobro':'Dividir'; }
@@ -293,9 +293,6 @@ function ptGuardar(){
     P.s.forEach(function(x,j){ var p=x.id?cbP(x.id):null, tc=R.toca[j];
       filas.push(p?cbFilaRow(p.row,{Persona:x.n||p.n, Monto:tc}):{ID:cbId('p'), Tipo:'parte', Cobro:cid, Persona:x.n, Monto:tc});
       cbPersNueva(x.n,filas); });
-  } else if(c){
-    if(c.g.some(function(p){ return p.pag.length||p.asu.length; })){ aviso('El cobro ya tiene pagos: no se puede quitar a las personas.','error'); return; }
-    borrar=[c.id].concat(c.g.map(function(p){ return p.id; }));
   }
   /* 2) movimientos: tus partes (la 1.ª lleva el nombre de la compra) y lo de otros en «Me deben» */
   if(P.modo==='mov'){

@@ -17,6 +17,8 @@ $('estSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!
 var tq=null; $('q').addEventListener('input',function(){ clearTimeout(tq); tq=setTimeout(dibujar,250); });
 $('glob').addEventListener('change',dibujar);
 $('bFil').addEventListener('click',filAbrir);
+$('fab').addEventListener('click',fabClic);
+$('fab2').addEventListener('click',pagarTarjeta);
 $('chatB').addEventListener('click',abrirChat);   /* chat: solo preguntas y pantallazos (chat.js) */
 function pintarOjo(){ var b=$('ojo'); b.setAttribute('aria-pressed',PRIV); var t=PRIV?'Mostrar montos':'Ocultar montos'; b.title=t; b.setAttribute('aria-label',t); }
 pintarOjo();
@@ -29,7 +31,7 @@ $('cbHost').addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key==
 /* Se mantiene al día sola: cada ~30 s con la app a la vista, y al volver a ella, revisa si algo cambió en la planilla (sondear, conexion.js) */
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') sondear(Date.now()-ULT_SONDEO>10000); });
 setInterval(sondear,5000);
-window.addEventListener('online',function(){ if(MCP) actualizar(); });
+window.addEventListener('online',function(){ if(PEDIR) actualizar(); });
 window.addEventListener('offline',function(){ if(listo) estado('warn',SIN_RED,BTN_REI); });
 $('eMsg').addEventListener('click',function(){ $('estado').classList.toggle('abierto'); });   /* tocar el mensaje lo muestra completo */
 

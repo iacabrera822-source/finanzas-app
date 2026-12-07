@@ -99,7 +99,7 @@ function ydForm(x){
   }
   var iq=campo('Qué es','text',x?x.n:'','Ej.: Mi parte del asado');
   var ip=campo('A quién','text',x?x.p:'','Nombre'); var dl=document.createElement('datalist'); dl.id='ydPers';
-  (typeof cbPersLista==='function'?cbPersLista():[]).forEach(function(p){ dl.appendChild(new Option(p.n)); }); box.appendChild(dl); ip.setAttribute('list','ydPers');
+  cbPersLista().forEach(function(p){ dl.appendChild(new Option(p.n)); }); box.appendChild(dl); ip.setAttribute('list','ydPers');
   var im=campo('Monto','number',x?Math.round(x.monto):'','$'); im.inputMode='numeric';
   var iff=campo('Para cuándo (opcional)','date',x?x.f:''); box.appendChild(el('div','ayuda','Con fecha, el bot te avisa ese día por Telegram y cuenta en el Plan de ese mes.'));
   var inn=campo('Nota (opcional)','text',x?x.nota:'');
@@ -117,4 +117,3 @@ function ydForm(x){
   });
   setTimeout(function(){ if(!x) iq.focus(); },60);
 }
-function irYoDebo(){ navSaltar('pen',function(){ CB.tab='debo'; CB.v='lista'; CB.sel=null; }); }

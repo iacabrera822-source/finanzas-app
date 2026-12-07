@@ -1,4 +1,5 @@
-/* Escritura en la planilla (hojas Plan/Fijos/Metas/Cuentas), deshacer y piezas comunes de interfaz: avisos, confirmaciones, errores de campo, estados vacíos, pie fijo. */
+/* Escritura en la planilla desde el teléfono (hojas Plan/Fijos/Metas; el resto se guarda por lotes del panel), deshacer, y piezas comunes de
+   interfaz: avisos, confirmaciones, panel base (hojaBase), botones, campos de formulario, buscador de movimientos, errores de campo, estados vacíos, pie fijo. */
 /* ---------- Escritura en la planilla (vía el endpoint con token) ---------- */
 var PLAN_COLS=['ID','Mes','Tipo','Nombre','Categoría','Subcategoría','Monto','Medio','Estado','Nota'], ULT=null;
 /* Hojas que el panel puede escribir (todas del panel; nunca «Movimientos»). Columna 1 = clave. */
@@ -8,14 +9,20 @@ function filasHoja(h){ var n=ncolHoja(h); return (AUXD[h]||[]).map(function(r){ 
 function filaDePlan(p){ return PLAN_COLS.map(function(c){ return p[c]==null?'':String(p[c]); }); }
 function nroFila(h,id){ var v=filasHoja(h); for(var i=1;i<v.length;i++) if(v[i][0]===id) return i+1; return 0; }
 function buscarRango(x){ if(!x || typeof x!=='object') return null; if(typeof x.updatedRange==='string') return x.updatedRange; for(var k in x){ var r=buscarRango(x[k]); if(r) return r; } return null; }
-function payloadDe(res){ var p=res&&res.payload; if(p===undefined && res && res.content && res.content[0] && typeof res.content[0].text==='string'){ try{ p=JSON.parse(res.content[0].text); }catch(e){} } return p; }
-function llamar(tool,input){ if(!MCP) return Promise.reject(new Error('No hay conexión con Google Sheets.')); return MCP.callTool(SRV,tool,input).then(payloadDe); }
+/* llamar(tool,input): una petición al endpoint (conexion.js) → promesa con su payload */
+function llamar(tool,input){ if(!PEDIR) return Promise.reject(new Error('No hay conexión con Google Sheets.')); return PEDIR(tool,input).then(function(res){ return res&&res.payload; }); }
 function ahoraTxt(){ var d=new Date(); return FHOY+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function nuevoCambio(){ return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
-function refrescarHoja(h){
-  return MCP.callTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:h+'!A1:Z'})
-    .then(function(res){ var v=valoresDe(res); anotarFirma(h+'!A1:Z',res); if(v){ AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); dibujar(); } });
+function refrescarHoja(h){ var rg=h+'!A1:Z'; return leerRango(rg).then(function(res){ ponerLeida(rg,res); }); }
+/* Guardar por el panel (bot/src/PanelApi.js), la única puerta: deja anotado el «Deshacer», relee Movimientos y las hojas tocadas, y
+   devuelve la respuesta del panel. guardarLote: varios pasos como un solo cambio (se deshacen juntos; si uno falla, no queda ninguno). */
+function panelGuardar(accion,datos,desc,hojas){
+  return llamar('panel',{accion:accion,datos:datos}).then(function(r){
+    ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:hojas}; actualizar();
+    return Promise.all((hojas||[]).map(refrescarHoja)).then(function(){ return r; });
+  });
 }
+function guardarLote(pasos,desc,hojas){ return panelGuardar('lote',{pasos:pasos},desc,hojas); }
 /* ops: [{id, antes:[n], despues:[n]}] filas existentes (se verifica que no hayan cambiado); nuevas: [[n]] filas nuevas */
 function escribirHoja(h,ops,nuevas,descripcion){
   var c=nuevoCambio(), sid=INPUT.spreadsheetId, filas=[], n=ncolHoja(h), L=letra(n);
@@ -140,11 +147,6 @@ function confirmarCambio(titulo,lineas,ok,pie,op){
   acc.appendChild(bn); acc.appendChild(bs); pa.appendChild(acc); box.appendChild(pa);
   capaAbrir(box); fijarPie(pa); (op.peligro?bn:bs).focus();  /* al borrar, el foco queda en Cancelar */
 }
-function cambiarItem(x,cambios,titulo,detalle){
-  var antes=filaDePlan(x.p), despues=antes.slice();
-  Object.keys(cambios).forEach(function(k){ despues[PLAN_COLS.indexOf(k)]=cambios[k]; });
-  confirmarCambio(titulo,detalle,function(){ return escribirPlan([{id:x.p.ID, antes:antes, despues:despues}],[],titulo); });
-}
 /* El buscador de movimientos, el único de la app (regla 6 del plan UX): para elegir un movimiento que ya existe.
    Sin texto muestra opt.inicial(todos) (por defecto, opt.mes y el anterior); al escribir busca en todos los meses por nota, comercio,
    categoría, subcategoría, cuenta o monto (con o sin puntos). Las filas son las de siempre, agrupadas por día.
@@ -174,13 +176,6 @@ function buscadorMov(box,opt){
   q.addEventListener('input',function(){ if(opt.onTexto) opt.onTexto(q.value); pintar(); }); pintar();
   return q;
 }
-/* Campo «monto real» (opcional): para cuando lo que costó no es el movimiento completo o no hay movimiento */
-function campoReal(box,valor,ayuda,etq){
-  var w=el('label','creal'); w.appendChild(el('span',null,etq||'Monto real (opcional)'));
-  var i=document.createElement('input'); i.type='number'; i.inputMode='numeric'; i.placeholder=ayuda; if(valor!=null) i.value=Math.round(valor);
-  w.appendChild(i); box.appendChild(w); return i;
-}
-function leerReal(i){ var v=String(i.value||'').replace(/[^\d-]/g,''); return v===''?null:+v; }
 function hojaBase(titulo,sub){
   var box=el('div','ficha'); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
   box.appendChild(el('div','asa'));
@@ -194,66 +189,22 @@ function botones(box,lst){
   lst.forEach(function(b){ var bt=el('button','btn',b[0]); bt.addEventListener('click',b[1]); acc.appendChild(bt); });
   box.appendChild(acc); return acc;
 }
-/* Gasto planeado (o reembolso esperado antiguo): solo los botones que cambian algo según su estado */
-function abrirItem(x,R){
-  var cobro=x.tipo==='Por cobrar', hecho=cobro?'Recibido':'Hecho', tipoTxt=cobro?'Reembolso esperado':'Gasto planeado';
-  var box=hojaBase(x.p.Nombre,tipoTxt+' · '+pesos(x.monto)+' · '+nombre(x.p.Mes)+(x.mov?' · '+(x.estado==='detectado'?'parece ser':'asociado a')+': '+ocTxt(x.mov.nota||x.mov.cat):''));
-  var ir=campoReal(box,realDe(x.p),'vacío = monto del movimiento'), b=[];
-  if(x.estado!=='hecho') b.push(['Marcar '+hecho.toLowerCase(),function(){ var r=leerReal(ir); cambiarItem(x,{Estado:'Hecho', Nota:notaCon(x.p.Nota,{mov:x.mov?claveMov(x.mov):null, real:r})},x.p.Nombre+': '+hecho.toLowerCase(),['Estado: '+(x.p.Estado||'—')+' → Hecho'].concat(r!=null?['Monto real: '+pesos(r)+' (planeado '+pesos(x.monto)+')']:[])); }]);
-  if(x.estado!=='descartado') b.push(['Descartar',function(){ cambiarItem(x,{Estado:'Descartado'},x.p.Nombre+': descartado',['Estado: '+(x.p.Estado||'—')+' → Descartado','Deja de contar en el plan.']); }]);
-  if(x.estado==='hecho'||x.estado==='descartado') b.push(['Volver a pendiente',function(){ cambiarItem(x,{Estado:'Pendiente', Nota:notaCon(x.p.Nota,{})},x.p.Nombre+': pendiente',['Estado: '+(x.p.Estado||'—')+' → Pendiente','Se quita la asociación y el monto real.']); }]);
-  botones(box,b);
-  bloqueEditar(box,x.p,true);
-  var as=plegable(box,'Asociar a otro movimiento');
-  buscadorMov(as,{filtro:cobro?R.esMovCobro:R.esMovPunt, mes:x.p.Mes, onPick:function(o){
-    var r=leerReal(ir);
-    cambiarItem(x,{Estado:'Hecho', Nota:notaCon(x.p.Nota,{mov:claveMov(o), real:r})},x.p.Nombre+': asociado',
-      ['Asociar a: '+(o.nota||o.cat)+' ('+pesos(o.monto)+', '+fechaCorta(o.fecha)+')','Estado: '+(x.p.Estado||'—')+' → Hecho',
-       'Monto que cuenta: '+pesos(r!=null?r:Math.abs(o.monto))+' (planeado '+pesos(x.monto)+')']);
-  }});
+/* ---------- Piezas de formulario (las usan todos los paneles) ---------- */
+function campo(box,etq,tipo,valor,ph){
+  var w=el('label','creal'); w.appendChild(el('span',null,etq));
+  var i=document.createElement(tipo==='select'?'select':'input'); if(tipo!=='select'){ i.type=tipo; if(tipo==='number') i.inputMode='numeric'; }
+  if(ph) i.placeholder=ph; if(valor!=null && tipo!=='select') i.value=valor;
+  w.appendChild(i); box.appendChild(w); return i;
 }
-/* Fijo: ajuste solo para este mes, guardado como fila Tipo «Fijo» en la hoja Plan */
-function ajusteFijo(x,M,estado,marcas){
-  var nota=notaCon(x.fila?x.fila.Nota:'',Object.assign({fijo:x.f.ID},marcas));
-  if(x.fila){ var antes=filaDePlan(x.fila), despues=antes.slice(); despues[8]=estado; despues[9]=nota; return {ops:[{id:x.fila.ID, antes:antes, despues:despues}], nuevas:[]}; }
-  return {ops:[], nuevas:[['f-'+x.f.ID+'-'+M, M, 'Fijo', x.nombre, x.f['Categoría']||'', x.f['Subcategoría']||'', x.monto!=null?String(Math.round(x.monto)):'', x.f.Medio||'', estado, nota]]};
+function opciones(sel,lst,valor){ lst.forEach(function(x){ var o=document.createElement('option'); o.value=x[0]; o.textContent=x[1]; sel.appendChild(o); }); if(valor!=null) sel.value=valor; return sel; }
+function conValor(lst,v){ if(v && !lst.some(function(x){ return x[0]===v; })) lst.push([v,v]); return lst; }
+/* Guarda sin pantalla de confirmación: al terminar cierra las hojas y avisa con «Deshacer» */
+function guardarDirecto(btn,fn,txt){
+  var t0=btn?btn.textContent:''; if(btn){ btn.disabled=true; btn.textContent=btn.classList.contains('chk')?'…':'Guardando…'; }
+  return Promise.resolve().then(fn).then(function(){ cerrarCapas(); aviso(txt,true); },
+    function(e){ if(btn){ btn.disabled=false; btn.textContent=t0; } aviso('No se pudo guardar: '+String(e&&e.message||e),'error'); });
 }
-/* Sin confirmación: un toque, aviso con «Deshacer» */
-function marcarFijo(x,M,estado,marcas,txt,btn){
-  var a=ajusteFijo(x,M,estado,marcas);
-  return guardarDirecto(btn,function(){ return escribirPlan(a.ops,a.nuevas,txt); },txt);
-}
-/* Hoja del fijo: estado → acciones principales → plegados (otro monto, asociar, editar) → pausar */
-function abrirFijo(x,R){
-  var M=R.M, I=x.tipo==='I', pag=I?'recibido':'pagado', mesN=mesCorto(M);
-  var est={pagado:I?'Recibido':'Pagado', pendiente:atrasado(x,M)?'Atrasado':'Pendiente', omitido:'No toca este mes', pausado:'Pausado', no:'No toca este mes', falto:'No lo encontré'}[x.estado]||x.estado;
-  var box=hojaBase(x.nombre,(x.monto!=null?pesos(x.monto):'¿?')+(x.orig?' ('+x.orig+')':'')+' · '+(I?'ingreso':'gasto')+' fijo'+(x.dia?' · día '+x.dia:'')+(x.f.Medio?' · '+x.f.Medio:''));
-  var st=el('div','fest'); st.appendChild(el('span',null,mesN+': ')); st.appendChild(chipE(est+(x.aj?' (a mano)':''),x.estado==='pagado'?'ok':(x.estado==='pendiente'||x.estado==='falto')?(atrasado(x,M)?'mal':'rev'):null)); box.appendChild(st);
-  if(x.mov){ var vm=el('button','btn fanc','Ver movimiento: '+ocTxt(x.mov.nota||x.mov.cat)+' · '+fechaCorta(x.mov.fecha)); vm.addEventListener('click',function(){ ficha(x.mov); }); box.appendChild(vm); }
-  var pendiente=x.estado==='pendiente'||x.estado==='falto';
-  if(pendiente && x.parecido){
-    var pa=el('div','info pav'); pa.appendChild(el('span',null,'¿Es este? '+ocTxt(x.parecido.nota||x.parecido.cat)+' · '+fechaCorta(x.parecido.fecha)+' · '+pesos(x.parecido.monto)));
-    var si1=el('button','btn','Sí, es este'); si1.addEventListener('click',function(){ marcarFijo(x,M,'Hecho',{mov:claveMov(x.parecido)},(I?'Recibido: ':'Pagado: ')+x.nombre,si1); }); pa.appendChild(si1); box.appendChild(pa);
-  }
-  var b=[];
-  if(pendiente) b.push(['Marcar '+pag,function(){ marcarFijo(x,M,'Hecho',{},(I?'Recibido: ':'Pagado: ')+x.nombre,this); }],
-    ['Este mes no toca',function(){ marcarFijo(x,M,'Descartado',{},x.nombre+': no toca en '+mesN,this); }]);
-  else if(x.aj==='hecho') b.push(['Volver a pendiente',function(){ marcarFijo(x,M,'Pendiente',{},x.nombre+': pendiente',this); }]);
-  else if(x.aj==='descartado') b.push(['Sí toca este mes',function(){ marcarFijo(x,M,'Pendiente',{},x.nombre+': vuelve a '+mesN,this); }]);
-  if(b.length){ var ac=botones(box,b); ac.classList.add('grande'); if(pendiente) ac.firstChild.classList.add('pri'); }
-  if(x.t!=='pausado' && x.estado!=='no'){
-    var om=plegable(box,(I?'Recibido':'Pagado')+' con otro monto');
-    var ir=campoReal(om,x.aj?x.real:(x.ajMonto?x.monto:null),'Ej.: '+(x.monto!=null?Math.round(x.monto):''),'Monto de '+mesN);
-    var bo=[['Marcar '+pag+' con este monto',function(){ var r=leerReal(ir); if(r==null){ errorCampo(ir,'Escribe el monto.'); return; } marcarFijo(x,M,'Hecho',{mov:x.mov?claveMov(x.mov):null, real:r},x.nombre+': '+pag+' '+pesos(r),this); }]];
-    if(pendiente) bo.push(['Solo cambiar lo que espero',function(){ var r=leerReal(ir); if(r==null){ errorCampo(ir,'Escribe el monto.'); return; } marcarFijo(x,M,'Pendiente',{real:r},x.nombre+': este mes '+pesos(r),this); }]);
-    botones(om,bo);
-    var as=plegable(box,'Asociar a otro movimiento');
-    buscadorMov(as,{filtro:function(o){ return I?o.tipo==='I':(o.tipo==='G' && o.monto>0); }, mes:M, onPick:function(o){
-      marcarFijo(x,M,'Hecho',{mov:claveMov(o)},x.nombre+': '+pag+' con '+(o.nota||o.cat)+' ('+fechaCorta(o.fecha)+')');
-    }});
-  }
-  bloqueEditarFijo(plegable(box,'Editar fijo'),x);
-  var ab=el('div','acc-borrar'), pz=el('button','btn',si(x.f.Activo)?'Pausar este fijo':'Reanudar este fijo'); pz.type='button';
-  pz.addEventListener('click',function(){ pausarFijo(x,pz); }); ab.appendChild(pz); box.appendChild(ab);
-  if(x.t==='pausado') box.appendChild(el('div','ffec','Pausado: no cuenta en el plan hasta que lo reanudes.'));
-}
+/* Filas de hojas con columnas por nombre (Fijos, Metas): una columna que no existe se ignora */
+function cabe(h){ return ((AUXD[h]&&AUXD[h][0])||[]).map(function(x){ return String(x).trim(); }); }
+function tieneCol(h,c){ return cabe(h).indexOf(c)>=0; }
+function plegable(host,titulo,cls){ var d=el('details','masop'+(cls?' '+cls:'')); d.appendChild(el('summary',null,titulo)); host.appendChild(d); return d; }

@@ -128,14 +128,21 @@ function responder(peticion) {
     var f = {}; ((w.input && w.input.rangos) || []).forEach(function (rg) { var x = valores(rg); f[rg] = x ? firma(x) : ''; });
     return { payload: { firmas: f } };
   }
-  if (w.tool !== 'get_values') return { escritura: true, payload: {} };
+  if (w.tool !== 'get_values') {   /* escritura: la prueba la cuenta (y, en la parte de guardar, graba qué se mandó); responde como el Apps Script */
+    if (w.tool === 'panel') return { escritura: true, payload: { ok: true, cambio: 'cambio-de-prueba' } };
+    return { escritura: true, payload: w.tool === 'append_values' ? { updates: { updatedRange: 'Cambios!A9:G9' } } : { updatedRange: w.input && w.input.range } };
+  }
   var rango = (w.input && w.input.range) || '', v = valores(rango);
   if (!v) return { error: 'hoja', mensaje: 'Hoja desconocida: ' + rango.split('!')[0] };
   var out = { values: v, firma: firma(v) };
   if (/^Movimientos/.test(rango)) out.horas = { 1: '13:23', 2: '09:05' };   /* hora del aviso (PanelWeb manda «horas» aparte) */
   return { payload: out };
 }
-function valores(rango) { var hoja = String(rango).split('!')[0]; return hoja === 'Movimientos' ? movimientos() : aux(hoja); }
+/* «Hoja!A3:J3» devuelve solo esas filas (la app relee una fila antes de cambiarla); sin fila final, toda la hoja */
+function valores(rango) {
+  var hoja = String(rango).split('!')[0], v = hoja === 'Movimientos' ? movimientos() : aux(hoja), m = /![A-Z]+(\d+):[A-Z]+(\d+)$/.exec(String(rango));
+  return v && m ? v.slice(+m[1] - 1, +m[2]) : v;
+}
 function firma(v) { var s = JSON.stringify(v), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
 
 module.exports = { responder: responder, fijarHoy: fijarHoy, cambiar: cambiar };

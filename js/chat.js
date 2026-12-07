@@ -6,7 +6,7 @@ var CHAT={msgs:[], ocupado:false}, CHAT_KEY='finanzas.chat';
 try{ CHAT.msgs=JSON.parse(sessionStorage.getItem(CHAT_KEY)||'[]')||[]; }catch(e){ CHAT.msgs=[]; }
 var CHAT_EJ=['¿Cuánto gasté en comida este mes?','¿Cuánto gasto en promedio en transporte los últimos 3 meses?','¿Cuánto debo en las tarjetas?','¿Cuáles fueron mis 5 gastos más grandes del mes pasado?'];
 function chatGuardar(){ try{ sessionStorage.setItem(CHAT_KEY,JSON.stringify(CHAT.msgs.slice(-30))); }catch(e){} }
-function pintarChatB(){ var b=$('chatB'); if(b) b.classList.toggle('on',!!(listo && MCP)); }
+function pintarChatB(){ var b=$('chatB'); if(b) b.classList.toggle('on',!!(listo && PEDIR)); }
 /* **negrita** y saltos de línea; el resto, texto escapado */
 function chatHTML(t){ return String(t||'').replace(/[&<>"']/g,function(x){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'); }
 function abrirChat(){

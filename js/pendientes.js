@@ -33,7 +33,6 @@ function filaRev(o,esCobro){
 }
 
 /* ---------- Me deben antiguo (Subcategorías = persona); lo nuevo, por cobro, está en cobros.js ---------- */
-var CTA_DEB='Me deben';
 function personas(){
   var P={}, desde=sumarMeses(KHOY,-12);
   ALL.forEach(function(o){ var m=o.m; if(!m.sub) return;
@@ -81,4 +80,12 @@ function dHist(){
   c.appendChild(el('div','ayuda','Lo que se cambió desde la app o el bot. Los deshechos aparecen tachados.'));
   if(!HIST.length){ c.appendChild(el('div','ayuda','Todavía no hay cambios registrados.')); return; }
   HIST.forEach(function(r){ var x=resumenCambio(r), f=el('div','pl'), a=el('span',null,x.t); a.appendChild(el('small',null,x.f+(x.d?' · deshecho':''))); f.appendChild(a); if(x.d) a.style.textDecoration='line-through'; c.appendChild(f); });
+}
+function dPenSeg(){
+  var nI=cbInbox().length, nR=ALL.filter(function(o){ return o.pendEst||o.rev; }).length, s=$('penSeg'), nD=ydPend().filter(function(x){ return x.f && x.f<=FHOY; }).length;
+  s.innerHTML='<button data-t="rev" aria-pressed="'+(CB.tab==='rev')+'">Por revisar'+(nR?' <span class="cb-badge">'+nR+'</span>':'')+'</button>'+
+    '<button data-t="deb" aria-pressed="'+(CB.tab==='deb')+'">Me deben'+(nI?' <span class="cb-badge">'+nI+'</span>':'')+'</button>'+
+    '<button data-t="debo" aria-pressed="'+(CB.tab==='debo')+'">Yo debo'+(nD?' <span class="cb-badge">'+nD+'</span>':'')+'</button>';   /* yo-debo.js; insignia = vencen hoy o vencidos */
+  ['penRes','penNota','penDias','penHist'].forEach(function(id){ if(CB.tab!=='rev') $(id).hidden=true; else if(id==='penRes'||id==='penHist') $(id).hidden=false; });
+  $('cbHost').hidden=CB.tab!=='deb'; $('ydHost').hidden=CB.tab!=='debo';
 }

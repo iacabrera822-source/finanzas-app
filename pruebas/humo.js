@@ -46,7 +46,7 @@ function servidor() {
   page.on('pageerror', function (e) { errores.push('pageerror: ' + e.message); });
   page.on('console', function (m) { if (m.type() === 'error') errores.push('console: ' + m.text()); });
   page.on('response', function (r) { if (r.status() === 404) faltan.push(r.url()); });
-  await page.route('https://telegram.org/**', function (r) { r.abort(); });
+  await page.route('https://telegram.org/**', function (r) { r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }); });
   await page.route('https://script.google.com/**', function (r) {
     var cuerpo = {}; try { cuerpo = JSON.parse(r.request().postData() || '{}'); } catch (e) {}
     var resp = datos.responder(cuerpo); if (resp.escritura) escrituras++;
@@ -194,6 +194,85 @@ function servidor() {
   await anotar('al-dia-sola-movimientos', '#vdet');
   await page.click('#bnav button[data-v="cue"]'); await anotar('al-dia-sola-cuentas', '#vcue');
 
+  /* Abierta desde un aviso de Telegram (#mov=ID): no usa lo guardado en el teléfono, baja todo y abre ese movimiento para editarlo */
+  await page.goto('about:blank'); await page.goto(url + '#mov=fc4');
+  try { await page.waitForSelector('#fondo:not([hidden])', { timeout: 15000 }); } catch (e) { errores.push('desde Telegram: no se abrió el movimiento del enlace'); }
+  /* solo el encabezado: el resto del formulario depende de qué hojas alcanzaron a llegar */
+  vistas['abrir-desde-telegram'] = await page.evaluate(function () { return document.getElementById('fondo').innerText.split('\n').filter(function (x) { return x.trim(); }).slice(0, 2).join('\n'); });
+  await cerrarFicha();
+  /* Sin token guardado: pide el token, lo prueba contra la planilla y carga */
+  var p2 = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'America/Santiago' });
+  if (HOY !== 'real') await p2.clock.setFixedTime(new Date(HOY + 'T12:00:00-03:00'));
+  p2.on('pageerror', function (e) { errores.push('pageerror (token): ' + e.message); });
+  await p2.route('https://script.google.com/**', function (r) {
+    var cuerpo = {}; try { cuerpo = JSON.parse(r.request().postData() || '{}'); } catch (e) {}
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo.token === 'token-nuevo-de-prueba-0123456789' ? datos.responder(cuerpo) : { error: 'token' }) });
+  });
+  await p2.addInitScript(function () { try { if (!sessionStorage.getItem('limpio')) { localStorage.clear(); indexedDB.deleteDatabase('finanzas'); sessionStorage.setItem('limpio', '1'); } } catch (e) {} });
+  await p2.goto(url);
+  try {
+    await p2.waitForSelector('#cargando .tokbox input', { timeout: 8000 });
+    vistas['pedir-token'] = await p2.evaluate(function () { return document.getElementById('cargando').innerText; });
+    await p2.fill('#cargando .tokbox input', 'token-nuevo-de-prueba-0123456789'); await p2.click('#cargando .tokbox button');
+    await p2.waitForFunction(function () { return /Actualizado/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
+    vistas['tras-conectar'] = await p2.evaluate(function () { return document.getElementById('resumen').innerText; });
+  } catch (e) { errores.push('token: no pude conectar con un token nuevo (' + e.message.split('\n')[0] + ')'); }
+  /* Guardar: en otra página, con la planilla simulada aceptando escrituras, se hace una de cada tipo y se graba QUÉ se le manda
+     a la planilla (queda en esperado.json como «guardar-…»). Si un cambio altera lo que se guarda, la prueba avisa. */
+  var p3 = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'America/Santiago' }), grabado = [];
+  if (HOY !== 'real') await p3.clock.setFixedTime(new Date(HOY + 'T12:00:00-03:00'));
+  p3.on('pageerror', function (e) { errores.push('pageerror (guardar): ' + e.message); });
+  p3.on('console', function (m) { if (m.type() === 'error') errores.push('console (guardar): ' + m.text()); });
+  await p3.route('https://script.google.com/**', function (r) {
+    var cuerpo = {}; try { cuerpo = JSON.parse(r.request().postData() || '{}'); } catch (e) {}
+    var resp = datos.responder(cuerpo); if (resp.escritura) grabado.push(JSON.stringify(cuerpo.web));
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resp) });
+  });
+  await p3.addInitScript(function () {
+    var s = 42; Math.random = function () { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };   /* IDs nuevos siempre iguales */
+    try { localStorage.setItem('finanzas.token', 'token-de-prueba-0123456789abcdef'); } catch (e) {}
+  });
+  async function guardar(nombre, pasos) {
+    var n0 = grabado.length;
+    try {
+      await pasos();
+      await p3.waitForFunction(function () { return /Deshacer|Deshecho/.test(document.getElementById('toast').innerText); }, null, { timeout: 8000 });
+      await p3.waitForTimeout(300);
+    } catch (e) { errores.push('guardar «' + nombre + '»: ' + e.message.split('\n')[0]); }
+    var av = await p3.evaluate(function () { return document.getElementById('toast').innerText; });
+    vistas['guardar-' + nombre] = grabado.slice(n0).concat(['aviso: ' + av.replace(/\n/g, ' · ')]).join('\n');
+    await p3.evaluate(function () { quitarAviso('undo'); quitarAviso('msg'); cerrarCapas(); });
+  }
+  function boton(txt, raiz) { return p3.locator((raiz || '#fondo') + ' button', { hasText: txt }).first(); }
+  await p3.goto(url);
+  await p3.waitForFunction(function () { return /Actualizado|Al día/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
+  /* un movimiento por revisar: confirmar con un toque, y deshacerlo */
+  await guardar('confirmar-movimiento', async function () { await p3.locator('#dias .rowc', { hasText: 'Transferencia de AMIGA DOS' }).first().click(); await boton('confirmar').click(); });
+  /* editar la nota de un gasto (pasa por «Guardar cambios») */
+  await guardar('editar-movimiento', async function () {
+    await p3.locator('#dias .rowc', { hasText: 'Pizza con amigos' }).first().click(); await boton('Editar').click();
+    await p3.locator('#fondo input[type=text]').first().fill('Pizza con amigas'); await boton('Revisar cambios').click(); await boton('Confirmar').click();
+  });
+  await guardar('deshacer', async function () { await p3.evaluate(function () { deshacerUltimo(); }); });
+  /* cuadrar el saldo de una tarjeta (agrega un movimiento) y desarchivar una cuenta (lote en la hoja Cuentas) */
+  await p3.click('#bnav button[data-v="cue"]');
+  await guardar('cuadrar-saldo', async function () {
+    await p3.locator('#grupos .arow', { hasText: 'Lider BCI' }).first().click(); await p3.click('#cueDet .csal');
+    await p3.fill('#fondo input[type=text]', '300000'); await boton('Cuadrar').click();
+  });
+  await p3.click('#vBtn');
+  await guardar('desarchivar-cuenta', async function () { await p3.click('#cueNota .cue-adm'); await p3.locator('#fondo summary').first().click(); await boton('Desarchivar').click(); });
+  /* confirmar el pago de un cobro (lote en Movimientos + hoja Cobros) */
+  await p3.click('#bnav button[data-v="pen"]'); await p3.click('#penSeg button[data-t="deb"]');
+  await guardar('pago-de-cobro', async function () { await p3.click('#cbHost [data-a="inbox"]'); await p3.locator('#cbHost [data-a="conf"]').first().click(); });
+  /* marcar pagado un fijo del Plan (el teléfono escribe la hoja Plan y anota en Cambios) */
+  await p3.click('#bnav button[data-v="pre"]'); await p3.locator('#preCont .ptab', { hasText: 'Fijos' }).click();
+  await guardar('fijo-pagado', async function () { await p3.locator('#vpre .rowc', { hasText: 'Gimnasio' }).locator('button').first().click(); });
+  /* cambiar una regla de mes contable (lote en la hoja Plan) */
+  await p3.click('#bnav button[data-v="est"]');
+  await guardar('regla-de-mes', async function () {
+    await p3.click('#fab.on'); await p3.click('#fondo .mcrow'); await p3.locator('#fondo select').last().selectOption('20'); await boton('Guardar').click();
+  });
   await browser.close(); srv.close();
   if (GUARDAR) fs.writeFileSync(GUARDAR, JSON.stringify(vistas, null, 1));
   var nVistas = Object.keys(vistas).length, visto = {};
@@ -236,7 +315,7 @@ function servidor() {
   }
   console.log('Vistas recorridas: ' + nVistas + ' (' + Object.keys(vistas).join(', ') + ')');
   if (faltan.length) errores.push('archivos que no existen: ' + faltan.join(', '));
-  if (escrituras) errores.push('la prueba intentó escribir en la planilla ' + escrituras + ' veces');
+  if (escrituras) errores.push('el recorrido de vistas (que solo mira) intentó escribir en la planilla ' + escrituras + ' veces');
   if (errores.length) { console.log('FALLÓ:\n- ' + errores.join('\n- ')); process.exit(1); }
   console.log('OK: sin errores' + (COMPARAR ? ' y todo se ve igual que en esperado.json (fecha fija ' + FECHA_FIJA + ').' : ' (fecha ' + HOY + ', sin comparar con esperado.json).'));
 })().catch(function (e) { console.error('FALLÓ: ' + e.message); process.exit(1); });

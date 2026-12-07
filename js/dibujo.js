@@ -1,7 +1,5 @@
 /* Rango de Estadísticas y dibujar(): decide qué vista pintar según la pestaña. */
 /* ---------- Rango de Estadísticas ---------- */
-function mesesEntre(a,b){ var r=[], y=+a.slice(0,4), m=+a.slice(5,7); while(true){ var k=y+'-'+('0'+m).slice(-2); if(k>b) break; r.push(k); m++; if(m>12){m=1;y++;} if(r.length>600) break; } return r; }
-function sumarMeses(k,n){ var y=+k.slice(0,4), m=+k.slice(5,7)+n; while(m<1){m+=12;y--;} while(m>12){m-=12;y++;} return y+'-'+('0'+m).slice(-2); }
 /* Estadísticas solo cuenta lo ya ocurrido (hasta hoy): las cuotas futuras van en «Compromisos futuros». */
 function limites(){ var md=mesesData(), mx=md[md.length-1]||KHOY; return {min:md[0]||KHOY, max:mx>KHOY?KHOY:mx}; }
 function estMeses(){
@@ -96,7 +94,7 @@ function dibujar(){
       mover:function(d){ var k=claves(), j=k.indexOf(clave)-d; if(j>=0 && j<k.length) clave=k[j]; }});
   }
   if(vista==='det') dDetalle(); else if(vista==='est') dEstad(); else if(vista==='cue') dCuentas(); else if(vista==='pen') dPend(); else if(vista==='pre') dPre();
-  pintarBarraMes(); pintarFab(); pintarVolver(); if(typeof pintarChatB==='function') pintarChatB();
+  pintarBarraMes(); pintarFab(); pintarVolver(); pintarChatB();
 }
 
 /* El «+» (regla 1 del plan UX): siempre en el mismo lugar, solo donde agregar es natural: Movimientos, dentro de una cuenta

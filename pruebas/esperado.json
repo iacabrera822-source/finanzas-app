@@ -1887,5 +1887,55 @@
   "enero 2027 · 1 cargo",
   "$33.000",
   "›"
+ ],
+ "abrir-desde-telegram": [
+  "Editar movimiento",
+  "Los cambios quedan respaldados y puedes deshacerlos."
+ ],
+ "pedir-token": [
+  "CONECTAR CON TU PLANILLA",
+  "Pega el token del panel (te llegó por Telegram). Se guarda solo en este celular; no tendrás que volver a ponerlo.",
+  "Conectar"
+ ],
+ "tras-conectar": [
+  "Ingresos",
+  "$2.330.000",
+  "Gastos",
+  "$800.344",
+  "Balance",
+  "$1.529.656"
+ ],
+ "guardar-confirmar-movimiento": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"confirmar\",\"datos\":{\"ids\":[\"fc3\"]}}}",
+  "aviso: Confirmado: Sin categoría · Deshacer · ✕"
+ ],
+ "guardar-editar-movimiento": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"editar\",\"datos\":{\"id\":\"fc4\",\"antes\":[\"13/12/2026\",\"Lider BCI\",\"Comida\",\"Restaurant\",\"Pizza con amigos\",\"24000\",\"Gasto\",\"COMPRA PIZZA CON AMIGOS\",\"24000\",\"CLP\",\"Correo BCI\",\"\",\"2026-12\",\"fc4\",\"\",\"\",\"\"],\"despues\":[\"2026-12-13\",\"Lider BCI\",\"Comida\",\"Restaurant\",\"Pizza con amigas\",\"24000\",\"Gasto\",\"COMPRA PIZZA CON AMIGOS\",\"24000\",\"CLP\",\"Correo BCI\",\"\",\"2026-12\",\"fc4\",\"\",\"\",\"Confirmado\"]}}}",
+  "aviso: Guardado: Guardar cambios · Deshacer · ✕"
+ ],
+ "guardar-deshacer": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"deshacer\",\"datos\":{\"cambio\":\"cambio-de-prueba\"}}}",
+  "aviso: Deshecho: edición de Pizza con amigas $24.000 · ✕"
+ ],
+ "guardar-cuadrar-saldo": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"agregar\",\"datos\":{\"filas\":[[\"2026-12-15\",\"Lider BCI\",\"Ajuste de saldo\",\"\",\"Cuadrar saldo con el banco\",\"54380\",\"Gasto\",\"\",\"54380\",\"CLP\",\"Panel\",\"\",\"\",\"\",\"\",\"\",\"Confirmado\"]]}}}",
+  "aviso: Saldo cuadrado: Lider BCI (−$54.380) · Deshacer · ✕"
+ ],
+ "guardar-desarchivar-cuenta": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"lote\",\"datos\":{\"pasos\":[{\"accion\":\"guardarAux\",\"datos\":{\"hoja\":\"Cuentas\",\"columnas\":[\"Cuenta\",\"Oculta\"],\"filas\":[[\"Tarjeta Vieja\",\"FALSE\"]]}}]}}}",
+  "aviso: Desarchivada: Tarjeta Vieja · Deshacer · ✕"
+ ],
+ "guardar-pago-de-cobro": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"lote\",\"datos\":{\"pasos\":[{\"accion\":\"editar\",\"datos\":{\"id\":\"fc3\",\"antes\":[\"14/12/2026\",\"Linea de crédito BCI\",\"\",\"\",\"Transferencia de AMIGA DOS PRUEBA\",\"30000\",\"Ingreso\",\"COMPRA TRANSFERENCIA DE AMIGA DOS PRUEBA\",\"30000\",\"CLP\",\"Correo BCI\",\"\",\"2026-12\",\"fc3\",\"\",\"\",\"Pendiente\"],\"despues\":[\"2026-12-14\",\"Me deben\",\"Linea de crédito BCI\",\"Viaje playa\",\"Pago de Amiga Dos · Viaje playa\",\"30000\",\"Dinero gastado\",\"COMPRA TRANSFERENCIA DE AMIGA DOS PRUEBA\",\"30000\",\"CLP\",\"Correo BCI\",\"\",\"2026-12\",\"fc3\",\"\",\"\",\"Confirmado\"]}},{\"accion\":\"guardarAux\",\"datos\":{\"hoja\":\"Cobros\",\"filas\":[[\"g41936071dfd7\",\"pago\",\"c1\",\"p2\",\"Amiga Dos\",\"30000\",\"2026-12-14\",\"fc3\",\"\",\"\",\"\",\"\",\"[\\\"14/12/2026\\\",\\\"Linea de crédito BCI\\\",\\\"\\\",\\\"\\\",\\\"Transferencia de AMIGA DOS PRUEBA\\\",\\\"30000\\\",\\\"Ingreso\\\",\\\"COMPRA TRANSFERENCIA DE AMIGA DOS PRUEBA\\\",\\\"30000\\\",\\\"CLP\\\",\\\"Correo BCI\\\",\\\"\\\",\\\"2026-12\\\",\\\"fc3\\\",\\\"\\\",\\\"\\\",\\\"Pendiente\\\"]\"],[\"n2\",\"persona\",\"\",\"\",\"Amiga Dos\",\"\",\"\",\"\",\"\",\"\",\"AMIGA DOS PRUEBA\",\"\",\"\"]]}}]}}}",
+  "aviso: Amiga Dos ✓ · Deshacer · ✕"
+ ],
+ "guardar-fijo-pagado": [
+  "{\"tool\":\"append_values\",\"input\":{\"spreadsheetId\":\"1KkKHs9Emc5SIoj2vLTW_fLIUDNy3LB0ulzc67mAPCJE\",\"range\":\"Plan!A1\",\"values\":[[\"f-fx4-2026-12\",\"2026-12\",\"Fijo\",\"Gimnasio\",\"Deporte\",\"\",\"25000\",\"Linea de crédito BCI\",\"Hecho\",\"fijo:fx4\"]]}}",
+  "{\"tool\":\"append_values\",\"input\":{\"spreadsheetId\":\"1KkKHs9Emc5SIoj2vLTW_fLIUDNy3LB0ulzc67mAPCJE\",\"range\":\"Cambios!A1\",\"values\":[[\"2026-12-15 12:00\",\"wmxotvmo0n41\",\"aux\",\"Plan:f-fx4-2026-12\",\"null\",\"[\\\"f-fx4-2026-12\\\",\\\"2026-12\\\",\\\"Fijo\\\",\\\"Gimnasio\\\",\\\"Deporte\\\",\\\"\\\",\\\"25000\\\",\\\"Linea de crédito BCI\\\",\\\"Hecho\\\",\\\"fijo:fx4\\\"]\",\"\"]]}}",
+  "aviso: Pagado: Gimnasio · Deshacer · ✕"
+ ],
+ "guardar-regla-de-mes": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"lote\",\"datos\":{\"pasos\":[{\"accion\":\"guardarAux\",\"datos\":{\"hoja\":\"Plan\",\"columnas\":[\"ID\",\"Mes\",\"Tipo\",\"Nombre\",\"Categoría\",\"Subcategoría\",\"Monto\",\"Medio\",\"Estado\",\"Nota\"],\"filas\":[[\"rm1\",\"\",\"Regla mes\",\"\",\"Bonos\",\"\",\"20\",\"siguiente\",\"Activa\",\"\"]]}}]}}}",
+  "aviso: Regla guardada: Bonos · desde el día 20 → mes siguiente · Deshacer · ✕"
  ]
 }

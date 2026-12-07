@@ -1,6 +1,5 @@
 /* Plan (antes «Presupuestos»), parte de dibujo: pestañas Resumen, Topes, Fijos, Planeados y Metas. */
 /* ---------- Piezas de dibujo ---------- */
-function fechaCorta(f){ var d=new Date(f+'T12:00:00'); return d.getDate()+' '+MESC[d.getMonth()]; }
 function filaLinea(etq,val,cls,sub,signo){
   var r=el('div','pl'); var a=el('span',null,etq); if(sub) a.appendChild(el('small',null,sub)); r.appendChild(a);
   var cero=!Math.round(val);
@@ -23,7 +22,6 @@ function lineaDet(host,etq,val,cls,sub,signo,items){
   });
   d.appendChild(box); host.appendChild(d); return d;
 }
-/* Línea con signo («+» entra, «−» sale) que no aparece si es $0 */
 /* Mes contable: lo que entró o salió este mes pero cuenta en otro (el sueldo de diciembre que llegó el 28-nov) se aparta */
 function lineaAparte(host,c,sig){
   if(!Math.round(c.aparte)) return null;
@@ -31,7 +29,8 @@ function lineaAparte(host,c,sig){
   return lineaDet(host,sigTodo?'Para '+sig+' (apartado)':'De otro mes',Math.abs(c.aparte),neg?'neg2':'pos',sigTodo?'ya llegó, pero cuenta en '+sig:'entró o salió este mes, pero cuenta en otro',neg?'−':'+',
     c.aparteL.map(function(o){ return {mov:o}; }));
 }
-function lineaS(host,etq,val,signo,items,sub){ if(!Math.round(val)) return null; return lineaDet(host,etq,val,signo==='−'?'neg2':signo==='+'?'pos':'',sub,signo,items); }
+/* Línea con signo («+» entra, «−» sale) que no aparece si es $0 */
+function lineaS(host,etq,val,signo,items){ if(!Math.round(val)) return null; return lineaDet(host,etq,val,signo==='−'?'neg2':signo==='+'?'pos':'',null,signo,items); }
 /* Línea que se despliega en partes, cada una con su detalle. partes: [{t, n, s, items}] (las de $0 no se muestran) */
 function lineaPartes(host,etq,val,cls,signo,partes){
   var d=el('details','pld grupo'), s=el('summary'), r=filaLinea(etq,val,cls,null,signo);
@@ -48,9 +47,7 @@ function barra(p,over,marca){
 function chipE(txt,cls){ return el('span','chip'+(cls?' '+cls:''),txt); }
 function caja(host,titulo,ayuda){ var c=el('article','grp'), h=el('h3'); h.appendChild(el('span',null,titulo)); c.appendChild(h); if(ayuda) c.appendChild(el('div','ayuda',ayuda)); host.appendChild(c); return {c:c,h:h}; }
 function itemsMov(l){ return l.map(function(o){ return {mov:o}; }); }
-function plegable(host,titulo,cls){ var d=el('details','masop'+(cls?' '+cls:'')); d.appendChild(el('summary',null,titulo)); host.appendChild(d); return d; }
 function mesCorto(M){ return nombre(M).split(' ')[0]; }
-function irCuenta(n){ navSaltar('cue',function(){ CU.sel=n; CU.modo='m'; CU.per=null; CU.anio=null; }); }
 function irPreTab(t){ preTab=t; dibujar(); navSync(); scrollA(0); }
 function diaFijo(x,M){ return x.dia?(x.dia+' '+MESC[+M.slice(5,7)-1]):''; }
 function atrasado(x,M){ return M===KHOY && x.dia && x.dia<+FHOY.slice(8) && (x.estado==='pendiente'); }
@@ -87,7 +84,7 @@ function avisoTopes(host,M){
 function pResumen(host,R,M){
   avisoTopes(host,M); tarjetaSugerida(host);   /* regla del sueldo (mes contable), mientras no haya reglas */
   if(M<KHOY){
-    var cm=cierreMes(M,AUXD.Fijos?tablaObj(AUXD.Fijos):[],R.USD);
+    var cm=cierreMes(M);
     var hp=el('section','hero'); hp.appendChild(el('div','k','Cómo cerraste '+nombre(M)));
     hp.appendChild(el('div','big '+(cm.sobra<0?'neg2':'pos'),pesos(cm.sobra)));
     hp.appendChild(el('p',null,'Cuentas '+pesos(cm.cuentas)+(Math.round(cm.aparte)?(cm.aparte>0?' − apartado para otro mes ':' + pagado para otro mes ')+pesos(Math.abs(cm.aparte)):'')+' − tarjetas '+pesos(cm.deuda)+'.'));
@@ -113,7 +110,7 @@ function pResumen(host,R,M){
     {t:'Ingresos fijos', n:R.entra.ingresos, items:c.ingresos.map(function(x){ return {t:x.nombre, s:x.dia?'~día '+x.dia:'', n:x.monto, fn:function(){ abrirFijo(x,R); }}; })},
     {t:'Reembolso esperado', n:R.entra.cobrar, items:c.cobrar.map(function(x){ return {t:x.p.Nombre, n:x.monto, fn:function(){ abrirItem(x,R); }}; })}]);
   if(Math.round(R.sale.total)) lineaPartes(L,'Por salir',R.sale.total,'neg2','−',partesSale(R,M));
-  var deb=typeof cbTotal==='function'?cbTotal():0;
+  var deb=cbTotal();
   if(Math.round(deb)>0){
     var rd=filaLinea('Te deben (cobros) ›',deb,'',"no suma hasta que te paguen",''); rd.classList.add('rowc','tedeben'); rd.tabIndex=0; rd.setAttribute('role','button');
     rd.addEventListener('click',function(){ navSaltar('pen',function(){ CB.tab='deb'; CB.v='lista'; CB.sel=null; }); }); L.appendChild(rd);

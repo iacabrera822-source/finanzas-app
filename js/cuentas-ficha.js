@@ -34,12 +34,7 @@ function pCuentas(filas,cols){
 }
 function pAuxCampos(h,clave,cam){ var c=Object.keys(cam), o={}; o[clave.k]=clave.v; c.forEach(function(k){ o[k]=cam[k]; });
   return {accion:'guardarAux', datos:{hoja:h, columnas:[clave.k].concat(c), filas:[[clave.v].concat(c.map(function(k){ return String(cam[k]); }))]}}; }
-function ctaLote(pasos,desc,hojas){
-  return llamar('panel',{accion:'lote',datos:{pasos:pasos}}).then(function(r){
-    ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:hojas||['Cuentas']}; actualizar();
-    return Promise.all((hojas||['Cuentas']).map(refrescarHoja));
-  });
-}
+function ctaLote(pasos,desc,hojas){ return guardarLote(pasos,desc,hojas||['Cuentas']); }
 /* Cuenta desde la que se pagan las otras tarjetas (la más repetida): la propone al crear una tarjeta */
 function pagoHabitual(){ var c={}; SAL.forEach(function(a){ if(a.t==='tarjeta' && a.pago) c[a.pago]=(c[a.pago]||0)+1; }); return ordenar(c,function(n){ return n; })[0]||''; }
 function todasCtas(){ return SAL.concat(SALARCH); }
