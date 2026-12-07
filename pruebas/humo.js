@@ -253,6 +253,11 @@ function servidor() {
     await p3.locator('#dias .rowc', { hasText: 'Pizza con amigos' }).first().click(); await boton('Editar').click();
     await p3.locator('#fondo input[type=text]').first().fill('Pizza con amigas'); await boton('Revisar cambios').click(); await boton('Confirmar').click();
   });
+  /* copiar un gasto en dólares: la copia conserva el importe y la moneda */
+  await guardar('copiar-en-dolares', async function () {
+    await p3.click('#prev'); await p3.locator('#dias .rowc', { hasText: 'Servicio en la nube' }).first().click(); await boton('Copiar').click(); await boton('Guardar').click();
+  });
+  await p3.click('#next');
   await guardar('deshacer', async function () { await p3.evaluate(function () { deshacerUltimo(); }); });
   /* cuadrar el saldo de una tarjeta (agrega un movimiento) y desarchivar una cuenta (lote en la hoja Cuentas) */
   await p3.click('#bnav button[data-v="cue"]');

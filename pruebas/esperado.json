@@ -1913,9 +1913,13 @@
   "{\"tool\":\"panel\",\"input\":{\"accion\":\"editar\",\"datos\":{\"id\":\"fc4\",\"antes\":[\"13/12/2026\",\"Lider BCI\",\"Comida\",\"Restaurant\",\"Pizza con amigos\",\"24000\",\"Gasto\",\"COMPRA PIZZA CON AMIGOS\",\"24000\",\"CLP\",\"Correo BCI\",\"\",\"2026-12\",\"fc4\",\"\",\"\",\"\"],\"despues\":[\"2026-12-13\",\"Lider BCI\",\"Comida\",\"Restaurant\",\"Pizza con amigas\",\"24000\",\"Gasto\",\"COMPRA PIZZA CON AMIGOS\",\"24000\",\"CLP\",\"Correo BCI\",\"\",\"2026-12\",\"fc4\",\"\",\"\",\"Confirmado\"]}}}",
   "aviso: Guardado: Guardar cambios · Deshacer · ✕"
  ],
+ "guardar-copiar-en-dolares": [
+  "{\"tool\":\"panel\",\"input\":{\"accion\":\"agregar\",\"datos\":{\"filas\":[[\"2026-12-15\",\"Cuenta Dolares\",\"Suscripciones\",\"Software\",\"Servicio en la nube\",\"9500\",\"Gasto\",\"COMPRA SERVICIO EN LA NUBE\",\"10\",\"USD\",\"\",\"\",\"\",\"\",\"\",\"950\",\"Confirmado\"]]}}}",
+  "aviso: Guardado: Servicio en la nube $9.500 · Deshacer · ✕"
+ ],
  "guardar-deshacer": [
   "{\"tool\":\"panel\",\"input\":{\"accion\":\"deshacer\",\"datos\":{\"cambio\":\"cambio-de-prueba\"}}}",
-  "aviso: Deshecho: edición de Pizza con amigas $24.000 · ✕"
+  "aviso: Deshecho: Servicio en la nube $9.500 agregado · ✕"
  ],
  "guardar-cuadrar-saldo": [
   "{\"tool\":\"panel\",\"input\":{\"accion\":\"agregar\",\"datos\":{\"filas\":[[\"2026-12-15\",\"Lider BCI\",\"Ajuste de saldo\",\"\",\"Cuadrar saldo con el banco\",\"54380\",\"Gasto\",\"\",\"54380\",\"CLP\",\"Panel\",\"\",\"\",\"\",\"\",\"\",\"Confirmado\"]]}}}",

@@ -197,6 +197,7 @@ function abrirMov(o,modo){
     if(!extranjera && (!ed || num(m.raw[5])!==+clp)){ v[8]=clp; v[9]='CLP'; v[15]=''; }
     var tc=null; if(aPesos && ed){ tc=Math.round(monto/Math.abs(m.importe)*100)/100; v[15]=String(tc).replace('.',','); }
     if(!ed){ v[7]=(modo==='copiar'&&m.desc)?m.desc:''; v[10]=''; v[11]=''; v[13]=''; v[14]=''; }
+    if(!ed && extranjera){ var r0=filaMov(m.raw); v[8]=r0[8]; v[9]=r0[9]; if(fijo) v[15]=r0[15]; }   /* copiar algo en otra moneda: la copia conserva el importe original y su moneda */
     v[12]=ed?mesAlEditar(m,v):''; v[16]='Confirmado'; if(ed) v[11]='';   /* mes contable: lo nuevo lo decide el bot con las reglas */
     var nomb=v[4]||(T==='T'?'Traspaso '+v[1]+' → '+v[2]:v[2]+(v[3]?' · '+v[3]:'')), desc=nomb+' '+pesos(+clp||0);
     if(ed){
