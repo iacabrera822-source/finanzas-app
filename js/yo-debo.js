@@ -3,7 +3,7 @@
    Mov = el pago enlazado (vacío = pendiente; «-» = pagado sin movimiento) · Nota. El ID lleva la fecha en que se anotó (dAAAAMMDD…).
    - Plan (plan-calculo.js): lo pendiente descuenta en el Plan de su mes como un gasto planeado: el mes de su fecha, o el actual si no
      tiene fecha o ya pasó (se sigue debiendo). Al enlazar el pago sale de la lista y del Plan (el pago ya cuenta como movimiento).
-   - Pago: «¿Es este el pago?» propone un movimiento que calza (monto ±2 % o el nombre de la persona) y «Enlazar pago» abre el buscador.
+   - Pago: «¿Es este el pago?» propone un movimiento que calza (primero monto ±2 % con el nombre de la persona; si no, monto casi exacto; si no, el nombre con un monto parecido) y «Enlazar pago» abre el buscador.
    - Bot (bot/src/Estados.js, avisarYoDebo_): el día de su fecha manda un Telegram. */
 var YD_PAGADO_SIN='-';
 function ydLista(){

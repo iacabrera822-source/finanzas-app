@@ -1,5 +1,4 @@
-/* Agregar, editar, copiar, dividir y borrar movimientos (pasan por PanelApi.gs). */
-/* ---------- Agregar / editar / copiar / borrar movimientos (solo en la app: pasan por PanelApi.gs con el candado del bot) ---------- */
+/* Agregar, editar, copiar, dividir y borrar movimientos (pasan por bot/src/PanelApi.js, con el candado del bot). */
 var VOLVER_ED='← Volver a editar';
 function catalogo(tipo){
   var c={}, desde=sumarMeses(KHOY,-24);
@@ -51,7 +50,7 @@ function difMov(antes,despues,T){
   var r=[]; for(var i=0;i<NOM.length;i++){ if(norm(i,antes[i])!==norm(i,despues[i])) r.push(NOM[i]+': '+ver(i,antes[i])+' → '+ver(i,despues[i])); }
   return r;
 }
-/* modo: 'nuevo' | 'editar' | 'copiar'. Nuevo y Copiar guardan directo (con Deshacer); Editar y Cuotas muestran la revisión. */
+/* modo: 'nuevo' | 'editar' | 'copiar' | 'prefill' (nuevo con datos ya puestos: pago de tarjeta, desde una cuenta, pago recibido). Nuevo y Copiar guardan directo (con Deshacer); Editar y Cuotas muestran la revisión. */
 function abrirMov(o,modo){
   modo=modo||'nuevo'; var m=o?o.m:null, ed=modo==='editar';
   var box=hojaBase(ed?'Editar movimiento':modo==='copiar'?'Copiar movimiento':(o&&o.titulo)||'Nuevo movimiento', (o&&o.ayuda)?o.ayuda:ed?'Los cambios quedan respaldados y puedes deshacerlos.':'Se agrega a tus movimientos como confirmado.');

@@ -1,12 +1,12 @@
 /* Pestaña Cuentas: administrar las cuentas (⚙️), la ficha de una cuenta (crear = editar, archivar, desarchivar) y «Cuadrar saldo».
-   Todo se guarda en la hoja «Cuentas» con el lote de PanelApi.gs (un solo cambio, se deshace junto). Una cuenta nueva parte en $0
+   Todo se guarda en la hoja «Cuentas» con el lote de PanelApi.js (un solo cambio, se deshace junto). Una cuenta nueva parte en $0
    (sin «Fecha saldo inicial»: suman todos sus movimientos) y el Apps Script la agrega a la lista de la columna Categoría. */
 var GRUPO_HOJA={efectivo:'Efectivo', cuenta:'Cuentas', tarjeta:'Tarjetas de crédito', inversion:'Inversiones', cobrar:'Por cobrar'};
 var TIPOS_CTA=[['efectivo','Efectivo'],['cuenta','Cuenta'],['tarjeta','Tarjeta'],['inversion','Inversión']];
 var MONEDAS=[['CLP','Pesos (CLP)'],['USD','Dólares (USD)'],['EUR','Euros (EUR)'],['COP','Pesos colombianos (COP)']];
 var MAX_RENOMBRAR=80;     /* renombrar reescribe cada movimiento de la cuenta: más que esto, mejor pedírselo a Claude */
 
-/* Qué cuentas registra el bot solo (botCubre en Code.gs). null = todavía no se sabe o el Apps Script no lo informa. */
+/* Qué cuentas registra el bot solo (botCubre en bot/src/Code.js). null = todavía no se sabe o el Apps Script no lo informa. */
 var BOTI=null, BOTV=null;
 function botInfo(){
   if(!BOTI) BOTI=llamar('panel',{accion:'bot'}).then(function(r){ BOTV=(r && r.avisos)?r:null; return BOTV; },function(){ BOTI=null; return null; });

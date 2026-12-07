@@ -78,7 +78,7 @@ function cbBancoNombre(o){ var re=/transferencia (?:recibida )?de\s+(.+?)(\s+[�
 function cbOrigen(o){ return cbBancoNombre(o)||o.m.desc||o.m.nota||''; }
 function cbMontoMov(o){ return Math.abs(o&&o.monto||0); }
 function cbEsTrf(o){ return /transferencia/i.test((o.m.nota||'')+' '+(o.m.desc||'')); }
-function cbHaceDias(n){ var d=new Date(FHOY+'T12:00:00'); d.setDate(d.getDate()-n); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function cbHaceDias(n){ var d=new Date(FHOY+'T12:00:00'); d.setDate(d.getDate()-n); return fechaISO(d); }
 /* Lo que puede ser el pago de un cobro (grupo 6): un ingreso o un reembolso (gasto negativo, p. ej. una transferencia que el bot
    anotó como «reembolso»), en pesos, por revisar o ya confirmado, de cualquier cuenta menos «Me deben», no usado en otro pago */
 function cbPuedePago(o){ return !!(o && o.m.id && !o.pend && (o.m.moneda||'CLP')==='CLP' && o.fecha<=FHOY && o.m.cuenta!==CTA_DEB &&

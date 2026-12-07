@@ -42,7 +42,7 @@ function textoRegla(r){
 function mcSinAplicar(r,salvo){ return ALL.filter(function(o){ return o!==salvo && o.m.fuente && o.tipo!=='T' && o.mc===o.k && reglaCalza(r,datosMc(o)); }); }
 function mcMovidos(r){ return ALL.filter(function(o){ return o.m.fuente && o.tipo!=='T' && o.mc===sumarMeses(o.k,r.dir) && reglaCalza(r,datosMc(o)); }); }
 /* ---------- Guardar ---------- */
-function pasoMes(o,K){ var v=filaMov(o.m.raw); v[0]=o.fecha; v[12]=K; return {accion:'editar', datos:{id:o.m.id, antes:o.m.raw, despues:v}}; }
+function pasoMes(o,K){ return pEditar(o,{Mes:K}); }
 function pasoRegla(fila){ return {accion:'guardarAux', datos:{hoja:'Plan', columnas:PLAN_COLS, filas:[fila]}}; }
 function mcLote(pasos,desc,bt){
   var t0=bt?bt.textContent:''; if(bt){ bt.disabled=true; bt.textContent='Guardando…'; }

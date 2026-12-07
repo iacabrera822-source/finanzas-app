@@ -8,7 +8,7 @@ var CHAT_EJ=['¿Cuánto gasté en comida este mes?','¿Cuánto gasto en promedio
 function chatGuardar(){ try{ sessionStorage.setItem(CHAT_KEY,JSON.stringify(CHAT.msgs.slice(-30))); }catch(e){} }
 function pintarChatB(){ var b=$('chatB'); if(b) b.classList.toggle('on',!!(listo && PEDIR)); }
 /* **negrita** y saltos de línea; el resto, texto escapado */
-function chatHTML(t){ return String(t||'').replace(/[&<>"']/g,function(x){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]; }).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'); }
+function chatHTML(t){ return cbH(t||'').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'); }
 function abrirChat(){
   if(CAPAS.length) return;
   var box=hojaBase('Pregúntale a tu planilla','Solo responde: no cambia nada de lo registrado'), L=el('div','chat-l'); box.appendChild(L); box.classList.add('chat');
