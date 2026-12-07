@@ -18,7 +18,7 @@ function abrirChat(){
   fi.type='file'; fi.accept='image/*'; fi.hidden=true;
   pie.appendChild(fot); pie.appendChild(inp); pie.appendChild(env); pie.appendChild(fi); box.appendChild(pie); fijarPie(pie);
   function pintar(){
-    L.innerHTML='';
+    L.innerHTML=''; env.disabled=fot.disabled=CHAT.ocupado;
     if(!CHAT.msgs.length){
       L.appendChild(el('div','ayuda','Pregúntame por tus gastos, ingresos, promedios o saldos, o sube un pantallazo del banco y te digo qué falta en la planilla.'));
       var ej=el('div','chat-ej'); CHAT_EJ.forEach(function(t){ var b=el('button','btn',t); b.type='button'; b.addEventListener('click',function(){ inp.value=t; enviar(); }); ej.appendChild(b); }); L.appendChild(ej);
@@ -33,11 +33,11 @@ function abrirChat(){
     setTimeout(function(){ var f=box.closest('.ficha')||box; f.scrollTop=f.scrollHeight; },0);
   }
   function pedir(datos,yo){
-    CHAT.msgs.push(yo); CHAT.ocupado=true; env.disabled=fot.disabled=true; chatGuardar(); pintar();
+    CHAT.msgs.push(yo); CHAT.ocupado=true; chatGuardar(); pintar();
     llamar('panel',{accion:'preguntar', datos:datos}).then(function(r){
       r=r||{}; CHAT.msgs.push({rol:'app', texto:r.respuesta||'No tengo respuesta para eso.', clave:r.clave||'', faltan:r.faltan||0});
     },function(e){ CHAT.msgs.push({rol:'app', err:true, texto:'No pude responder: '+((e&&e.message)||e)+'. Intenta de nuevo.'}); })
-    .then(function(){ CHAT.ocupado=false; env.disabled=fot.disabled=false; chatGuardar(); if(box.isConnected) pintar(); });
+    .then(function(){ CHAT.ocupado=false; chatGuardar(); if(CHAT.pinta) CHAT.pinta(); });   /* pinta el chat que esté abierto ahora (pudo cerrarse y reabrirse mientras respondía) */
   }
   function enviar(){
     var t=inp.value.trim(); if(!t || CHAT.ocupado) return; inp.value=''; ajustar();
@@ -60,7 +60,7 @@ function abrirChat(){
     chatImagen(f).then(function(img){ var t=inp.value.trim(); inp.value=''; ajustar(); pedir({imagen:img, texto:t},{rol:'yo',texto:'📷 Pantallazo'+(t?': '+t:'')}); },
       function(){ aviso('No pude leer esa imagen.','error'); });
   });
-  pintar(); setTimeout(function(){ inp.focus(); },80);
+  CHAT.pinta=pintar; pintar(); setTimeout(function(){ inp.focus(); },80);
 }
 /* La imagen se achica en el teléfono (máx. 1600 px, JPEG) antes de subirla */
 function chatImagen(f){
