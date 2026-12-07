@@ -96,7 +96,7 @@ function dibujar(){
       mover:function(d){ var k=claves(), j=k.indexOf(clave)-d; if(j>=0 && j<k.length) clave=k[j]; }});
   }
   if(vista==='det') dDetalle(); else if(vista==='est') dEstad(); else if(vista==='cue') dCuentas(); else if(vista==='pen') dPend(); else if(vista==='pre') dPre();
-  pintarBarraMes(); pintarFab(); pintarVolver();
+  pintarBarraMes(); pintarFab(); pintarVolver(); if(typeof pintarChatB==='function') pintarChatB();
 }
 
 /* El «+» (regla 1 del plan UX): siempre en el mismo lugar, solo donde agregar es natural: Movimientos, dentro de una cuenta

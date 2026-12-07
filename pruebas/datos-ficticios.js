@@ -115,6 +115,9 @@ function responder(peticion) {
   var w = peticion && peticion.web;
   if (!w) return { error: 'peticion' };
   if (w.tool === 'panel' && w.input && w.input.accion === 'bot') return { payload: { avisos: ['Lider BCI', 'Lider BCI Dolares'], estados: ['Lider BCI'] } };   /* solo lectura */
+  if (w.tool === 'panel' && w.input && w.input.accion === 'preguntar')   /* chat (solo lectura) */
+    return { payload: w.input.datos && w.input.datos.imagen ? { respuesta: '📷 **Lider BCI**: leí 3 movimientos · 2 ya estaban · **1 falta**.\n\nFaltan:\n• 2026-12-01 · COMPRA PRUEBA · $1.000', faltan: 1, clave: 'pant_prueba' }
+      : { respuesta: 'En comida llevas **$123.456** este mes (prueba).' } };
   if (w.tool === 'firmas') {   /* solo lectura: la firma de cada rango (la app relee solo lo que cambió) */
     var f = {}; ((w.input && w.input.rangos) || []).forEach(function (rg) { var x = valores(rg); f[rg] = x ? firma(x) : ''; });
     return { payload: { firmas: f } };

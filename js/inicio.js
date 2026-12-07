@@ -17,6 +17,7 @@ $('estSeg').addEventListener('click',function(e){ var t=e.target.dataset.t; if(!
 var tq=null; $('q').addEventListener('input',function(){ clearTimeout(tq); tq=setTimeout(dibujar,250); });
 $('glob').addEventListener('change',dibujar);
 $('bFil').addEventListener('click',filAbrir);
+$('chatB').addEventListener('click',abrirChat);   /* chat: solo preguntas y pantallazos (chat.js) */
 function pintarOjo(){ var b=$('ojo'); b.setAttribute('aria-pressed',PRIV); var t=PRIV?'Mostrar montos':'Ocultar montos'; b.title=t; b.setAttribute('aria-label',t); }
 pintarOjo();
 $('ojo').addEventListener('click',function(){ PRIV=!PRIV; try{ localStorage.setItem('finanzas.privado',PRIV?'1':'0'); }catch(e){} pintarOjo(); dibujar(); });

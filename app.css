@@ -622,3 +622,20 @@ html,body{overscroll-behavior-y:none}
 .filchip .avl{width:auto}
 .filchip .avl:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .filchip .avl:last-child{flex:none;width:48px;text-align:center;padding:0}
+/* Chat (chat.js): globito sobre el «+» y la conversación */
+.chatb{position:fixed;right:calc(max(16px,calc(50% - 264px)) + 7px);bottom:calc(76px + var(--toast-h,0px) + env(safe-area-inset-bottom));z-index:9;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:20px;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.18);display:none;cursor:pointer;transition:bottom .2s;padding:0}
+html.app .chatb.on{display:block}
+html.app .fab.on ~ .chatb{bottom:calc(76px + 70px + var(--toast-h,0px) + env(safe-area-inset-bottom))}
+.chat-l{display:flex;flex-direction:column;gap:8px;padding:6px 0 10px;min-height:120px}
+.chat-m{max-width:85%;padding:8px 12px;border-radius:14px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.chat-m.yo{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-bottom-right-radius:4px}
+.chat-m.app{align-self:flex-start;background:var(--accent-soft);color:var(--ink);border-bottom-left-radius:4px}
+.chat-m.err{background:var(--card);border:1px solid var(--gasto)}
+.chat-m.pens{opacity:.7;font-style:italic}
+.chat-m .btn{display:block;margin-top:8px;width:100%}
+.chat-ej{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.chat-ej .btn{text-align:left;font-size:13.5px;min-height:40px}
+.chat-pie{display:flex;gap:6px;align-items:flex-end}
+.chat-pie textarea{flex:1;min-height:44px;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--card);color:var(--ink)}
+.chat-pie .btn{min-width:44px;min-height:44px;padding:0 10px;flex:none}
+

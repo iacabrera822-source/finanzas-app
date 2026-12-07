@@ -162,6 +162,13 @@ function servidor() {
   await page.click('#fab'); await anotar('yo-debo-nuevo', '#fondo'); await cerrarFicha();
   await page.click('#penSeg button[data-t="rev"]');
 
+  /* Chat (chat.js): globito en toda la app, solo preguntas */
+  if (await clicPrimera('#chatB')) {
+    await anotar('chat', '#fondo');
+    await page.fill('#fondo .chat-pie textarea', '¿Cuánto gasté en comida este mes?'); await page.click('#fondo .chat-e');
+    await page.waitForFunction(function () { return !document.querySelector('#fondo .chat-m.pens'); }, null, { timeout: 5000 });
+    await anotar('chat-respuesta', '#fondo'); await cerrarFicha();
+  }
   await page.click('#bnav button[data-v="det"]'); await page.click('#ojo'); await anotar('modo-privado', '#vdet'); await page.click('#ojo');
 
   await browser.close(); srv.close();
