@@ -191,7 +191,7 @@ function abrirMov(o,modo){
     var clp=fijo?(m.clp==null?'':String(m.clp)):String(sg*monto);
     v[0]=fec.value; v[1]=vCta; v[2]=T==='T'?vDst:vCat;
     /* Subcategorías: en traspasos de «Me deben» ya existentes se conserva (persona del modelo antiguo o nombre del cobro) */
-    v[3]=T==='T'?((esDeb() && ed && m.tipoRaw==='T')?m.raw[3]:''):vSub;
+    v[3]=T==='T'?((esDeb() && m && m.tipoRaw==='T')?(ed?m.raw[3]:modo==='prefill'?(m.sub||''):''):''):vSub;   /* 'prefill': «Pago recibido de X» trae la persona */
     v[4]=nota.value.trim();
     v[5]=clp; v[6]=T==='G'?'Gasto':T==='I'?'Ingreso':'Dinero gastado';
     if(!extranjera && (!ed || num(m.raw[5])!==+clp)){ v[8]=clp; v[9]='CLP'; v[15]=''; }

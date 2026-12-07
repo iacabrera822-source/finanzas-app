@@ -270,6 +270,9 @@ function servidor() {
   /* confirmar el pago de un cobro (lote en Movimientos + hoja Cobros) */
   await p3.click('#bnav button[data-v="pen"]'); await p3.click('#penSeg button[data-t="deb"]');
   await guardar('pago-de-cobro', async function () { await p3.click('#cbHost [data-a="inbox"]'); await p3.locator('#cbHost [data-a="conf"]').first().click(); });
+  /* «Pago recibido» de un deudor antiguo (por persona): el traspaso lleva el nombre de la persona, si no no le baja la deuda */
+  await p3.click('#bnav button[data-v="cue"]'); await p3.click('#bnav button[data-v="pen"]'); await p3.click('#penSeg button[data-t="deb"]');
+  await guardar('pago-deudor-antiguo', async function () { await p3.locator('#cbHost [data-a="antiguo"]').first().click(); await boton('Registrar pago recibido').click(); await boton('Guardar').click(); });
   /* marcar pagado un fijo del Plan (el teléfono escribe la hoja Plan y anota en Cambios) */
   await p3.click('#bnav button[data-v="pre"]'); await p3.locator('#preCont .ptab', { hasText: 'Fijos' }).click();
   await guardar('fijo-pagado', async function () { await p3.locator('#vpre .rowc', { hasText: 'Gimnasio' }).locator('button').first().click(); });
