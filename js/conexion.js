@@ -19,7 +19,7 @@ function valoresDe(res){
   return null;
 }
 
-function recibir(res){
+function recibir(res,deCache){
   var v=valoresDe(res);
   if(!v){ estado('err','La planilla respondió en un formato que no reconozco. Toca Reintentar; si sigue, avísame.',BTN_REI); return; }
   var hd=(v[0]||[]).map(function(x){return String(x).trim();});
@@ -27,6 +27,7 @@ function recibir(res){
   var movs=[], malas=0, hs=(res&&res.payload&&res.payload.horas)||{};   /* hora de cada fila que la tiene (bot/src/PanelWeb.js): va aparte para no cambiar los valores */
   for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m){ if(hs[j]) m.hora=hs[j]; movs.push(m); } else malas++; }
   cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
+  if(deCache){ estado('on','Guardado en el teléfono ('+hora(deCache)+') · revisando cambios…',BTN_ACT); return; }
   ULT_LECTURA=Date.now(); anotarFirma(INPUT.range,res);
   estado('on','Actualizado '+hora(ULT_LECTURA)+' · '+movs.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);
 }
@@ -51,7 +52,7 @@ function actualizar(){
    Cada ~30 s con la app a la vista (y al volver a ella) pide solo la «firma» de cada hoja que muestra (bot/src/PanelWeb.js, panelWebFirmas_):
    si una cambió, relee esa hoja en silencio y redibuja sin perder pantalla ni scroll. Sin cambios no baja nada. */
 var FIRMA={}, LEYENDO=0, SONDEO_MS=30000, ULT_SONDEO=0, SONDEANDO=false;
-function anotarFirma(rg,res){ var p=res&&res.payload; if(p && typeof p==='object' && p.firma) FIRMA[rg]=p.firma; }
+function anotarFirma(rg,res){ var p=res&&res.payload; if(p && typeof p==='object' && p.firma){ FIRMA[rg]=p.firma; localGuardar(rg,p); } }
 function rangosVigilados(){ return [INPUT.range,'Config!A1:D20'].concat(HOJAS_AUX.map(function(h){ return h+'!A1:Z'; })); }
 function sondear(forzar){
   if(!MCP || !listo || SONDEANDO || LEYENDO || document.visibilityState==='hidden' || navigator.onLine===false) return;
@@ -70,7 +71,7 @@ function releer(rg){
     var v=valoresDe(r); if(!v) return; anotarFirma(rg,r);
     var h=rg.split('!')[0]; if(h==='Config') AUXD.Config=v; else { AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); }
     if(listo) dibujar();
-  },function(){ LEYENDO--; });
+  },function(e){ LEYENDO--; if(rg===INPUT.range) fallo(e); });
 }
 
 function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Reintentar» arriba o vuelve a abrir la app.'; }
@@ -120,8 +121,59 @@ function pedirToken(msg){
   });
   c.appendChild(b); setTimeout(function(){ i.focus(); },50);
 }
+/* ---------- Datos en el teléfono (IndexedDB «finanzas») ----------
+   Cada hoja que llega de la nube se guarda tal cual ({values, horas, firma}). Al abrir la app se dibuja al instante con eso y, en
+   segundo plano, se pregunta la firma de cada hoja: solo se baja lo que cambió (si la consulta de firmas falla, se baja todo, como antes).
+   Abierta desde Telegram (#mov=…) no usa lo guardado: el movimiento recién avisado aún no está ahí. Lo guardado nunca se escribe en la
+   planilla: editar sigue verificando contra la nube (si algo cambió, la planilla lo rechaza y pide actualizar). */
+var LOCAL={db:null, ver:1};
+function localAbrir(){
+  return new Promise(function(ok){
+    try{ var r=indexedDB.open('finanzas',1); r.onupgradeneeded=function(){ r.result.createObjectStore('hojas'); };
+      r.onsuccess=function(){ LOCAL.db=r.result; ok(); }; r.onerror=function(){ ok(); }; r.onblocked=function(){ ok(); }; }catch(e){ ok(); }
+    setTimeout(ok,1500);   /* si IndexedDB no responde, la app sigue sin lo guardado */
+  });
+}
+function localGuardar(rg,p){
+  if(!LOCAL.db || !p || !p.values || !p.firma) return;
+  try{ LOCAL.db.transaction('hojas','readwrite').objectStore('hojas').put({p:{values:p.values, horas:p.horas||null, firma:p.firma}, t:Date.now(), id:INPUT.spreadsheetId, v:LOCAL.ver},rg); }catch(e){}
+}
+function localLeer(){
+  return new Promise(function(ok){
+    if(!LOCAL.db) return ok({});
+    try{ var out={}, c=LOCAL.db.transaction('hojas','readonly').objectStore('hojas').openCursor();
+      c.onsuccess=function(){ var cur=c.result; if(!cur) return ok(out); var x=cur.value; if(x && x.id===INPUT.spreadsheetId && x.v===LOCAL.ver && x.p && x.p.firma) out[cur.key]=x; cur.continue(); };
+      c.onerror=function(){ ok({}); }; }catch(e){ ok({}); }
+    setTimeout(function(){ ok({}); },3000);
+  });
+}
+/* Dibuja con lo guardado; devuelve true si había Movimientos */
+function desdeLocal(C){
+  var mov=C[INPUT.range]; if(!mov) return false;
+  rangosVigilados().forEach(function(rg){ var x=C[rg]; if(!x || rg===INPUT.range) return; var h=rg.split('!')[0]; if(h==='Config') AUXD.Config=x.p.values; else AUXD[h]=x.p.values; FIRMA[rg]=x.p.firma; });
+  FIRMA[INPUT.range]=mov.p.firma; recibir({payload:mov.p},mov.t);
+  return listo;
+}
+/* En segundo plano: baja solo las hojas cuya firma cambió (o que no estaban guardadas) */
+function sincronizar(C){
+  var R=rangosVigilados(), mov=false; SONDEANDO=true; ULT_SONDEO=Date.now();
+  function leer(rg){ if(rg===INPUT.range) mov=true; releer(rg); }
+  function fin(){ SONDEANDO=false; if(!mov){ ULT_LECTURA=Date.now(); estado('on','Al día '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT); } }   /* si se relee Movimientos, recibir() pone «Actualizado» */
+  MCP.callTool(SRV,'firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:R}).then(function(r){
+    var f=(r&&r.payload&&r.payload.firmas)||{};
+    R.forEach(function(rg){ if(!C[rg] || !f[rg] || f[rg]!==C[rg].p.firma) leer(rg); });
+    fin();
+  },function(){ R.forEach(leer); fin(); });
+}
 function iniciar(m){
   MCP=m;
+  if(/mov=/.test(ENLACE) || !window.indexedDB){ iniciarRed(m); return; }
+  localAbrir().then(localLeer).then(function(C){
+    var ok=false; try{ ok=desdeLocal(C); }catch(e){ console.warn(e); }
+    if(ok) sincronizar(C); else iniciarRed(m);
+  });
+}
+function iniciarRed(m){
   m.watchTool(SRV,TOOL,INPUT,function(ev){ if(ev.type==='data') recibir(ev.result); else fallo(ev.error); });
   m.watchTool(SRV,TOOL,{spreadsheetId:INPUT.spreadsheetId, range:'Config!A1:D20'},function(ev){
     if(ev.type!=='data') return; var v=valoresDe(ev.result); if(v){ AUXD.Config=v; if(listo&&vista==='pre') dibujar(); }

@@ -170,6 +170,11 @@ function servidor() {
     await anotar('chat-respuesta', '#fondo'); await cerrarFicha();
   }
   await page.click('#bnav button[data-v="det"]'); await page.click('#ojo'); await anotar('modo-privado', '#vdet'); await page.click('#ojo');
+  /* Volver a abrir: dibuja al instante con lo guardado en el teléfono (IndexedDB) y solo pregunta las firmas */
+  var antesRe = escrituras; await page.reload();
+  await page.waitForFunction(function () { return /Al día|Actualizado/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
+  await anotar('movimientos-reabrir-con-datos-guardados', '#vdet');
+  if (escrituras !== antesRe) errores.push('volver a abrir intentó escribir');
 
   await browser.close(); srv.close();
   if (GUARDAR) fs.writeFileSync(GUARDAR, JSON.stringify(vistas, null, 1));
