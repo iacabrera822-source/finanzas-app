@@ -149,4 +149,55 @@ function valores(rango) {
 }
 function firma(v) { var s = JSON.stringify(v), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
 
-module.exports = { responder: responder, fijarHoy: fijarHoy, cambiar: cambiar };
+/* Planilla que SÍ guarda, para probar el guardado instantáneo (app/js/cola.js): aplica agregar / editar / borrar / confirmar sobre
+   Movimientos como el panel (fechas como las muestra la planilla, el «antes» debe calzar, un ID no se repite y cada guardado —idem—
+   se hace una sola vez). viva.sinIdem = true: como un panel antiguo, que no reconoce un guardado repetido. */
+var ESCRITURAS = ['agregar', 'editar', 'dividir', 'borrar', 'confirmar', 'deshacer', 'guardarAux', 'borrarAux', 'lote', 'recategorizar'];
+function planillaViva() {
+  var mov = movimientos(), hechos = {}, nc = 0, viva = { hechas: 0, sinIdem: false };
+  function dmy(s) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(s)); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s); }
+  function isoDe(s) { var m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(String(s)); return m ? m[3] + '-' + m[2] + '-' + m[1] : String(s); }
+  function fila(a) { var r = []; for (var i = 0; i < COLS.length; i++) r.push(a[i] == null ? '' : String(a[i])); r[0] = dmy(r[0]); return r; }
+  function buscar(id) { for (var i = 1; i < mov.length; i++) if (mov[i][13] === id) return i; return 0; }
+  function ubicar(d) {
+    var i = buscar(String(d.id || '')); if (!i) throw { error: 'no_encontrado', mensaje: 'No encuentro ese movimiento.' };
+    if (!mov[i].every(function (x, j) { return String(x).trim() === String(d.antes[j] == null ? '' : d.antes[j]).trim(); }))
+      throw { error: 'conflicto', mensaje: 'El movimiento cambió desde que lo cargaste. Actualiza y vuelve a intentarlo.' };
+    return i;
+  }
+  function hacer(accion, d) {
+    if (accion === 'lote') return { resultados: d.pasos.map(function (p) { return hacer(p.accion, p.datos); }) };
+    if (accion === 'agregar') return { ids: d.filas.map(function (a) {
+      var r = fila(a); if (!r[13]) r[13] = 'srv' + (++nc);
+      if (buscar(r[13])) throw { error: 'duplicado', mensaje: 'Ese movimiento ya estaba guardado.' };
+      if (!r[10]) r[10] = 'Panel'; if (!r[12]) r[12] = isoDe(r[0]).slice(0, 7);
+      var p = mov.length; for (var i = 1; i < mov.length; i++) if (isoDe(mov[i][0]) <= isoDe(r[0])) { p = i; break; }   /* en su lugar por fecha, como el bot */
+      mov.splice(p, 0, r); return r[13];
+    }) };
+    if (accion === 'editar') { var i = ubicar(d), r = fila(d.despues); r[13] = mov[i][13]; mov[i] = r; return { id: d.id }; }
+    if (accion === 'borrar') { mov.splice(ubicar(d), 1); return { id: d.id }; }
+    if (accion === 'confirmar') { d.ids.forEach(function (id) { var i = buscar(id); if (i) { mov[i][16] = 'Confirmado'; mov[i][11] = ''; } }); return { ids: d.ids }; }
+    return {};   /* lo demás (hojas auxiliares, deshacer…) se acepta sin aplicarlo */
+  }
+  viva.responder = function (peticion) {
+    var w = peticion && peticion.web; if (!w) return { error: 'peticion' };
+    if (w.tool === 'get_values' && /^Movimientos/.test((w.input && w.input.range) || '')) return { payload: { values: mov, firma: firma(mov), horas: {} } };
+    if (w.tool === 'firmas') {
+      var f = {}; ((w.input && w.input.rangos) || []).forEach(function (rg) { var x = /^Movimientos/.test(rg) ? mov : valores(rg); f[rg] = x ? firma(x) : ''; });
+      return { payload: viva.sinIdem ? { firmas: f } : { firmas: f, idem: 1 } };
+    }
+    if (w.tool === 'panel' && w.input && ESCRITURAS.indexOf(w.input.accion) >= 0) {
+      var idem = !viva.sinIdem && w.input.idem, copia = mov.map(function (r) { return r.slice(); });
+      if (idem && hechos[idem]) return { escritura: true, payload: hechos[idem] };
+      try { var r = hacer(w.input.accion, w.input.datos || {}); r.cambio = 'cambio-' + (++viva.hechas); if (idem) hechos[idem] = r; return { escritura: true, payload: r }; }
+      catch (e) { if (!e || !e.error) throw e; mov = copia; return { escritura: true, error: e.error, mensaje: e.mensaje }; }   /* como el panel: o todo o nada */
+    }
+    return responder(peticion);
+  };
+  viva.filas = function (txt) { return mov.filter(function (r) { return r.join('|').indexOf(txt) >= 0; }); };   /* para mirar qué quedó guardado */
+  viva.olvidar = function () { hechos = {}; };                                                                     /* pasaron las 6 h que el panel recuerda cada guardado */
+  viva.cambiarNota = function (id, nota) { var i = buscar(id); if (i) mov[i][4] = nota; };                        /* como si el bot la cambiara por detrás */
+  return viva;
+}
+
+module.exports = { responder: responder, fijarHoy: fijarHoy, cambiar: cambiar, planillaViva: planillaViva };

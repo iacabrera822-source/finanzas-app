@@ -5,9 +5,11 @@
    sin datos todavía, o más de ~2 min sin poder actualizar (ULT_OK). Un tropiezo suelto solo pone el punto amarillo y se reintenta solo. */
 var ULT_OK=0, GLOBO=false;
 function estado(clase,msg,boton){
+  var np=colaAtrasados();   /* guardados que aún no llegan a la planilla (cola.js): se dice siempre, con cualquier otro mensaje */
+  if(np && clase!=='sync'){ if(clase!=='err') clase='warn'; msg=(np>1?np+' cambios sin guardar todavía: se guardan solos':'1 cambio sin guardar todavía: se guarda solo')+' apenas se pueda. '+msg; if(!boton || boton===BTN_ACT) boton={t:'Reintentar', f:colaYa}; }
   $('eDot').className='dot'+(clase?' '+clase:''); $('eMsg').textContent=msg;
   var b=$('eBtn'); if(boton){ b.hidden=false; b.textContent=boton.t; b.onclick=function(){ globo(false); boton.f(); }; } else b.hidden=true;
-  var grave=clase==='err' || (clase==='warn' && (navigator.onLine===false || !listo || Date.now()-ULT_OK>120000));
+  var grave=clase==='err' || (clase==='warn' && (np>0 || navigator.onLine===false || !listo || Date.now()-ULT_OK>120000));
   var e=$('estado'); e.className='estado'+(clase?' '+clase:'')+(grave?' linea':GLOBO?' globo':'');
   $('eDotB').setAttribute('aria-label','Estado: '+msg);
 }
@@ -18,18 +20,20 @@ var ERR_LEER='No pude leer la planilla. Toca Reintentar; si sigue, avísame.', S
 /* Toda respuesta del endpoint llega como {payload}; una lectura trae payload.values (bot/src/PanelWeb.js) */
 function valoresDe(res){ var p=res&&res.payload; return p && Array.isArray(p.values)?p.values:null; }
 
-function recibir(res,deCache){
+/* sq: número de la lectura (colaPidio). Lo que se dibuja = esta lectura + los guardados que aún no confirma la planilla (cola.js) */
+function recibir(res,deCache,sq){
   var v=valoresDe(res);
   if(!v){ estado('err','La planilla respondió en un formato que no reconozco. Toca Reintentar; si sigue, avísame.',BTN_REI); return; }
   var hd=(v[0]||[]).map(function(x){return String(x).trim();});
   for(var i=0;i<COLS.length;i++){ if(hd[i]!==COLS[i]){ estado('err','Las columnas de «Movimientos» no son las esperadas («'+(hd[i]||'vacía')+'» en vez de «'+COLS[i]+'»). No muestro datos para no equivocarme. Avísame.',BTN_REI); return; } }
+  if(!deCache && !colaLlego('Movimientos',sq)) return;   /* salió mientras un guardado iba en camino: se usa la que se pide al confirmarse */
   if(!deCache) HIST=null;   /* llegaron movimientos nuevos (de la app o del bot): «Últimos cambios» se vuelve a pedir */
-  var movs=[], malas=0, hs=(res&&res.payload&&res.payload.horas)||{};   /* hora de cada fila que la tiene (bot/src/PanelWeb.js): va aparte para no cambiar los valores */
-  for(var j=1;j<v.length;j++){ var r=v[j]; if(!r||!r.length||!String(r[0]||'').trim()) continue; var m=desdeHoja(r,j+1); if(m){ if(hs[j]) m.hora=hs[j]; movs.push(m); } else malas++; }
-  cargar(movs, malas?(malas+' fila'+(malas>1?'s':'')+' con una fecha que no entiendo quedaron fuera.'):'');
+  NUBE.mov={v:v, horas:(res&&res.payload&&res.payload.horas)||{}};   /* hora de cada fila que la tiene (bot/src/PanelWeb.js): va aparte para no cambiar los valores */
+  colaVista();   /* arma los movimientos (desdeHoja) y llama a cargar() */
   if(deCache){ estado('on','Guardado en el teléfono ('+hora(deCache)+') · revisando cambios…',BTN_ACT); return; }
   ULT_LECTURA=ULT_OK=Date.now(); anotarFirma(INPUT.range,res);
-  estado('on','Actualizado '+hora(ULT_LECTURA)+' · '+movs.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);
+  estado('on','Actualizado '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);
+  colaEstado(); colaAndar();   /* si quedan guardados por mandar (p. ej. de antes de cerrar la app), siguen */
 }
 
 function fallo(err){
@@ -60,7 +64,7 @@ function sondear(forzar){
   if(!forzar && Date.now()-Math.max(ULT_SONDEO,ULT_LECTURA)<SONDEO_MS-2000) return;
   SONDEANDO=true; ULT_SONDEO=Date.now();
   PEDIR('firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:rangosVigilados()}).then(function(r){
-    SONDEANDO=false; var f=(r&&r.payload&&r.payload.firmas)||{}, nada=true; ULT_OK=Date.now();
+    SONDEANDO=false; var f=(r&&r.payload&&r.payload.firmas)||{}, nada=true; ULT_OK=Date.now(); IDEM_OK=!!(r&&r.payload&&r.payload.idem);
     Object.keys(f).forEach(function(rg){ if(!f[rg]) return; if(!FIRMA[rg]){ FIRMA[rg]=f[rg]; return; } if(f[rg]!==FIRMA[rg]){ nada=false; releer(rg); } });
     if(nada && $('eDot').classList.contains('warn')) estado('on','Al día '+hora(ULT_OK)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT);   /* se recuperó solo */
   },function(){ SONDEANDO=false;   /* sin red o Google lento: sigue con lo que tiene; el punto se pone amarillo y la línea solo si ya van ~2 min */
@@ -68,13 +72,14 @@ function sondear(forzar){
 }
 /* ---------- Leer hojas: una sola puerta ----------
    leerRango pide un rango; releer lo pide y lo deja puesto («Movimientos» pasa por recibir; las demás hojas por ponerLeida).
-   Lo usan el arranque, «Actualizar», el sondeo y, tras guardar, refrescarHoja (escritura.js). */
+   Lo usan el arranque, «Actualizar», el sondeo y, tras cada guardado confirmado, la cola (colaReleer, cola.js). */
 function leerRango(rg){ return PEDIR('get_values',{spreadsheetId:INPUT.spreadsheetId, range:rg}); }
-function ponerHoja(rg,v){ var h=rg.split('!')[0]; AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); }
-function ponerLeida(rg,res){ var v=valoresDe(res); if(!v) return; anotarFirma(rg,res); ponerHoja(rg,v); dibujar(); }
+function ponerHoja(rg,v){ var h=rg.split('!')[0]; NUBE.aux[h]=v; if(colaHaySim()){ colaVista(); return; } AUXD[h]=v; if(h==='Cuentas'||h==='Cobros') recalcSaldos(); }
+function ponerLeida(rg,res,sq){ var v=valoresDe(res); if(!v) return; if(!colaLlego(rg.split('!')[0],sq)) return; anotarFirma(rg,res); ponerHoja(rg,v); dibujar(); }
 function releer(rg){
+  var h=rg.split('!')[0], sq=colaPidio(h);   /* cada lectura lleva su número: una vieja que llega tarde no pisa a una nueva (cola.js) */
   LEYENDO++;
-  leerRango(rg).then(function(r){ LEYENDO--; if(rg===INPUT.range) recibir(r); else ponerLeida(rg,r); },function(e){ LEYENDO--; if(rg===INPUT.range) fallo(e); });
+  leerRango(rg).then(function(r){ LEYENDO--; if(rg===INPUT.range) recibir(r,null,sq); else ponerLeida(rg,r,sq); },function(e){ LEYENDO--; colaNoLlego(h,sq,e); if(rg===INPUT.range) fallo(e); });
 }
 
 function sinDatos(){ if(!listo && !$('cargando').querySelector('.tokbox')) $('cargando').textContent='No pude leer la planilla. Toca «Reintentar» arriba o vuelve a abrir la app.'; }
@@ -92,14 +97,17 @@ function enchufeToken(tok){
   function run(tool,input){
     var ctl=window.AbortController?new AbortController():null, ms=(tool==='get_values'||tool==='firmas')?ESPERA_LEER:ESPERA_ESCRIBIR, venc=false;
     var tm=ctl?setTimeout(function(){ venc=true; ctl.abort(); },ms):null;
-    return fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({token:tok, web:{tool:tool, input:input}}), signal:ctl?ctl.signal:undefined})
+    var cuerpo=JSON.stringify({token:tok, web:{tool:tool, input:input}});
+    /* keepalive: un guardado chico termina de salir aunque se cierre la app justo después de tocar «Guardar» */
+    return fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:cuerpo, signal:ctl?ctl.signal:undefined, keepalive:tool==='panel' && cuerpo.length<30000})
       .then(function(r){ if(!r.ok) throw {code:'server_unavailable', message:'HTTP '+r.status}; return r.json(); },function(e){
         if(venc) throw {code:'timeout', message:tool==='get_values'?'la planilla no respondió en '+(ms/1000)+' s':'la planilla no respondió en '+(ms/1000)+' s; puede que sí se haya guardado: revisa antes de reintentar'};
         throw {code:'server_unavailable', message:navigator.onLine===false?'sin conexión':'no pude conectar'}; })
       .then(function(r){ clearTimeout(tm); return r; },function(e){ clearTimeout(tm); if(venc && e && e.code!=='timeout') e={code:'timeout', message:'la planilla no respondió a tiempo'}; throw e; })
       .then(function(r){
-        if(r.error==='token'){ if(leerToken()===tok){ guardarToken(''); pedirToken('El token guardado ya no es válido. Pégalo de nuevo.'); } throw {code:'tool_error', message:'token no válido'}; }
-        if(r.error) throw {code:r.error==='ocupado'?'server_unavailable':'tool_error', message:r.mensaje||r.error};
+        /* resp: la planilla respondió (ese guardado NO se hizo); sin resp no se sabe si alcanzó a guardarse (cola.js) */
+        if(r.error==='token'){ if(leerToken()===tok){ guardarToken(''); pedirToken('El token guardado ya no es válido. Pégalo de nuevo.'); } throw {code:'tool_error', message:'token no válido', resp:true}; }
+        if(r.error) throw {code:r.error==='ocupado'?'server_unavailable':'tool_error', message:r.mensaje||r.error, resp:true, err:r.error};
         return {payload:r.payload};
       });
   }
@@ -124,8 +132,9 @@ function pedirToken(msg){
 /* ---------- Datos en el teléfono (IndexedDB «finanzas») ----------
    Cada hoja que llega de la nube se guarda tal cual ({values, horas, firma}). Al abrir la app se dibuja al instante con eso y, en
    segundo plano, se pregunta la firma de cada hoja: solo se baja lo que cambió (si la consulta de firmas falla, se baja todo, como antes).
-   Abierta desde Telegram (#mov=…) no usa lo guardado: el movimiento recién avisado aún no está ahí. Lo guardado nunca se escribe en la
-   planilla: editar sigue verificando contra la nube (si algo cambió, la planilla lo rechaza y pide actualizar). */
+   Abierta desde Telegram (#mov=…) no usa lo guardado: el movimiento recién avisado aún no está ahí. Aquí se guarda solo lo que dijo la
+   nube (nunca un cambio aún sin confirmar: esos viven en la cola, cola.js). Editar sigue verificando contra la nube (si algo cambió,
+   la planilla lo rechaza y la app vuelve a lo que dice la planilla). */
 var LOCAL={db:null, ver:1};
 function localAbrir(){
   return new Promise(function(ok){
@@ -158,9 +167,9 @@ function desdeLocal(C){
 function sincronizar(C){
   var R=rangosVigilados(), mov=false; SONDEANDO=true; ULT_SONDEO=Date.now();
   function leer(rg){ if(rg===INPUT.range) mov=true; releer(rg); }
-  function fin(){ SONDEANDO=false; if(!mov){ ULT_LECTURA=ULT_OK=Date.now(); estado('on','Al día '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT); } }   /* si se relee Movimientos, recibir() pone «Actualizado» */
+  function fin(){ SONDEANDO=false; if(!mov){ ULT_LECTURA=ULT_OK=Date.now(); estado('on','Al día '+hora(ULT_LECTURA)+' · '+ALL.length.toLocaleString('es-CL')+' movimientos',BTN_ACT); colaEstado(); colaAndar(); } }   /* si se relee Movimientos, recibir() pone «Actualizado» (y sigue con la cola) */
   PEDIR('firmas',{spreadsheetId:INPUT.spreadsheetId, rangos:R}).then(function(r){
-    var f=(r&&r.payload&&r.payload.firmas)||{};
+    var f=(r&&r.payload&&r.payload.firmas)||{}; IDEM_OK=!!(r&&r.payload&&r.payload.idem);
     R.forEach(function(rg){ if(!C[rg] || !f[rg] || f[rg]!==C[rg].p.firma) leer(rg); });
     fin();
   },function(){ R.forEach(leer); fin(); });

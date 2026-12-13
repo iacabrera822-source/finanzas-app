@@ -31,7 +31,8 @@ $('cbHost').addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key==
 /* Se mantiene al día sola: cada ~30 s con la app a la vista, y al volver a ella, revisa si algo cambió en la planilla (sondear, conexion.js) */
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') sondear(Date.now()-ULT_SONDEO>10000); });
 setInterval(sondear,5000);
-window.addEventListener('online',function(){ if(PEDIR) actualizar(); });
+window.addEventListener('online',function(){ if(PEDIR){ colaYa(); actualizar(); } });   /* volvió la conexión: sale lo que quedó por guardar (cola.js) */
+setInterval(colaLatido,5000);
 window.addEventListener('offline',function(){ if(listo) estado('warn',SIN_RED,BTN_REI); });
 $('eDotB').addEventListener('click',function(e){ e.stopPropagation(); globo(!GLOBO); });   /* el punto de estado: abre o cierra el globo con el detalle y «Actualizar» */
 document.addEventListener('click',function(e){ if(GLOBO && !$('estado').contains(e.target)) globo(false); });
@@ -41,4 +42,5 @@ $('bAv').addEventListener('click',abrirAvisos);
 znIniciar();   /* zona de ingreso fija abajo: teclado de montos y grillas en vez del teclado y las listas del sistema (zona.js) */
 document.documentElement.classList.add('app');
 if('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function(){});
+colaCargar();   /* guardados que quedaron por mandar la última vez (cola.js): se ven al abrir y salen apenas haya conexión */
 var tk=leerToken(); if(tk){ estado('sync','Conectando con tu planilla…',null); iniciar(enchufeToken(tk)); } else { estado('','Falta conectar con tu planilla.',null); pedirToken(); }

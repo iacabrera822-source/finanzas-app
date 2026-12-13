@@ -1,69 +1,34 @@
-/* Escritura en la planilla desde el teléfono (hojas Plan/Fijos/Metas; el resto se guarda por lotes del panel), deshacer, y piezas comunes de
+/* Escritura en la planilla (todo se guarda por el panel, pasando por la cola de cola.js), deshacer, y piezas comunes de
    interfaz: avisos, confirmaciones, panel base (hojaBase), botones, campos de formulario, buscador de movimientos, errores de campo, estados vacíos, pie fijo. */
 /* ---------- Escritura en la planilla (vía el endpoint con token) ---------- */
 var PLAN_COLS=['ID','Mes','Tipo','Nombre','Categoría','Subcategoría','Monto','Medio','Estado','Nota'], ULT=null;
-/* Hojas que el panel puede escribir (todas del panel; nunca «Movimientos»). Columna 1 = clave. */
+/* Hojas auxiliares (Plan, Fijos, Metas…). Columna 1 = clave. */
 function ncolHoja(h){ return h==='Plan'?10:((AUXD[h]&&AUXD[h][0])?AUXD[h][0].length:10); }
-function letra(n){ return String.fromCharCode(64+n); }
 function filasHoja(h){ var n=ncolHoja(h); return (AUXD[h]||[]).map(function(r){ var o=[]; for(var i=0;i<n;i++) o.push(r[i]==null?'':String(r[i])); return o; }); }
 function filaDePlan(p){ return PLAN_COLS.map(function(c){ return p[c]==null?'':String(p[c]); }); }
 function nroFila(h,id){ var v=filasHoja(h); for(var i=1;i<v.length;i++) if(v[i][0]===id) return i+1; return 0; }
-function buscarRango(x){ if(!x || typeof x!=='object') return null; if(typeof x.updatedRange==='string') return x.updatedRange; for(var k in x){ var r=buscarRango(x[k]); if(r) return r; } return null; }
-/* llamar(tool,input): una petición al endpoint (conexion.js) → promesa con su payload */
+/* llamar(tool,input): una petición directa al endpoint (conexion.js) → promesa con su payload. Para leer y para el chat; guardar va por panelGuardar */
 function llamar(tool,input){ if(!PEDIR) return Promise.reject(new Error('No hay conexión con Google Sheets.')); return PEDIR(tool,input).then(function(res){ if(tool!=='get_values') HIST=null; return res&&res.payload; }); }   /* tras escribir, «Últimos cambios» (pendientes.js) se vuelve a pedir */
-function ahoraTxt(){ var d=new Date(); return FHOY+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
-function nuevoCambio(){ return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
-function refrescarHoja(h){ var rg=h+'!A1:Z'; return leerRango(rg).then(function(res){ ponerLeida(rg,res); }); }
-/* Guardar por el panel (bot/src/PanelApi.js), la única puerta: deja anotado el «Deshacer», relee Movimientos y las hojas tocadas, y
-   devuelve la respuesta del panel. guardarLote: varios pasos como un solo cambio (se deshacen juntos; si uno falla, no queda ninguno). */
-function panelGuardar(accion,datos,desc,hojas){
-  return llamar('panel',{accion:accion,datos:datos}).then(function(r){
-    ULT={mov:true, c:r&&r.cambio, desc:desc, hojas:hojas}; actualizar();
-    return Promise.all((hojas||[]).map(refrescarHoja)).then(function(){ return r; });
-  });
-}
+/* Guardar por el panel (bot/src/PanelApi.js), la única puerta. Desde el 13-dic-2026 pasa por la cola (cola.js): el cambio se ve al tiro
+   y la promesa se resuelve de inmediato con lo que responderá el panel; la planilla se entera por detrás (y si lo rechaza, se avisa y
+   se vuelve atrás). Lo que la cola no sabe simular espera la respuesta, como antes. Deja anotado el «Deshacer» (ULT).
+   guardarLote: varios pasos como un solo cambio (se deshacen juntos; si uno falla, no queda ninguno). */
+function panelGuardar(accion,datos,desc,hojas){ return colaEntrar(accion,datos,desc,hojas); }
 function guardarLote(pasos,desc,hojas){ return panelGuardar('lote',{pasos:pasos},desc,hojas); }
-/* ops: [{id, antes:[n], despues:[n]}] filas existentes (se verifica que no hayan cambiado); nuevas: [[n]] filas nuevas */
+/* Hojas Plan / Fijos / Metas. ops: [{id, antes:[n], despues:[n]}] filas existentes (la planilla verifica que no hayan cambiado: `antes`);
+   nuevas: [[n]] filas nuevas. Va en un solo viaje por el panel (guardarAux), con su respaldo en «Cambios» para deshacer. */
 function escribirHoja(h,ops,nuevas,descripcion){
-  var c=nuevoCambio(), sid=INPUT.spreadsheetId, filas=[], n=ncolHoja(h), L=letra(n);
-  return Promise.resolve().then(function(){ return Promise.all(ops.map(function(op){
-    var k=nroFila(h,op.id); if(!k) throw new Error('No encuentro «'+op.id+'» en la hoja '+h+'.');
-    return llamar('get_values',{spreadsheetId:sid, range:h+'!A'+k+':'+L+k}).then(function(p){
-      var v=(p&&p.values&&p.values[0])||[], actual=[]; for(var i=0;i<n;i++) actual.push(v[i]==null?'':String(v[i]));
-      if(actual.join('|~|')!==op.antes.join('|~|')) throw new Error('«'+op.id+'» cambió en la planilla. Actualiza y vuelve a intentarlo.');
-      filas.push({n:k, op:op});
-    });
-  })); }).then(function(){
-    return filas.reduce(function(pr,f){ return pr.then(function(){ return llamar('update_values',{spreadsheetId:sid, range:h+'!A'+f.n+':'+L+f.n, values:[f.op.despues]}); }); },Promise.resolve());
-  }).then(function(){
-    if(!nuevas.length) return null;
-    return llamar('append_values',{spreadsheetId:sid, range:h+'!A1', values:nuevas}).then(buscarRango);
-  }).then(function(rangoNuevas){
-    var resp=ops.map(function(op){ return [ahoraTxt(),c,'aux',h+':'+op.id,JSON.stringify(op.antes),JSON.stringify(op.despues),'']; })
-      .concat(nuevas.map(function(r){ return [ahoraTxt(),c,'aux',h+':'+r[0],'null',JSON.stringify(r),'']; }));
-    return llamar('append_values',{spreadsheetId:sid, range:'Cambios!A1', values:resp}).then(function(p){
-      ULT={h:h, n:n, c:c, desc:descripcion, filas:filas, rangoNuevas:rangoNuevas, rangoCambios:buscarRango(p)};
-    });
-  }).then(function(){ return refrescarHoja(h); });
+  var n=ncolHoja(h), cols=h==='Plan'?PLAN_COLS:cabe(h).slice(0,n), antes={}, filas=[];
+  for(var i=0;i<ops.length;i++){
+    if(!nroFila(h,ops[i].id)) return Promise.reject(new Error('No encuentro «'+ops[i].id+'» en la hoja '+h+'.'));
+    antes[ops[i].id]=ops[i].antes; filas.push(ops[i].despues);
+  }
+  return panelGuardar('guardarAux',{hoja:h, columnas:cols, filas:filas.concat(nuevas), antes:antes},descripcion,[h]);
 }
 function escribirPlan(ops,nuevas,descripcion){ return escribirHoja('Plan',ops,nuevas,descripcion); }
-function filasDeRango(r){ var m=/!A?(\d+)(?::[A-Z]+(\d+))?/.exec(r||''); if(!m) return null; return {de:+m[1], a:+(m[2]||m[1])}; }
 var ERR_DESHACER='No se pudo deshacer. Revísalo en Pendientes › Últimos cambios.';
-function deshacerUltimo(){
-  if(!ULT) return; var u=ULT; ULT=null;
-  if(u.mov){ aviso('Deshaciendo…'); llamar('panel',{accion:'deshacer',datos:{cambio:u.c}}).then(function(){ actualizar(); (u.hojas||[]).forEach(refrescarHoja); aviso('Deshecho: '+u.desc); },function(){ aviso(ERR_DESHACER,'error'); }); return; }
-  var sid=INPUT.spreadsheetId, L=letra(u.n);
-  var pr=u.filas.reduce(function(p,f){ return p.then(function(){ return llamar('update_values',{spreadsheetId:sid, range:u.h+'!A'+f.n+':'+L+f.n, values:[f.op.antes]}); }); },Promise.resolve());
-  pr.then(function(){
-    var r=filasDeRango(u.rangoNuevas); if(!r) return;
-    var vacias=[]; for(var i=r.de;i<=r.a;i++){ var v=[]; for(var j=0;j<u.n;j++) v.push(''); vacias.push(v); }
-    return llamar('update_values',{spreadsheetId:sid, range:u.h+'!A'+r.de+':'+L+r.a, values:vacias});
-  }).then(function(){
-    var r=filasDeRango(u.rangoCambios); if(!r) return;
-    var marcas=[]; for(var i=r.de;i<=r.a;i++) marcas.push(['sí']);
-    return llamar('update_values',{spreadsheetId:sid, range:'Cambios!G'+r.de+':G'+r.a, values:marcas});
-  }).then(function(){ return refrescarHoja(u.h); }).then(function(){ aviso('Deshecho: '+u.desc); },function(){ aviso(ERR_DESHACER,'error'); });
-}
+/* ULT: el último guardado {op (su número en la cola), c (el cambio en la planilla, cuando ya respondió), desc, hojas} */
+function deshacerUltimo(){ if(!ULT) return; var u=ULT; ULT=null; colaDeshacer(u); }
 /* ---------- Piezas comunes de interfaz (las usan todas las pestañas) ----------
    aviso(txt[,tipo]): aviso abajo, sobre la barra inferior.
      tipo true|'deshacer' → con botón «Deshacer» (3,5 s; mientras el dedo está encima no corre) · 'error' → no se cierra solo, botón «Cerrar» · sin tipo → informativo (4 s)

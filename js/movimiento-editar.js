@@ -27,7 +27,9 @@ function campoDe(sel){ var i=sel.parentNode.querySelector('input.otra'); return 
 function filaMov(v){ var r=[]; for(var i=0;i<17;i++) r.push(v[i]==null?'':String(v[i])); return r; }
 function guardarMov(accion,datos,desc){
   return panelGuardar(accion,datos,desc).then(function(r){
-    if(TG_ABIERTO && window.Telegram && Telegram.WebApp){ setTimeout(function(){ try{ Telegram.WebApp.close(); }catch(e){} },1500); }
+    if(TG_ABIERTO && window.Telegram && Telegram.WebApp){   /* se cierra sola cuando la planilla ya lo guardó; si lo rechaza o no logra salir, queda abierta con su aviso */
+      var op=ULT && ULT.op, cerrar=function(){ var s=op?colaSalio(op):'ok'; if(s==='mal') return; if(!s){ setTimeout(cerrar,300); return; } try{ Telegram.WebApp.close(); }catch(e){} };
+      setTimeout(cerrar,1500); }
     return r;
   });
 }
@@ -223,8 +225,9 @@ function abrirMov(o,modo){
     bg.disabled=bc.disabled=true; bg.textContent='Guardando…';
     guardarMov('agregar',{filas:[v]},desc+' agregado').then(function(r){
       var id=r && r.ids && r.ids[0];
-      /* «Pagué por otros»: la hoja del cobro se abre sola al recargar; se queda con la entrada de historial de este formulario para que atrás la cierre */
-      if(eraPor && id){ capasReservar(); TRAS_CARGA=function(){ var x=ALL.filter(function(y){ return y.m.id===id; })[0]; if(x && cbPuedeCobro(x)) nuevoCobro(x); else { reservaSoltar(); aviso('Ábrelo en Movimientos y toca «🤝 Pagué por otros».'); } }; }
+      /* «Pagué por otros»: la hoja del cobro se abre sola; se queda con la entrada de historial de este formulario para que atrás la cierre */
+      if(eraPor && id){ capasReservar(); var abrir=function(){ var x=ALL.filter(function(y){ return y.m.id===id; })[0]; if(x && cbPuedeCobro(x)) nuevoCobro(x); else { reservaSoltar(); aviso('Ábrelo en Movimientos y toca «🤝 Pagué por otros».'); } };
+        if(cbMovId(id)) abrir(); else TRAS_CARGA=abrir; }   /* el gasto ya está en pantalla (guardado instantáneo, cola.js); si no, al recargar */
       else cerrarCapas();
       aviso('Guardado: '+desc,true);
     },function(e){ bg.disabled=bc.disabled=false; bg.textContent='Guardar'; aviso('No se pudo guardar: '+(e.message||e),'error'); });

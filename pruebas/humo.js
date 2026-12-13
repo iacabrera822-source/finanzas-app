@@ -347,6 +347,157 @@ function servidor() {
     await p3.evaluate(function () { abrirCategorias('G'); });
     await p3.focus('#fondo .ctmov[aria-label^="Mover Transporte"]'); await p3.keyboard.press('ArrowDown');
   });
+  /* Guardado instantáneo (js/cola.js): con una planilla que SÍ guarda (datos.planillaViva) y que se puede retener, caer o enmudecer.
+     Cada caso mira lo que se ve en el teléfono Y lo que quedó en la planilla. */
+  var viva = datos.planillaViva(), modo = 'ok', retenidas = [], pedidos4 = [];
+  var p4 = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'America/Santiago' });
+  if (HOY !== 'real') await p4.clock.install({ time: new Date(HOY + 'T12:00:00-03:00') });   /* el reloj corre (los reintentos esperan de verdad) */
+  p4.on('pageerror', function (e) { errores.push('pageerror (instantáneo): ' + e.message); });
+  await p4.route('https://telegram.org/**', function (r) { r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }); });
+  await p4.route('https://script.google.com/**', async function (r) {
+    var cuerpo = {}; try { cuerpo = JSON.parse(r.request().postData() || '{}'); } catch (e) {}
+    var esPanel = !!(cuerpo.web && cuerpo.web.tool === 'panel');
+    if (modo === 'caida') return r.abort();                                                        /* no hay cómo llegar a la planilla */
+    if (esPanel && modo === 'retenida') await new Promise(function (ok) { retenidas.push(ok); });   /* la planilla se demora en responder */
+    var resp = viva.responder(cuerpo); if (esPanel) pedidos4.push(cuerpo.web.input);
+    if (esPanel && modo === 'muda') return r.abort();                                               /* guardó, pero la respuesta se perdió */
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(resp) });
+  });
+  await p4.addInitScript(function () {
+    var s = 7; try { var n = +sessionStorage.getItem('abierta') || 0; sessionStorage.setItem('abierta', n + 1); s += n * 1000; } catch (e) {}   /* al reabrir, IDs distintos (como en la vida real) */
+    Math.random = function () { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+    try { localStorage.setItem('finanzas.token', 'token-de-prueba-0123456789abcdef'); } catch (e) {}
+  });
+  function ver(caso, ok, msg) { if (!ok) errores.push('instantáneo «' + caso + '»: ' + msg); }
+  function b4(txt) { return p4.locator('#fondo button', { hasText: txt }).first(); }
+  function veo(txt) { return p4.locator('#dias .rowc', { hasText: txt }).count(); }
+  function soltar() { modo = 'ok'; retenidas.splice(0).forEach(function (f) { f(); }); }
+  async function colaVacia(caso) { try { await p4.waitForFunction(function () { return !GUARD.length; }, null, { timeout: 15000 }); } catch (e) { ver(caso, false, 'la cola no se vació'); } }
+  async function avisoDe(caso, rx) {
+    try { await p4.waitForFunction(function (s) { return new RegExp(s).test(document.getElementById('toast').innerText); }, rx.source, { timeout: 15000 }); } catch (e) { ver(caso, false, 'no salió el aviso /' + rx.source + '/'); }
+    return (await p4.evaluate(function () { return document.getElementById('toast').innerText; })).replace(/\n/g, ' · ');
+  }
+  async function limpiar() { await p4.evaluate(function () { quitarAviso('undo'); quitarAviso('msg'); cerrarCapas(); }); }
+  async function copiar(txt) { await p4.locator('#dias .rowc', { hasText: txt }).first().click(); await b4('Copiar').click(); await b4('Guardar').click(); }
+  async function editarNota(txt, nueva) {
+    await p4.locator('#dias .rowc', { hasText: txt }).first().click(); await b4('Editar').click();
+    await p4.locator('#fondo input[type=text]').first().fill(nueva); await b4('Revisar cambios').click(); await b4('Confirmar').click();
+  }
+  await p4.goto(url);
+  await p4.waitForFunction(function () { return /Actualizado|Al día/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 15000 });
+  try {
+    /* 1) Al tiro: con la planilla sin responder, el movimiento nuevo ya se ve; y se puede editar de inmediato (el segundo guardado
+          se pone al día con la fila tal como quedó en la planilla: fecha «15/12/2026», no la que escribió el teléfono) */
+    modo = 'retenida';
+    await copiar('Pizza con amigos'); await avisoDe('al tiro', /Deshacer/);
+    ver('al tiro', await veo('Pizza con amigos') === 2 && viva.filas('Pizza con amigos').length === 1, 'el movimiento nuevo debe verse antes de que responda la planilla');
+    await limpiar(); await editarNota('Pizza con amigos', 'Pizza copiada'); await avisoDe('al tiro', /Deshacer/);
+    ver('al tiro', await veo('Pizza copiada') === 1 && await veo('Pizza con amigos') === 1 && !viva.filas('Pizza copiada').length, 'la edición de lo recién agregado debe verse antes de que responda la planilla');
+    vistas['instantaneo-al-tiro'] = await p4.evaluate(function () { return 'en cola: ' + GUARD.length + '\n' + document.getElementById('toast').innerText; });
+    soltar(); await colaVacia('al tiro');
+    var ed4 = pedidos4.filter(function (x) { return x.accion === 'editar'; })[0];
+    ver('al tiro', viva.filas('Pizza copiada').length === 1 && viva.filas('Pizza con amigos').length === 1, 'en la planilla debe quedar la copia editada y el original intacto');
+    ver('al tiro', !!ed4 && /^\d\d\/\d\d\/\d{4}$/.test(ed4.datos.antes[0]) && ed4.datos.despues[4] === 'Pizza copiada', 'la edición debe mandarse sobre la fila como quedó en la planilla');
+    ver('al tiro', await veo('Pizza copiada') === 1 && await veo('Pizza con amigos') === 1, 'tras confirmarse, se ve lo mismo');
+    await limpiar();
+    /* 1b) Un formulario abierto sobre lo recién agregado y guardado DESPUÉS de que la planilla lo confirmó: no es un conflicto
+           (el formulario vio la fila como la escribió el teléfono; se manda sobre la fila como quedó en la planilla) */
+    modo = 'retenida';
+    await copiar('Almuerzo con amigos'); await avisoDe('formulario abierto', /Deshacer/); await limpiar();
+    await p4.locator('#dias .rowc', { hasText: 'Almuerzo con amigos' }).first().click(); await b4('Editar').click();
+    soltar(); await colaVacia('formulario abierto');
+    await p4.locator('#fondo input[type=text]').first().fill('Almuerzo copiado'); await b4('Revisar cambios').click(); await b4('Confirmar').click();
+    await avisoDe('formulario abierto', /Deshacer/); await colaVacia('formulario abierto');
+    ver('formulario abierto', viva.filas('Almuerzo copiado').length === 1 && await veo('Almuerzo copiado') === 1 && !/No se guardó/.test(await p4.evaluate(function () { return document.getElementById('toast').innerText; })), 'la edición debe guardarse sin conflicto');
+    await limpiar();
+    /* 2) La planilla lo rechaza (el bot cambió ese movimiento por detrás): se avisa y se ve lo que dice la planilla */
+    modo = 'retenida';
+    await editarNota('Pizza con amigos', 'Pizza editada'); await avisoDe('rechazo', /Deshacer/);
+    ver('rechazo', await veo('Pizza editada') === 1, 'el cambio debe verse al tiro');
+    viva.cambiarNota('fc4', 'Pizza cambiada por el bot'); soltar();
+    vistas['instantaneo-rechazo'] = await avisoDe('rechazo', /No se guardó/);
+    await colaVacia('rechazo');
+    try { await p4.waitForFunction(function () { return /Pizza cambiada por el bot/.test(document.getElementById('dias').innerText); }, null, { timeout: 8000 }); } catch (e) {}
+    ver('rechazo', await veo('Pizza editada') === 0 && await veo('Pizza cambiada por el bot') === 1 && !viva.filas('Pizza editada').length, 'debe volver a lo que dice la planilla');
+    await limpiar();
+    /* 3) Sin llegar a la planilla: queda anotado en el teléfono, lo dice arriba, sobrevive a cerrar y abrir, y sale solo al volver */
+    modo = 'caida';
+    await p4.locator('#dias .rowc', { hasText: 'Transferencia de AMIGA DOS' }).first().click(); await b4('confirmar').click(); await avisoDe('sin conexión', /Deshacer/);
+    try { await p4.waitForFunction(function () { return /sin guardar todavía/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 8000 }); } catch (e) {}
+    vistas['instantaneo-sin-conexion'] = await p4.evaluate(function () { return document.getElementById('eMsg').textContent; });
+    ver('sin conexión', /1 cambio sin guardar todavía/.test(vistas['instantaneo-sin-conexion']), 'arriba debe decir que hay 1 cambio sin guardar');
+    await p4.reload(); await p4.waitForFunction(function () { return typeof listo !== 'undefined' && listo; }, null, { timeout: 15000 });
+    var tras = await p4.evaluate(function () { var o = ALL.filter(function (x) { return x.m.id === 'fc3'; })[0]; return { cola: GUARD.length, est: o && o.m.raw[16] }; });
+    ver('sin conexión', tras.cola === 1 && tras.est === 'Confirmado' && viva.filas('AMIGA DOS')[0][16] === 'Pendiente', 'al reabrir, el cambio sigue en el teléfono y aún no en la planilla');
+    var h0 = viva.hechas; modo = 'ok'; await p4.evaluate(function () { colaYa(); }); await colaVacia('sin conexión');
+    ver('sin conexión', viva.filas('AMIGA DOS')[0][16] === 'Confirmado' && viva.hechas === h0 + 1, 'al volver la conexión se guarda solo, una sola vez');
+    await limpiar();
+    /* 4) La planilla guardó pero la respuesta se perdió: se reintenta solo y NO queda dos veces */
+    modo = 'muda';
+    await copiar('Supermercado semana'); await avisoDe('respuesta perdida', /Deshacer/);
+    try { await p4.waitForFunction(function () { return GUARD.length === 1 && GUARD[0].dudoso && GUARD[0].est === 'cola'; }, null, { timeout: 8000 }); } catch (e) { ver('respuesta perdida', false, 'el guardado debía quedar por reintentar'); }
+    modo = 'ok'; await p4.evaluate(function () { colaYa(); }); await colaVacia('respuesta perdida');
+    ver('respuesta perdida', viva.filas('Supermercado semana').length === 5 && await veo('Supermercado semana') === 2, 'el movimiento debe quedar una sola vez (planilla ' + viva.filas('Supermercado semana').length + ', a la vista ' + await veo('Supermercado semana') + ')');
+    await limpiar();
+    /* 4b) Igual, pero el reintento llega cuando la planilla ya olvidó la clave (más de 6 h después): el movimiento ya está (por su ID)
+           y se da por guardado, sin duplicar ni avisar un error */
+    modo = 'muda';
+    await copiar('Ahorro mensual viaje'); await avisoDe('reintento tardío', /Deshacer/);
+    try { await p4.waitForFunction(function () { return GUARD.length === 1 && GUARD[0].dudoso && GUARD[0].est === 'cola'; }, null, { timeout: 8000 }); } catch (e) { ver('reintento tardío', false, 'el guardado debía quedar por reintentar'); }
+    viva.olvidar(); modo = 'ok'; await p4.evaluate(function () { GUARD[0].t1 = Date.now() - 7 * 3600000; colaYa(); }); await colaVacia('reintento tardío');
+    ver('reintento tardío', viva.filas('Ahorro mensual viaje').length === 5 && await veo('Ahorro mensual viaje') === 2 && !/No se guardó|No pude/.test(await p4.evaluate(function () { return document.getElementById('toast').innerText; })), 'debe quedar una sola vez y sin aviso de error');
+    await limpiar();
+    /* 5) Lo mismo con un panel antiguo (no reconoce repetidos): no se reintenta a ciegas; se avisa y se muestra lo que hay en la planilla */
+    viva.sinIdem = true; await p4.evaluate(function () { IDEM_OK = false; }); modo = 'muda';
+    await copiar('Arriendo depto'); await avisoDe('sin confirmar', /Deshacer/);
+    try { await p4.waitForFunction(function () { return GUARD.length === 1 && GUARD[0].dudoso && GUARD[0].est === 'cola'; }, null, { timeout: 8000 }); } catch (e) {}
+    modo = 'ok'; await p4.evaluate(function () { colaYa(); });
+    vistas['instantaneo-sin-confirmar'] = await avisoDe('sin confirmar', /No pude confirmar/);
+    await colaVacia('sin confirmar');
+    try { await p4.waitForFunction(function () { return document.querySelectorAll('#dias .rowc').length && /Actualizado|Guardado|Al día/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 8000 }); } catch (e) {}
+    ver('sin confirmar', viva.filas('Arriendo depto').length === 5, 'no debe mandarse dos veces');
+    viva.sinIdem = false; await p4.evaluate(function () { IDEM_OK = true; }); await limpiar();
+    /* 6) Sin conexión, «Deshacer» saca el cambio antes de que salga del teléfono: no llega nada a la planilla */
+    var n6 = pedidos4.length; modo = 'caida'; await p4.context().setOffline(true);   /* el teléfono sabe que no hay red */
+    await copiar('Carga tarjeta bip'); await avisoDe('deshacer', /Deshacer/);
+    try { await p4.waitForFunction(function () { return /sin guardar todavía/.test(document.getElementById('eMsg').textContent); }, null, { timeout: 8000 }); } catch (e) {}
+    var e6 = await p4.evaluate(function () { return document.getElementById('eMsg').textContent; });
+    ver('deshacer', await veo('Carga tarjeta bip') === 2 && /1 cambio sin guardar todavía/.test(e6), 'sin conexión se ve el movimiento y arriba dice que falta guardarlo');
+    await p4.locator('#toast button', { hasText: 'Deshacer' }).click();
+    vistas['instantaneo-deshacer'] = await avisoDe('deshacer', /Deshecho/);
+    var c6 = await p4.evaluate(function () { return { cola: GUARD.length, guardada: localStorage.getItem('finanzas.cola') }; });
+    modo = 'ok'; await p4.context().setOffline(false); await p4.waitForTimeout(600);
+    ver('deshacer', await veo('Carga tarjeta bip') === 1 && c6.cola === 0 && !c6.guardada && pedidos4.length === n6 && viva.filas('Carga tarjeta bip').length === 4, 'el cambio deshecho no debe llegar a la planilla');
+    /* 7) Dividir una compra: las partes se ven al tiro con los mismos textos que escribe el bot («Nota (1/2 de $45.990)», ID base-2) */
+    modo = 'retenida';
+    var div = await p4.evaluate(function () {
+      var o = ALL.filter(function (x) { return x.m.id === 'f3'; })[0];
+      return panelGuardar('dividir', { id: 'f3', antes: o.m.raw, partes: [{ categoria: 'Comida', sub: 'Supermercado', nota: 'Comida', monto: 40000 }, { categoria: 'Hogar', sub: '', nota: 'Detergente', monto: 5990 }] }, 'división de prueba').then(function () {
+        return ALL.filter(function (x) { return cbBase(x.m.id) === 'f3'; }).map(function (x) { return [x.m.id, x.m.raw[2], x.m.raw[4], x.m.raw[5], x.m.raw[16]].join(' · '); }).join('\n');
+      });
+    });
+    vistas['instantaneo-dividir'] = div; soltar(); await colaVacia('dividir');
+    ver('dividir', pedidos4[pedidos4.length - 1].accion === 'dividir', 'la división debe mandarse a la planilla');
+    /* 8) «Pagué por otros»: el gasto recién guardado ya está en pantalla, así que el panel del cobro se abre sin esperar a la planilla */
+    modo = 'retenida';
+    var por = await p4.evaluate(function () {
+      var v = [FHOY, 'Lider BCI', 'Comida', 'Restaurant', 'Cena de prueba', '36000', 'Gasto', '', '36000', 'CLP', '', '', '', '', '', '', 'Confirmado'];
+      return guardarMov('agregar', { filas: [v] }, 'Cena de prueba agregado').then(function (r) {
+        var id = r.ids[0], x = ALL.filter(function (y) { return y.m.id === id; })[0];
+        capasReservar(); if (x && cbMovId(id) && cbPuedeCobro(x)) nuevoCobro(x);
+        return document.getElementById('fondo').innerText.split('\n').filter(function (l) { return l.trim(); }).slice(0, 3).join('\n');
+      });
+    });
+    ver('pagué por otros', /Pagué por otros/.test(por) && /36\.000/.test(por) && !viva.filas('Cena de prueba').length, 'el panel del cobro debe abrirse antes de que responda la planilla');
+    vistas['instantaneo-pague-por-otros'] = por; await limpiar(); soltar(); await colaVacia('pagué por otros');
+    ver('pagué por otros', viva.filas('Cena de prueba').length === 1, 'el gasto debe quedar en la planilla');
+    /* 9) Una cola dañada en el teléfono no impide abrir la app: lo que no sirve se descarta y lo que la planilla rechaza se avisa */
+    await p4.evaluate(function () { localStorage.setItem('finanzas.cola', JSON.stringify({ id: INPUT.spreadsheetId, ops: [7, null, { id: 'kdanada00001', accion: 'editar', datos: 'x', sim: true, est: 'cola' },
+      { id: 'kdanada00002', accion: 'editar', datos: { id: 'no-existe', antes: [], despues: [] }, sim: true, est: 'cola', n: 0 }] })); });
+    await p4.reload(); await p4.waitForFunction(function () { return typeof listo !== 'undefined' && listo; }, null, { timeout: 15000 });
+    await colaVacia('cola dañada');
+    ver('cola dañada', await p4.locator('#dias .rowc').count() > 5, 'la app debe abrir y mostrar los movimientos');
+  } catch (e) { errores.push('instantáneo: ' + e.message.split('\n')[0]); }
   await browser.close(); srv.close();
   if (GUARDAR) fs.writeFileSync(GUARDAR, JSON.stringify(vistas, null, 1));
   var nVistas = Object.keys(vistas).length, visto = {};
